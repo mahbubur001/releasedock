@@ -23,7 +23,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
 base64 = "0.22"
-tokio = { version = "1", features = ["sync", "macros"] }
+tokio = { version = "1", features = ["sync", "macros", "time"] }
 tauri-plugin-dialog = "2"
 rd-model = { path = "../../rust/crates/rd-model" }
 rd-records = { path = "../../rust/crates/rd-records" }
@@ -33,6 +33,9 @@ rd-keychain = { path = "../../rust/crates/rd-keychain" }
 rd-integrations = { path = "../../rust/crates/rd-integrations" }
 rd-pipeline = { path = "../../rust/crates/rd-pipeline" }
 rd-versioning = { path = "../../rust/crates/rd-versioning" }
+# Same HTTP client and TLS as rd-integrations (rustls, no OpenSSL).
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "json", "system-proxy"] }
+tauri-plugin-updater = "2"
 
 [profile.release]
 codegen-units = 1

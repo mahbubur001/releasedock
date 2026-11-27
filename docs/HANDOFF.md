@@ -150,7 +150,21 @@ real data.
    entry added and 0 warnings; Bump previewed 1.1.0 → 1.1.1. **Still to check by hand:** Bump's Apply (and its
    refusal after a file changes), and Approve & Publish of a restore. Readme & Assets Update was already in New
    Release; its description now says “and /assets” when the product has an assets folder.
-5. App updates via `tauri-plugin-updater`, with a static `latest.json` on GitHub, and a toolbar "Update found" button like the Swift app.
+5. ~~App updates~~ **Built 2026-11-27** from the approved `design-preview/updates.html`: `desktop/src-tauri/src/updates.rs`,
+   `desktop/src/updates/UpdateWindow.tsx`, and the Updates tab in Settings.
+   - Feed: `updates/desktop/latest.json` (Stable) / `latest-beta.json` (Beta), read from raw.githubusercontent.com;
+     history from the shared `updates/releases.json`. These feed files don't exist yet; Phase 5 must publish them.
+   - Signing: the Tauri updater key. The public key is built in from `RELEASEDOCK_UPDATER_PUBKEY` at build time;
+     without it, updates are off and Settings shows Swift's "no update signing key" message. **Phase 5:** generate
+     the real key (`npx tauri signer generate`), keep the private key and password in a password manager and as
+     repository secrets, and set the public key in the release build.
+   - Version numbers: the Tauri app is still 0.1.0 while `releases.json` lists the Swift app's versions. Before the
+     first Tauri release, continue Swift's numbering.
+   - Prefs only this app has are stored under `desktop.updates` (not `app.settings`, which the Swift app rewrites).
+   - Tested against a local feed (throwaway key, `RELEASEDOCK_UPDATE_FEED=http://127.0.0.1:8765/`, run with
+     `npm run tauri dev -- --config '{"plugins":{"updater":{"pubkey":"","dangerousInsecureTransportProtocol":true}}}'`
+     and `RELEASEDOCK_UI_TEST_UPDATE=1`): the check found the test version and the window loaded its history.
+     **Still to check by eye:** the window's look, Download → verify → Ready to install, Skip, Later, and the toolbar.
 6. Notifications, for "release is live" and "approval needed".
 7. Then Phase 5: signed installers for macOS, Windows and Linux, and CI builds. Then Phase 6: migration (see the plan).
 

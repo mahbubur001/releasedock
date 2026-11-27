@@ -9,6 +9,7 @@ mod release;
 mod restore_bump;
 mod settings;
 mod state;
+mod updates;
 
 use state::AppState;
 use tauri::Manager;
@@ -18,6 +19,10 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(match updates::public_key() {
+            Some(key) => tauri_plugin_updater::Builder::new().pubkey(key).build(),
+            None => tauri_plugin_updater::Builder::new().build(),
+        })
         .setup(|app| {
             let state = AppState::open();
             if let Some(pipeline) = state.pipeline.clone() {
@@ -26,6 +31,8 @@ pub fn run() {
             }
             app.manage(state);
             app.manage(restore_bump::BumpPlans::default());
+            app.manage(updates::Updates::new());
+            updates::schedule_background_checks(app.handle().clone());
             if settings::ui_test_settings_tab().is_some() {
                 tauri::async_runtime::spawn(settings::open_settings(app.handle().clone()));
             }
@@ -72,6 +79,15 @@ pub fn run() {
             restore_bump::bump_apply,
             restore_bump::ui_test_restore,
             restore_bump::ui_test_bump,
+            updates::update_status,
+            updates::check_for_updates,
+            updates::install_update,
+            updates::later_update,
+            updates::skip_update,
+            updates::dismiss_update,
+            updates::set_update_prefs,
+            updates::update_history,
+            updates::open_update_window,
             settings::settings,
             settings::update_settings,
             settings::php_path,
@@ -84,6 +100,12 @@ pub fn run() {
             settings::open_settings,
             settings::ui_test_settings,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running ReleaseDock");
+        .build(tauri::generate_context!())
+        .expect("error while building ReleaseDock")
+        .run(|app, event| {
+            // "Install on Quit": a downloaded, verified update is installed as the app exits.
+            if let tauri::RunEvent::Exit = event {
+                app.state::<updates::Updates>().install_pending();
+            }
+        });
 }

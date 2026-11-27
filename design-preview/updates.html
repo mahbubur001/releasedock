@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReleaseDock — Software Update Preview</title>
+<style>
+:root {
+  --blue: #007aff; --green: #34c759; --orange: #ff9500; --red: #ff3b30; --purple: #af52de; --gray: #8e8e93;
+  --label: rgba(0,0,0,.86); --label-2: rgba(0,0,0,.54); --label-3: rgba(0,0,0,.30);
+  --separator: rgba(0,0,0,.09); --fill: rgba(0,0,0,.05); --fill-2: rgba(0,0,0,.08);
+  --content: #ffffff; --sidebar: #ececf0; --card: #ffffff; --toolbar: rgba(255,255,255,.86); --notes: rgba(0,0,0,.03);
+  --card-ring: 0 0 0 .5px rgba(0,0,0,.10), 0 1px 2px rgba(0,0,0,.05);
+  --control: #ffffff; --control-ring: 0 0 0 .5px rgba(0,0,0,.16), 0 .5px 1.5px rgba(0,0,0,.10);
+  --window-shadow: 0 0 0 .5px rgba(0,0,0,.22), 0 30px 80px rgba(0,0,0,.28), 0 8px 24px rgba(0,0,0,.12);
+  --wallpaper: radial-gradient(1200px 700px at 12% 8%, #8fb8ff 0%, transparent 60%), radial-gradient(900px 700px at 92% 18%, #f7a8d8 0%, transparent 55%), radial-gradient(1000px 800px at 60% 100%, #ffd39a 0%, transparent 60%), #dfe6f3;
+}
+[data-theme="dark"] {
+  --blue: #0a84ff; --green: #30d158; --orange: #ff9f0a; --red: #ff453a; --purple: #bf5af2; --gray: #98989d;
+  --label: rgba(255,255,255,.90); --label-2: rgba(255,255,255,.56); --label-3: rgba(255,255,255,.28);
+  --separator: rgba(255,255,255,.09); --fill: rgba(255,255,255,.06); --fill-2: rgba(255,255,255,.10);
+  --content: #1e1e20; --sidebar: #29292d; --card: #2a2a2d; --toolbar: rgba(30,30,32,.86); --notes: rgba(255,255,255,.035);
+  --card-ring: 0 0 0 .5px rgba(255,255,255,.08), 0 1px 2px rgba(0,0,0,.3);
+  --control: rgba(255,255,255,.12); --control-ring: 0 0 0 .5px rgba(255,255,255,.10), 0 .5px 1px rgba(0,0,0,.4);
+  --window-shadow: 0 0 0 .5px rgba(0,0,0,.8), inset 0 0 0 .5px rgba(255,255,255,.12), 0 30px 80px rgba(0,0,0,.55), 0 8px 24px rgba(0,0,0,.35);
+  --wallpaper: radial-gradient(1200px 700px at 12% 8%, #1d3a78 0%, transparent 60%), radial-gradient(900px 700px at 92% 18%, #5a1f52 0%, transparent 55%), radial-gradient(1000px 800px at 60% 100%, #6b3a12 0%, transparent 60%), #101218;
+}
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+body { font: 13px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; color: var(--label); background: var(--wallpaper); background-attachment: fixed; -webkit-font-smoothing: antialiased; min-height: 100vh; padding: 16px 20px 40px; display: flex; flex-direction: column; align-items: center; gap: 22px; }
+button { font: inherit; color: inherit; cursor: default; }
+code { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px; background: var(--fill); padding: 0 3px; border-radius: 3px; }
+
+.controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; align-items: center; padding: 6px; border-radius: 12px; background: rgba(0,0,0,.4); color: #fff; backdrop-filter: blur(20px); max-width: 1100px; }
+.controls b { font-weight: 600; padding: 0 4px 0 8px; opacity: .65; font-size: 11px; text-transform: uppercase; letter-spacing: .4px; }
+.controls button { border: 0; background: transparent; color: #fff; padding: 5px 10px; border-radius: 8px; font-size: 12px; }
+.controls button.on { background: rgba(255,255,255,.2); }
+.controls .sep { width: 1px; height: 18px; background: rgba(255,255,255,.2); margin: 0 2px; }
+.notes-box { max-width: 1100px; width: 100%; color: #fff; background: rgba(0,0,0,.45); backdrop-filter: blur(20px); border-radius: 14px; padding: 16px 20px; line-height: 1.55; }
+.notes-box h3 { font-size: 13px; margin: 10px 0 6px; } .notes-box h3:first-child { margin-top: 0; }
+.notes-box ul { padding-left: 18px; } .notes-box li { margin-bottom: 4px; }
+.notes-box code { background: rgba(255,255,255,.12); }
+.caption { color: #fff; opacity: .7; font-size: 12px; text-align: center; margin-bottom: 8px; }
+
+/* toolbar strip, to show the button in place */
+.strip { width: 900px; height: 54px; border-radius: 12px; background: var(--toolbar); box-shadow: var(--window-shadow); display: flex; align-items: center; gap: 12px; padding: 0 14px; }
+.strip .t b { display: block; } .strip .t span { font-size: 11px; color: var(--label-2); }
+.strip .spacer { flex: 1; }
+.btn { border: 0; border-radius: 6px; padding: 4px 12px; background: var(--control); box-shadow: var(--control-ring); font-size: 13px; white-space: nowrap; }
+.btn.blue { background: var(--blue); color: #fff; box-shadow: none; }
+.btn.lg { padding: 6px 14px; }
+.update-pill { display: flex; align-items: center; gap: 8px; padding-left: 10px; color: var(--label-2); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.update-pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 25%, transparent); }
+.update-pill b { color: var(--label); }
+.update-pill .btn { border-radius: 999px; padding: 2px 11px; font-size: 12px; }
+
+/* Software Update window, 600 x 560 like Swift */
+.win { width: 600px; height: 560px; border-radius: 12px; background: var(--content); box-shadow: var(--window-shadow); display: flex; flex-direction: column; position: relative; overflow: hidden; }
+.traffic { position: absolute; left: 14px; top: 14px; display: flex; gap: 8px; }
+.traffic i { width: 12px; height: 12px; border-radius: 50%; display: block; }
+.traffic i:nth-child(1) { background: #ff5f57; } .traffic i:nth-child(2) { background: #febc2e; } .traffic i:nth-child(3) { background: #28c840; }
+.icon { border-radius: 22%; background: linear-gradient(160deg, #4aa8ff, #0a54c8); box-shadow: 0 1px 3px rgba(0,0,0,.25); flex: none; }
+.head { display: flex; gap: 16px; align-items: center; padding: 38px 26px 18px; }
+.head h1 { font-size: 20px; font-weight: 700; letter-spacing: -.3px; }
+.head .sub { color: var(--label-2); }
+.versions { display: flex; align-items: center; gap: 6px; margin-top: 7px; font-size: 11px; }
+.versions .from { padding: 1px 8px; border-radius: 999px; background: var(--fill-2); color: var(--label-2); }
+.versions .to { padding: 1px 8px; border-radius: 999px; background: var(--blue); color: #fff; font-weight: 600; }
+.versions .arr { color: var(--label-3); font-size: 10px; }
+.history { flex: 1; margin: 0 26px; overflow: auto; border-radius: 12px; background: var(--notes); box-shadow: inset 0 0 0 .5px var(--separator); padding: 4px 20px 18px; user-select: text; }
+.ver { padding-top: 12px; }
+.ver + .ver { border-top: .5px solid var(--separator); margin-top: 6px; }
+.ver-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+.ver-h b { font-size: 14px; } .ver-h span { font-size: 11px; color: var(--label-2); }
+.latest { font-size: 9px; font-weight: 700; letter-spacing: .4px; color: var(--green); background: color-mix(in srgb, var(--green) 15%, transparent); padding: 1px 5px; border-radius: 4px; }
+.kind { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: .5px; margin: 8px 0 4px; }
+.kind i { width: 17px; height: 17px; border-radius: 5px; display: grid; place-items: center; color: #fff; font-style: normal; font-size: 10px; font-weight: 800; }
+.kind.new { color: var(--blue); } .kind.new i { background: var(--blue); }
+.kind.imp { color: var(--purple); } .kind.imp i { background: var(--purple); }
+.kind.fix { color: var(--orange); } .kind.fix i { background: var(--orange); }
+.item { display: flex; gap: 8px; padding-left: 23px; margin-bottom: 4px; line-height: 1.45; }
+.item::before { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--label-3); margin-top: 7px; flex: none; }
+.trust { display: flex; gap: 16px; padding: 10px 26px 0; font-size: 11.5px; color: var(--label-2); }
+.foot { display: flex; align-items: center; gap: 8px; padding: 14px 26px 20px; min-height: 66px; }
+.foot .spacer { flex: 1; }
+.link { border: 0; background: transparent; color: var(--blue); padding: 0; cursor: pointer; }
+.progress { flex: 1; padding-right: 8px; }
+.bar { height: 5px; border-radius: 3px; background: var(--fill-2); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--blue); border-radius: 3px; }
+.progress span { font-size: 11px; color: var(--label-2); font-variant-numeric: tabular-nums; }
+.ok { color: var(--green); display: flex; align-items: center; gap: 6px; }
+.spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--fill-2); border-top-color: var(--blue); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.message { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 40px; }
+.message h1 { font-size: 20px; font-weight: 700; margin-top: 14px; }
+.message p { color: var(--label-2); margin-top: 4px; }
+</style>
+</head>
+<body>
+
+<div class="controls">
+  <b>Window</b>
+  <button data-phase="found" class="on">Update found</button>
+  <button data-phase="downloading">Downloading</button>
+  <button data-phase="ready">Ready to install</button>
+  <button data-phase="installing">Installing</button>
+  <button data-phase="checking">Checking</button>
+  <button data-phase="uptodate">Up to date</button>
+  <button data-phase="failed">Failed</button>
+  <span class="sep"></span>
+  <button data-theme-btn="light">Light</button><button data-theme-btn="dark" class="on">Dark</button>
+</div>
+
+<div>
+  <div class="caption">Toolbar (main window), shown only while a newer version is waiting</div>
+  <div class="strip">
+    <div class="t"><b>Overview</b><span>Refreshed now</span></div>
+    <span class="spacer"></span>
+    <span class="update-pill" title="ReleaseDock 0.5.0 is available. You have 0.4.0."><span class="dot"></span><span id="pill-text">Update found · <b>0.5.0</b></span><button class="btn blue" id="pill-btn">Update</button></span>
+    <button class="btn blue">New Release…</button>
+  </div>
+</div>
+
+<div>
+  <div class="caption">Software Update window (600 × 560)</div>
+  <div class="win">
+    <div class="traffic"><i></i><i></i><i></i></div>
+
+    <div class="message" data-show="checking uptodate failed">
+      <div class="icon" style="width:96px;height:96px"></div>
+      <h1 data-show="checking">Checking for updates…</h1>
+      <h1 data-show="uptodate">ReleaseDock is up to date</h1>
+      <p data-show="uptodate">Version 0.4.0 is the newest version available.</p>
+      <h1 data-show="failed">The update could not be installed</h1>
+      <p data-show="failed" style="user-select:text">The update's signature does not match the key built into this app.</p>
+    </div>
+
+    <div data-show="found downloading ready installing" style="display:contents">
+      <div class="head">
+        <div class="icon" style="width:64px;height:64px"></div>
+        <div>
+          <h1 id="headline">A new version of ReleaseDock is ready</h1>
+          <div class="sub">Released 2 days ago · 9.4 MB</div>
+          <div class="versions"><span class="from">0.4.0 installed</span><span class="arr">→</span><span class="to">0.5.0</span></div>
+        </div>
+      </div>
+      <div class="history">
+        <div class="ver">
+          <div class="ver-h"><b>0.5.0</b><span>Dec 3, 2026</span><span class="latest">LATEST</span></div>
+          <div class="kind new"><i>+</i>NEW</div>
+          <div class="item">Restore an Older Version and Bump Version.</div>
+          <div class="item">Settings window with Accounts and Updates.</div>
+          <div class="kind fix"><i>✓</i>FIXED</div>
+          <div class="item">The toolbar no longer reads “Refreshed 5 minutes ago” right after a refresh.</div>
+        </div>
+        <div class="ver">
+          <div class="ver-h"><b>0.4.1</b><span>Nov 30, 2026</span></div>
+          <div class="kind imp"><i>↑</i>IMPROVED</div>
+          <div class="item">Faster Activity tab for products with long histories.</div>
+        </div>
+      </div>
+      <div class="trust"><span>✓ Signed update, verified before installing</span><span>🔒 Downloads over HTTPS</span></div>
+      <div class="foot">
+        <span data-show="found" style="display:contents"><button class="link">View on GitHub ↗</button><span class="spacer"></span><button class="btn lg">Skip This Version</button><button class="btn lg">Later</button><button class="btn blue lg">Install &amp; Relaunch</button></span>
+        <span data-show="downloading" style="display:contents"><div class="progress"><div class="bar"><i style="width:42%"></i></div><span>3.9 MB of 9.4 MB</span></div><button class="btn lg">Cancel</button></span>
+        <span data-show="ready" style="display:contents"><span class="ok">✓ Downloaded and verified</span><span class="spacer"></span><button class="btn lg">Install on Quit</button><button class="btn blue lg">Relaunch Now</button></span>
+        <span data-show="installing" style="display:contents"><span class="spinner"></span><span style="color:var(--label-2)">Installing…</span><span class="spacer"></span></span>
+      </div>
+    </div>
+
+    <div class="foot" data-show="checking"><span class="spinner"></span><span class="spacer"></span><button class="btn lg">Cancel</button></div>
+    <div class="foot" data-show="uptodate failed"><span class="spacer"></span><button class="btn blue lg">OK</button></div>
+  </div>
+</div>
+
+<div class="notes-box">
+  <h3>What this is</h3>
+  <ul>
+    <li>The Tauri app's Software Update window and toolbar button, ported from the Swift app's <code>UpdateWindowView</code> and <code>UpdateToolbarButton</code> with the same wording and states. The Updates tab in Settings (already approved) gets its Check Now, automatic checks, background download and Stable / Beta channel.</li>
+    <li>The window lists every version newer than the installed one (“what's new since your version”), grouped as New / Improved / Fixed, read from <code>updates/releases.json</code>, the file the Swift app's notes already come from.</li>
+    <li>Version numbers, notes and the error under “Failed” are sample text.</li>
+    <li>“Released 2 days ago · 9.4 MB” and the toolbar text follow the Swift app: “Update found · 0.5.0”, “Downloading 42%”, “Installing”, “Ready to install · 0.5.0”.</li>
+  </ul>
+  <h3>Recommended setup (no decisions needed from you now)</h3>
+  <ul>
+    <li><b>Feed:</b> <code>updates/desktop/latest.json</code> (stable) and <code>updates/desktop/latest-beta.json</code> in this repository, read from raw.githubusercontent.com like the Swift appcast, so there are no GitHub API calls or rate limits.</li>
+    <li><b>Signing:</b> the Tauri updater's own key pair (Ed25519, minisign). Until a public key is built in, the Updates tab shows Swift's message “This build has no update signing key, so updates cannot be verified.”, which is how this works until Phase 5 sets up signed builds.</li>
+    <li><b>Install on Quit:</b> the downloaded update is kept and installed when ReleaseDock quits. On Windows the installer has to close the app, so there it installs at the next quit, the same way.</li>
+  </ul>
+</div>
+
+<script>
+const HEAD = { found: "A new version of ReleaseDock is ready", downloading: "Downloading ReleaseDock 0.5.0…", ready: "ReleaseDock 0.5.0 is ready to install", installing: "Installing ReleaseDock 0.5.0…" };
+const PILL = { found: ["Update found · <b>0.5.0</b>", "Update"], downloading: ["Downloading 42%", "Show"], ready: ["Ready to install · <b>0.5.0</b>", "Update"], installing: ["Installing", "Show"] };
+function show(phase) {
+  document.querySelectorAll("[data-show]").forEach(e => e.hidden = !e.dataset.show.split(" ").includes(phase));
+  if (HEAD[phase]) document.getElementById("headline").textContent = HEAD[phase];
+  const pill = PILL[phase] || PILL.found;
+  document.getElementById("pill-text").innerHTML = pill[0];
+  document.getElementById("pill-btn").textContent = pill[1];
+  document.querySelectorAll("[data-phase]").forEach(b => b.classList.toggle("on", b.dataset.phase === phase));
+}
+document.querySelectorAll("[data-phase]").forEach(b => b.onclick = () => show(b.dataset.phase));
+document.querySelectorAll("[data-theme-btn]").forEach(b => b.onclick = () => {
+  document.documentElement.dataset.theme = b.dataset.themeBtn;
+  document.querySelectorAll("[data-theme-btn]").forEach(x => x.classList.toggle("on", x === b));
+});
+show("found");
+</script>
+</body>
+</html>

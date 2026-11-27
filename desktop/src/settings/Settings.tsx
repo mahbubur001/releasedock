@@ -5,7 +5,8 @@ import { homeDir } from "@tauri-apps/api/path";
 import { open } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import appIcon from "../../src-tauri/icons/128x128@2x.png";
-import { api, AppInfo, AppSettings, DEFAULT_COMMIT_TIMEOUT_MINUTES, settingsApi, SvnStatus } from "../api";
+import { api, AppInfo, AppSettings, DEFAULT_COMMIT_TIMEOUT_MINUTES, settingsApi, SvnStatus, updatesApi } from "../api";
+import { useUpdateStatus } from "../updates/UpdateWindow";
 
 const REPOSITORY = "https://github.com/mahbubur001/releasedock";
 const TABS = ["General", "Subversion", "Checks", "Accounts", "Updates", "About"] as const;
@@ -54,7 +55,7 @@ export function Settings() {
         {settings && tab === "Subversion" && <Subversion settings={settings} update={update} mac={mac} />}
         {settings && tab === "Checks" && <Checks settings={settings} update={update} mac={mac} tilde={tilde} />}
         {tab === "Accounts" && <Accounts mac={mac} />}
-        {tab === "Updates" && <Updates version={info?.version} />}
+        {tab === "Updates" && <Updates settings={settings} update={update} />}
         {tab === "About" && <About version={info?.version} platform={info?.platform} />}
       </div>
     </div>
@@ -235,24 +236,69 @@ function Accounts({ mac }: { mac: boolean }) {
   );
 }
 
-/** In-app updates arrive with the Tauri updater (Phase 4, step 5); until then this shows the
- *  Swift app's "not configured" state. */
-function Updates({ version }: { version?: string }) {
+/** Swift UpdateSettings, on the Tauri updater (src-tauri/src/updates.rs). */
+function Updates({ settings, update }: { settings?: AppSettings; update: Update }) {
+  const status = useUpdateStatus();
+  if (!status) return null;
+  const available = status.available;
+  const headline = available ? `ReleaseDock ${available.version} is available` : `ReleaseDock ${status.currentVersion}`;
+  const detail = [available ? `You have ${status.currentVersion}` : `Version ${status.currentVersion}`,
+    status.prefs.lastCheck ? `checked ${agoText(status.prefs.lastCheck)}` : undefined].filter(Boolean).join(" · ");
+  const busy = status.phase.kind === "checking";
+  let host = status.feedUrl;
+  try { host = new URL(status.feedUrl).host; } catch { /* keep the text */ }
   return (
     <>
       <Section>
         <div className="upd">
           <AppIcon size={48} />
-          <div className="t"><b>ReleaseDock {version}</b><span>Version {version}</span></div>
-          <button className="btn" disabled>Check Now</button>
+          <div className="t"><b>{headline}</b><span>{detail}</span></div>
+          {available
+            ? <button className="btn blue" onClick={() => updatesApi.openWindow()}>Update…</button>
+            : <button className="btn" disabled={!status.configured || busy} onClick={() => updatesApi.check(true)}>Check Now</button>}
         </div>
       </Section>
-      <Section>
-        <Row label="In-app updates"><span className="muted">Disabled</span></Row>
-      </Section>
+      {status.configured ? (
+        <>
+          <Section title="Preferences">
+            <Row label="Check for updates automatically">
+              <Switch on={status.prefs.automaticChecks} onChange={(on) => updatesApi.setPrefs({ automaticChecks: on })} />
+            </Row>
+            <Row label="Download updates in the background">
+              <Switch on={status.prefs.automaticDownloads} disabled={!status.prefs.automaticChecks} onChange={(on) => updatesApi.setPrefs({ automaticDownloads: on })} />
+            </Row>
+            <Row label="Channel">
+              <span className="seg-ctl">
+                {(["stable", "beta"] as const).map((c) => (
+                  <button key={c} className={(settings?.updateChannel ?? "stable") === c ? "on" : ""} onClick={() => update({ updateChannel: c })}>{c === "stable" ? "Stable" : "Beta"}</button>
+                ))}
+              </span>
+            </Row>
+          </Section>
+          <Section title="Source">
+            <Row label="Update feed" detail="Signed latest.json, read directly; no GitHub API calls or rate limits.">
+              <button className="link web" onClick={() => openUrl(status.feedUrl)}>{host} ↗</button>
+            </Row>
+          </Section>
+        </>
+      ) : (
+        <Section>
+          <Row label="In-app updates"><span className="muted" style={{ textAlign: "right" }}>{status.disabledReason ?? "Disabled"}</span></Row>
+        </Section>
+      )}
       <Hint text="Updates download over HTTPS and install only if their signature matches the key built into this app." />
     </>
   );
+}
+
+function agoText(ms: number) {
+  const minutes = Math.round((Date.now() - ms) / 60_000);
+  if (minutes < 1) return "just now";
+  const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+  if (minutes < 60) return rtf.format(-minutes, "minute");
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return rtf.format(-hours, "hour");
+  return rtf.format(-Math.round(hours / 24), "day");
 }
 
 function About({ version, platform }: { version?: string; platform?: string }) {

@@ -11,6 +11,7 @@ import { TranscriptDrawer } from "./components/Transcript";
 import { NewRelease } from "./screens/NewRelease";
 import { ProductSheet, SheetRequest } from "./screens/ProductSheet";
 import { BumpSheet, RestoreRequest, RestoreSheet } from "./screens/RestoreBump";
+import { UpdateToolbarButton, useUpdateStatus } from "./updates/UpdateWindow";
 import { ago } from "./screens/format";
 
 export type Selection =
@@ -32,6 +33,7 @@ export default function App() {
   const [autoRun, setAutoRun] = useState<UiTestRelease>();
   const [transcriptOpen, setTranscriptOpen] = useState(false);
   const [sheet, setSheet] = useState<SheetRequest>();
+  const updateStatus = useUpdateStatus();
   const [restoreFor, setRestoreFor] = useState<Product>();
   const [restoreAuto, setRestoreAuto] = useState(false);
   const [testHooks, setTestHooks] = useState<{ restore?: { productId: string; auto: boolean } | null; bump?: { productId: string; folder: string } | null }>({});
@@ -104,6 +106,7 @@ export default function App() {
         <Toolbar title={title} subtitle={fresh}>
           {product && <ProductTabs tab={tab} onChange={setTab} />}
           <span className="spacer" data-tauri-drag-region />
+          <UpdateToolbarButton status={updateStatus} />
           <div className="tb-group">
             <button className="tb-btn" title="Refresh" onClick={reload}><RefreshIcon /></button>
             {product && <button className="tb-btn" title="Working copy" onClick={() => setTab("files")}><UpdateIcon />Files</button>}

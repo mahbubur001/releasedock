@@ -1,10 +1,11 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capability for the main and Settings windows",
+  "description": "Capability for the main, Settings and Software Update windows",
   "windows": [
     "main",
-    "settings"
+    "settings",
+    "update"
   ],
   "permissions": [
     "core:default",

@@ -43,6 +43,11 @@
     ],
     "category": "DeveloperTool",
     "shortDescription": "Publish WordPress.org plugins and themes",
-    "copyright": "\u00a9 2026 Mahbubur Rahman"
+    "copyright": "© 2026 Mahbubur Rahman"
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": ""
+    }
   }
 }

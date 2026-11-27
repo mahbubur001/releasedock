@@ -360,3 +360,44 @@ export const bumpApi = {
   apply: (folder: string) => invoke<string>("bump_apply", { folder }),
   uiTest: () => invoke<{ productId: string; folder: string } | null>("ui_test_bump"),
 };
+
+// MARK: Updates
+
+export type UpdatePhase =
+  | { kind: "idle" } | { kind: "checking" } | { kind: "found" }
+  | { kind: "downloading"; received: number; expected: number }
+  | { kind: "verifying" } | { kind: "readyToInstall" } | { kind: "installing" } | { kind: "upToDate" }
+  | { kind: "failed"; message: string };
+
+export interface UpdateStatus {
+  configured: boolean;
+  disabledReason?: string | null;
+  currentVersion: string;
+  phase: UpdatePhase;
+  available?: { version: string; date?: number | null; notes?: string | null } | null;
+  channel: "stable" | "beta";
+  feedUrl: string;
+  prefs: { automaticChecks: boolean; automaticDownloads: boolean; skippedVersion?: string | null; lastCheck?: number | null };
+  installOnQuit: boolean;
+}
+
+export interface VersionNotes {
+  version: string;
+  channel: string;
+  /** RFC 2822, as in updates/releases.json. */
+  date: string;
+  html: string;
+  notes: string;
+}
+
+export const updatesApi = {
+  status: () => invoke<UpdateStatus>("update_status"),
+  check: (userInitiated: boolean) => invoke<void>("check_for_updates", { userInitiated }),
+  install: () => invoke<void>("install_update"),
+  later: () => invoke<void>("later_update"),
+  skip: () => invoke<void>("skip_update"),
+  dismiss: () => invoke<void>("dismiss_update"),
+  setPrefs: (patch: { automaticChecks?: boolean; automaticDownloads?: boolean }) => invoke<UpdateStatus>("set_update_prefs", { patch }),
+  history: () => invoke<VersionNotes[]>("update_history"),
+  openWindow: () => invoke<void>("open_update_window"),
+};

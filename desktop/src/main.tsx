@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import { Settings } from "./settings/Settings";
+import { UpdateWindow } from "./updates/UpdateWindow";
 import { settingsApi } from "./api";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import "./styles/app.css";
@@ -14,12 +15,13 @@ window.addEventListener("unhandledrejection", (e) => report(`Unhandled rejection
 report("UI started");
 import "./styles/extra.css";
 
-// One bundle serves both windows; the Settings window opens with `?window=settings`.
-const isSettings = new URLSearchParams(window.location.search).get("window") === "settings";
+// One bundle serves every window: `?window=settings` is Settings, `?window=update` Software Update.
+const windowKind = new URLSearchParams(window.location.search).get("window");
+const isSettings = windowKind === "settings";
 
 // ⌘, (Ctrl+, on Windows and Linux) opens Settings, as in the Swift app.
 window.addEventListener("keydown", (e) => {
-  if (e.key === "," && (e.metaKey || e.ctrlKey) && !isSettings) {
+  if (e.key === "," && (e.metaKey || e.ctrlKey) && !windowKind) {
     e.preventDefault();
     settingsApi.open().catch((error) => report(`Could not open Settings: ${error}`));
   }
@@ -28,7 +30,7 @@ window.addEventListener("keydown", (e) => {
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <ErrorBoundary>
-      {isSettings ? <Settings /> : <App />}
+      {isSettings ? <Settings /> : windowKind === "update" ? <UpdateWindow /> : <App />}
     </ErrorBoundary>
   </React.StrictMode>,
 );
