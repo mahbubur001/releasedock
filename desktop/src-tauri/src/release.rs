@@ -58,6 +58,10 @@ pub fn forward_events(app: AppHandle, pipeline: Arc<ReleasePipelineService>) {
         loop {
             match events.recv().await {
                 Ok(event) => {
+                    // Debug builds: progress in the app log too, so headless e2e runs can follow it.
+                    if cfg!(debug_assertions) {
+                        eprintln!("ReleaseDock pipeline: {:?} {}", event.state, event.message);
+                    }
                     let _ = app.emit(
                         "pipeline-event",
                         serde_json::json!({

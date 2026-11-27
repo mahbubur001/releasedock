@@ -20,7 +20,14 @@ export function useProductTab() {
   return useState<Tab>("overview");
 }
 
-export function ProductView({ product, releases, tab, onEdit }: { product: Product; releases: ReleaseRow[]; tab: Tab; onEdit?: () => void }) {
+export function ProductView({ product, releases, tab, onEdit, onBump, onRestore }: {
+  product: Product;
+  releases: ReleaseRow[];
+  tab: Tab;
+  onEdit?: () => void;
+  onBump?: (folder: string) => void;
+  onRestore?: () => void;
+}) {
   if (tab !== "overview") {
     return (
       <div className="states" style={{ gridTemplateColumns: "1fr" }}>
@@ -72,10 +79,33 @@ export function ProductView({ product, releases, tab, onEdit }: { product: Produ
             <dl className="kv selectable">
               <dt>SVN</dt><dd className="mono">{product.svnRepositoryURL.replace("https://", "")}</dd>
               <dt>Working copy</dt><dd className="mono">{product.workingCopyPath}</dd>
+              <dt>Development folder</dt>
+              <dd>
+                {product.localDevelopmentPath ? (
+                  <>
+                    <span className="mono" style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{product.localDevelopmentPath}</span>
+                    {onBump && <button className="btn sm" style={{ marginLeft: "auto", flex: "none" }} onClick={() => onBump(product.localDevelopmentPath!)}>Bump Version…</button>}
+                  </>
+                ) : <span className="faint">Not set</span>}
+              </dd>
               <dt>Mode</dt><dd>{product.releaseMode === "dryRun" ? "Dry run" : product.releaseMode === "automatic" ? "Automatic" : "Assisted"}</dd>
               <dt>Account</dt><dd>{product.svnUsername ?? <span className="faint">Not set</span>}</dd>
             </dl>
           </div>
+          {product.currentVersion && onRestore && (
+            <>
+              <div className="h-sec" style={{ marginTop: 14 }}>Release</div>
+              <div className="card">
+                <dl className="kv">
+                  <dt>Restore</dt>
+                  <dd>
+                    <span className="muted" style={{ flex: 1 }}>Problem in {product.currentVersion}? Ship an older version's code again as a new version.</span>
+                    <button className="btn sm" style={{ flex: "none" }} onClick={onRestore}>Restore Older Version…</button>
+                  </dd>
+                </dl>
+              </div>
+            </>
+          )}
         </div>
       </div>
     </div>

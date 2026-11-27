@@ -86,6 +86,8 @@ export interface PreviewChange {
 /** The parts of a release record (rd_records::ReleaseRecord) the UI shows. */
 export interface ReleaseRecord {
   id: string;
+  /** Swift-style enum encoding: `{"zip":{"path":…}}` or `{"folder":{"path":…}}`. */
+  source?: { zip?: { path: string }; folder?: { path: string } };
   productID: string;
   productName: string;
   state: string;
@@ -128,6 +130,9 @@ export const releases = {
   cancel: (releaseId: string) => invoke<ReleaseRecord>("cancel_release", { releaseId }),
   storeCredentials: (productId: string, username: string, password: string) =>
     invoke<void>("store_credentials", { productId, username, password }),
+  /** Exports an older version, sets the new version and prepares it (stops at the review). */
+  prepareRestore: (args: { productId: string; oldVersion: string; newVersion: string; notes: string; mode: ReleaseMode }) =>
+    invoke<ReleaseRecord>("prepare_restore", args),
 };
 
 /** The message of a rejected command, whether a CommandError or a plain string. */
@@ -314,4 +319,44 @@ export const productsApi = {
     invoke<{ repository: Repository; status: string; upToDate: boolean }>("check_working_copy_server", { repository, revision }),
   add: (source: AddSource, username: string, password: string) => invoke<string>("add_product", { source, username, password }),
   uiTestSheet: () => invoke<{ screen: string; argument?: string | null } | null>("ui_test_sheet"),
+};
+
+// MARK: Restore and Bump
+
+export interface RestoreChoices {
+  currentVersion?: string | null;
+  highestVersion?: string | null;
+  olderVersions: string[];
+  suggestedVersion?: string | null;
+}
+
+export interface BumpChange {
+  file: string;
+  /** 1-based, or 0 for an inserted changelog entry. */
+  line: number;
+  description: string;
+  oldText: string;
+  newText: string;
+}
+
+export interface BumpPreview {
+  newVersion: string;
+  changes: BumpChange[];
+  notes: string[];
+  files: number;
+}
+
+export const restoreApi = {
+  options: (productId: string) => invoke<RestoreChoices>("restore_options", { productId }),
+  problem: (newVersion: string, highestVersion?: string | null) => invoke<string | null>("restore_problem", { newVersion, highestVersion }),
+  uiTest: () => invoke<{ productId: string; auto: boolean } | null>("ui_test_restore"),
+};
+
+export const bumpApi = {
+  start: (productId: string, folder: string) =>
+    invoke<{ currentVersion?: string | null; suggestions: [string, string][] }>("bump_start", { productId, folder }),
+  plan: (productId: string, folder: string, newVersion: string, notes: string) =>
+    invoke<BumpPreview>("bump_plan", { productId, folder, newVersion, notes }),
+  apply: (folder: string) => invoke<string>("bump_apply", { folder }),
+  uiTest: () => invoke<{ productId: string; folder: string } | null>("ui_test_bump"),
 };

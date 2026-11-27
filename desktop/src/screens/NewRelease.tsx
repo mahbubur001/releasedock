@@ -8,6 +8,7 @@ import {
 import { ProductIcon } from "../components/ProductIcon";
 import { shortName } from "../components/Sidebar";
 import { stateLabel, stateTone } from "./format";
+import type { RestoreRequest } from "./RestoreBump";
 
 const TEMPLATES = ["Release {name} {version}", "Release {version}", "Tagging version {version}", "Update to {version}"];
 
@@ -19,10 +20,16 @@ interface Props {
   onChanged: () => void;
   /** Debug builds: run (and maybe publish) this release automatically. */
   autoRun?: UiTestRelease;
+  /** A restore started from the product page: exported, checked, then reviewed here. */
+  restore?: RestoreRequest;
+  /** Called once the restore has started, so it is not started again on a later visit. */
+  onRestoreTaken?: () => void;
+  /** Opens Bump Version for a folder source; `onBumped` is called with the folder afterwards. */
+  onBump?: (product: Product, folder: string, onBumped: () => void) => void;
 }
 
 /** Package → Checks → Review → Publish, on the Rust release pipeline. */
-export function NewRelease({ products, initialProductId, onChanged, autoRun }: Props) {
+export function NewRelease({ products, initialProductId, onChanged, autoRun, restore, onRestoreTaken, onBump }: Props) {
   const [productId, setProductId] = useState(initialProductId ?? products[0]?.id);
   const product = products.find((p) => p.id === productId);
   const [kind, setKind] = useState<ReleaseKind>("version");
@@ -35,6 +42,7 @@ export function NewRelease({ products, initialProductId, onChanged, autoRun }: P
   const [record, setRecord] = useState<ReleaseRecord>();
   const [error, setError] = useState<string>();
   const [askCredentials, setAskCredentials] = useState(false);
+  const [runningTitle, setRunningTitle] = useState("Checking the release…");
 
   useEffect(() => { if (!productId && products[0]) setProductId(products[0].id); }, [products, productId]);
   useEffect(() => { if (product?.type !== "plugin") setKind("version"); }, [product]);
@@ -73,6 +81,26 @@ export function NewRelease({ products, initialProductId, onChanged, autoRun }: P
       prepare({ path: autoRun.sourcePath, kind }, autoRun.mode).then((r) => { if (r && autoRun.publish) publish(r, true); });
     });
   }, [autoRun, product]);
+
+  // A restore from the product page runs once, like Swift's prepareRestore. A ref, as above.
+  const restoreStarted = useRef(false);
+  useEffect(() => {
+    if (!restore || restoreStarted.current) return;
+    restoreStarted.current = true;
+    onRestoreTaken?.();
+    setMode(restore.mode);
+    setStage("running"); setLog([]); setError(undefined); setRecord(undefined);
+    setRunningTitle(`Exporting ${restore.oldVersion} from the repository`);
+    releases.prepareRestore(restore).then((result) => {
+      setRecord(result);
+      const exported = result.source?.folder?.path ?? result.source?.zip?.path;
+      if (exported) setSource({ path: exported, kind: result.source?.zip ? "zip" : "folder" });
+      setStage(result.state === "previewed" || result.state === "approved" ? "review" : "done");
+    }, (e) => {
+      setError(errorText(e));
+      setStage("package");
+    }).finally(() => { setRunningTitle("Checking the release…"); onChanged(); });
+  }, [restore]);
 
   async function chooseSource(path: string) {
     const kind = await releases.sourceKind(path);
@@ -149,7 +177,7 @@ export function NewRelease({ products, initialProductId, onChanged, autoRun }: P
               <div className="h-sec">Publish</div>
               <div className="cards">
                 <Choice on={kind === "version"} title="New Version" detail="Update trunk and create tags/<version>." onClick={() => setKind("version")} />
-                <Choice on={kind === "readmeUpdate"} title="Readme & Assets Update" detail={`Change readme.txt of the released ${product.currentVersion ?? "version"}, e.g. raise “Tested up to”. Code changes are refused.`} onClick={() => setKind("readmeUpdate")} />
+                <Choice on={kind === "readmeUpdate"} title="Readme & Assets Update" detail={`Change readme.txt${product.assetsPath ? " and /assets" : ""} of the released ${product.currentVersion ?? "version"}, e.g. raise “Tested up to”. Code changes are refused.`} onClick={() => setKind("readmeUpdate")} />
               </div>
             </>
           )}
@@ -173,6 +201,9 @@ export function NewRelease({ products, initialProductId, onChanged, autoRun }: P
             <div className="card picker">
               <span className={`tag ${source.kind === "zip" ? "blue" : "gray"}`}>{source.kind === "zip" ? "ZIP" : "Folder"}</span>
               <span className="mono selectable path">{source.path}</span>
+              {source.kind === "folder" && product && onBump && kind === "version" && (
+                <button className="btn sm" onClick={() => onBump(product, source.path, () => chooseSource(source.path))}>Bump Version…</button>
+              )}
               <button className="btn sm" onClick={() => setSource(undefined)}>Change</button>
             </div>
           ) : (
@@ -191,7 +222,7 @@ export function NewRelease({ products, initialProductId, onChanged, autoRun }: P
         </>
       )}
 
-      {(stage === "running" || stage === "publishing") && <Progress log={log} title={stage === "running" ? "Checking the release…" : "Publishing to WordPress.org…"} />}
+      {(stage === "running" || stage === "publishing") && <Progress log={log} title={stage === "running" ? runningTitle : "Publishing to WordPress.org…"} />}
 
       {stage === "review" && record && <Review record={record} onPublish={() => publish()} onCancel={cancel} />}
 

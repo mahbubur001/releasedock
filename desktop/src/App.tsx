@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, AppInfo, Product, productsApi, ReleaseRow, SvnStatus, UiTestRelease } from "./api";
+import { api, AppInfo, bumpApi, Product, productsApi, ReleaseRow, restoreApi, SvnStatus, UiTestRelease } from "./api";
 import { Sidebar, shortName } from "./components/Sidebar";
 import { Toolbar } from "./components/Toolbar";
 import { RefreshIcon, TerminalIcon, UpdateIcon } from "./components/Icons";
@@ -10,6 +10,7 @@ import { ActivityTab, FilesTab, ReleasesTab } from "./screens/ProductTabs";
 import { TranscriptDrawer } from "./components/Transcript";
 import { NewRelease } from "./screens/NewRelease";
 import { ProductSheet, SheetRequest } from "./screens/ProductSheet";
+import { BumpSheet, RestoreRequest, RestoreSheet } from "./screens/RestoreBump";
 import { ago } from "./screens/format";
 
 export type Selection =
@@ -31,6 +32,11 @@ export default function App() {
   const [autoRun, setAutoRun] = useState<UiTestRelease>();
   const [transcriptOpen, setTranscriptOpen] = useState(false);
   const [sheet, setSheet] = useState<SheetRequest>();
+  const [restoreFor, setRestoreFor] = useState<Product>();
+  const [restoreAuto, setRestoreAuto] = useState(false);
+  const [testHooks, setTestHooks] = useState<{ restore?: { productId: string; auto: boolean } | null; bump?: { productId: string; folder: string } | null }>({});
+  const [restoreRun, setRestoreRun] = useState<RestoreRequest>();
+  const [bump, setBump] = useState<{ product: Product; folder: string; onApplied?: () => void }>();
 
   const reload = useCallback(async () => {
     try {
@@ -59,6 +65,8 @@ export default function App() {
       setAutoRun(test);
       setSelection({ kind: "newRelease", productId: test.productId });
     });
+    restoreApi.uiTest().then((restore) => setTestHooks((h) => ({ ...h, restore })));
+    bumpApi.uiTest().then((bump) => setTestHooks((h) => ({ ...h, bump })));
     productsApi.uiTestSheet().then((test) => {
       if (!test) return;
       if (test.screen === "edit" && test.argument) setSheet({ kind: "edit", productId: test.argument });
@@ -75,6 +83,15 @@ export default function App() {
     window.addEventListener("keydown", onKey);
     return () => { clearInterval(timer); window.removeEventListener("keydown", onKey); };
   }, [reload]);
+
+  // Debug launch hooks: open Restore or Bump once the products are loaded.
+  useEffect(() => {
+    const { restore, bump } = testHooks;
+    const restoreProduct = restore && products.find((p) => p.id === restore.productId);
+    if (restoreProduct) { setRestoreAuto(restore!.auto); setRestoreFor(restoreProduct); setTestHooks((h) => ({ ...h, restore: null })); }
+    const bumpProduct = bump && products.find((p) => p.id === bump.productId);
+    if (bumpProduct) { setBump({ product: bumpProduct, folder: bump!.folder }); setTestHooks((h) => ({ ...h, bump: null })); }
+  }, [testHooks, products]);
 
   const product = selection.kind === "product" ? products.find((p) => p.id === selection.id) : undefined;
   const fresh = refreshedAt ? `Refreshed ${ago(refreshedAt)}` : "Loading…";
@@ -99,15 +116,33 @@ export default function App() {
           {!error && selection.kind === "overview" && <Overview products={products} releases={releases} onOpenProduct={(id) => setSelection({ kind: "product", id })} />}
           {!error && selection.kind === "history" && <History releases={releases} />}
           {!error && selection.kind === "newRelease" && products.length > 0 && (
-            <NewRelease key={selection.productId ?? "any"} products={products} initialProductId={selection.productId} onChanged={reload} autoRun={autoRun} />
+            <NewRelease key={selection.productId ?? "any"}
+              products={products} initialProductId={selection.productId} onChanged={reload} autoRun={autoRun}
+              restore={restoreRun} onRestoreTaken={() => setRestoreRun(undefined)}
+              onBump={(p, folder, onApplied) => setBump({ product: p, folder, onApplied })} />
           )}
-          {!error && product && tab === "overview" && <ProductView product={product} releases={releases.filter((r) => r.productId === product.id)} tab={tab} onEdit={() => setSheet({ kind: "edit", productId: product.id })} />}
+          {!error && product && tab === "overview" && <ProductView product={product} releases={releases.filter((r) => r.productId === product.id)} tab={tab}
+            onEdit={() => setSheet({ kind: "edit", productId: product.id })}
+            onBump={(folder) => setBump({ product, folder })}
+            onRestore={() => setRestoreFor(product)} />}
           {!error && product && tab === "activity" && <ActivityTab key={product.id} product={product} />}
           {!error && product && tab === "releases" && <ReleasesTab key={product.id} product={product} />}
           {!error && product && tab === "files" && <FilesTab key={product.id} product={product} onChanged={reload} />}
         </div>
         <TranscriptDrawer productId={product?.id} open={transcriptOpen && !!product} onClose={() => setTranscriptOpen(false)} />
       </section>
+      {restoreFor && (
+        <RestoreSheet product={restoreFor} canStart={!!svn?.version && !svn.problem} autoStart={restoreAuto} onClose={() => setRestoreFor(undefined)}
+          onStart={(request) => {
+            setRestoreFor(undefined);
+            setRestoreRun(request);
+            setSelection({ kind: "newRelease", productId: request.productId });
+          }} />
+      )}
+      {bump && (
+        <BumpSheet product={bump.product} folder={bump.folder} onClose={() => setBump(undefined)}
+          onApplied={() => { bump.onApplied?.(); reload(); }} />
+      )}
       {sheet && (
         <ProductSheet key={sheet.kind === "edit" ? sheet.productId : "add"} request={sheet} platform={info?.platform}
           onClose={() => setSheet(undefined)} onSaved={() => { setSheet(undefined); reload(); }} />

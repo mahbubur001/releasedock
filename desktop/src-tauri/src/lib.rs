@@ -6,6 +6,7 @@ mod commands;
 mod product_tabs;
 mod products;
 mod release;
+mod restore_bump;
 mod settings;
 mod state;
 
@@ -24,6 +25,7 @@ pub fn run() {
                 release::forward_events(app.handle().clone(), pipeline);
             }
             app.manage(state);
+            app.manage(restore_bump::BumpPlans::default());
             if settings::ui_test_settings_tab().is_some() {
                 tauri::async_runtime::spawn(settings::open_settings(app.handle().clone()));
             }
@@ -62,6 +64,14 @@ pub fn run() {
             products::check_working_copy_server,
             products::add_product,
             products::ui_test_sheet,
+            restore_bump::restore_options,
+            restore_bump::restore_problem,
+            restore_bump::prepare_restore,
+            restore_bump::bump_start,
+            restore_bump::bump_plan,
+            restore_bump::bump_apply,
+            restore_bump::ui_test_restore,
+            restore_bump::ui_test_bump,
             settings::settings,
             settings::update_settings,
             settings::php_path,

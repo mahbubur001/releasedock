@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReleaseDock — Restore and Bump Preview</title>
+<style>
+:root {
+  --blue: #007aff; --green: #34c759; --orange: #ff9500; --red: #ff3b30;
+  --label: rgba(0,0,0,.86); --label-2: rgba(0,0,0,.54); --label-3: rgba(0,0,0,.30);
+  --separator: rgba(0,0,0,.09); --fill: rgba(0,0,0,.05); --fill-2: rgba(0,0,0,.08); --hover: rgba(0,0,0,.045);
+  --content: #ffffff; --sidebar: #ececf0; --group: #f5f5f7; --card: #ffffff; --toolbar: rgba(255,255,255,.86); --code: #f6f6f8;
+  --card-ring: 0 0 0 .5px rgba(0,0,0,.10), 0 1px 2px rgba(0,0,0,.05);
+  --control: #ffffff; --control-ring: 0 0 0 .5px rgba(0,0,0,.16), 0 .5px 1.5px rgba(0,0,0,.10);
+  --sheet-shadow: 0 0 0 .5px rgba(0,0,0,.2), 0 24px 60px rgba(0,0,0,.30);
+  --window-shadow: 0 0 0 .5px rgba(0,0,0,.22), 0 30px 80px rgba(0,0,0,.28), 0 8px 24px rgba(0,0,0,.12);
+  --wallpaper: radial-gradient(1200px 700px at 12% 8%, #8fb8ff 0%, transparent 60%), radial-gradient(900px 700px at 92% 18%, #f7a8d8 0%, transparent 55%), radial-gradient(1000px 800px at 60% 100%, #ffd39a 0%, transparent 60%), #dfe6f3;
+}
+[data-theme="dark"] {
+  --blue: #0a84ff; --green: #30d158; --orange: #ff9f0a; --red: #ff453a;
+  --label: rgba(255,255,255,.90); --label-2: rgba(255,255,255,.56); --label-3: rgba(255,255,255,.28);
+  --separator: rgba(255,255,255,.09); --fill: rgba(255,255,255,.06); --fill-2: rgba(255,255,255,.10); --hover: rgba(255,255,255,.06);
+  --content: #1e1e20; --sidebar: #29292d; --group: #232326; --card: #2c2c2f; --toolbar: rgba(30,30,32,.86); --code: #161618;
+  --card-ring: 0 0 0 .5px rgba(255,255,255,.08), 0 1px 2px rgba(0,0,0,.3);
+  --control: rgba(255,255,255,.12); --control-ring: 0 0 0 .5px rgba(255,255,255,.10), 0 .5px 1px rgba(0,0,0,.4);
+  --sheet-shadow: 0 0 0 .5px rgba(0,0,0,.8), inset 0 0 0 .5px rgba(255,255,255,.12), 0 24px 60px rgba(0,0,0,.6);
+  --window-shadow: 0 0 0 .5px rgba(0,0,0,.8), inset 0 0 0 .5px rgba(255,255,255,.12), 0 30px 80px rgba(0,0,0,.55), 0 8px 24px rgba(0,0,0,.35);
+  --wallpaper: radial-gradient(1200px 700px at 12% 8%, #1d3a78 0%, transparent 60%), radial-gradient(900px 700px at 92% 18%, #5a1f52 0%, transparent 55%), radial-gradient(1000px 800px at 60% 100%, #6b3a12 0%, transparent 60%), #101218;
+}
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+body { font: 13px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; color: var(--label); background: var(--wallpaper); background-attachment: fixed; -webkit-font-smoothing: antialiased; min-height: 100vh; padding: 16px 20px 40px; display: flex; flex-direction: column; align-items: center; }
+button, input, select, textarea { font: inherit; color: inherit; cursor: default; }
+.mono { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px; }
+
+.controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; align-items: center; margin-bottom: 18px; padding: 6px; border-radius: 12px; background: rgba(0,0,0,.4); color: #fff; backdrop-filter: blur(20px); max-width: 1180px; }
+.controls b { font-weight: 600; padding: 0 4px 0 8px; opacity: .65; font-size: 11px; text-transform: uppercase; letter-spacing: .4px; }
+.controls button { border: 0; background: transparent; color: #fff; padding: 5px 10px; border-radius: 8px; font-size: 12px; }
+.controls button.on { background: rgba(255,255,255,.2); }
+.controls .sep { width: 1px; height: 18px; background: rgba(255,255,255,.2); margin: 0 2px; }
+.notes { max-width: 1180px; width: 100%; margin-top: 22px; color: #fff; background: rgba(0,0,0,.45); backdrop-filter: blur(20px); border-radius: 14px; padding: 16px 20px; font-size: 13px; line-height: 1.55; }
+.notes h3 { font-size: 13px; margin: 10px 0 6px; } .notes h3:first-child { margin-top: 0; }
+.notes ul { padding-left: 18px; } .notes li { margin-bottom: 4px; }
+.notes code { background: rgba(255,255,255,.12); padding: 0 4px; border-radius: 4px; }
+
+.window { width: 1180px; height: 800px; display: flex; border-radius: 12px; overflow: hidden; background: var(--content); box-shadow: var(--window-shadow); position: relative; }
+.side { width: 240px; background: var(--sidebar); border-right: .5px solid var(--separator); padding: 18px 10px; }
+.traffic { display: flex; gap: 8px; padding: 0 8px; } .traffic i { width: 12px; height: 12px; border-radius: 50%; display: block; }
+.traffic i:nth-child(1) { background: #ff5f57; } .traffic i:nth-child(2) { background: #febc2e; } .traffic i:nth-child(3) { background: #28c840; }
+.side .item { margin-top: 10px; padding: 5px 8px; border-radius: 7px; display: flex; gap: 8px; align-items: center; }
+.side .item.sel { background: var(--blue); color: #fff; }
+.side .pi { width: 22px; height: 22px; border-radius: 6px; background: linear-gradient(#4aa8ff, #0a6be0); }
+.main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.toolbar { height: 54px; flex: none; border-bottom: .5px solid var(--separator); background: var(--toolbar); display: flex; align-items: center; gap: 12px; padding: 0 14px; }
+.toolbar .t b { display: block; font-size: 13px; } .toolbar .t span { font-size: 11px; color: var(--label-2); }
+.seg { display: flex; background: var(--fill); border-radius: 8px; padding: 2px; margin-left: 8px; }
+.seg button { border: 0; background: transparent; padding: 3px 12px; border-radius: 6px; font-size: 12.5px; color: var(--label-2); }
+.seg button.on { background: var(--control); color: var(--label); box-shadow: var(--control-ring); }
+.toolbar .spacer { flex: 1; }
+.content { flex: 1; overflow: auto; padding: 22px 24px; }
+.card { background: var(--card); box-shadow: var(--card-ring); border-radius: 12px; padding: 14px 16px; }
+.hero { display: flex; align-items: center; gap: 14px; }
+.hero .pi { width: 56px; height: 56px; border-radius: 13px; background: linear-gradient(#4aa8ff, #0a6be0); }
+.hero h2 { font-size: 20px; } .hero .m { color: var(--label-2); }
+.hero .v { margin-left: auto; font-size: 26px; font-weight: 700; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+.h-sec { display: flex; align-items: center; font-size: 12px; font-weight: 600; color: var(--label-2); margin: 0 4px 6px; }
+.h-sec .btn { margin-left: auto; }
+dl.kv { display: grid; grid-template-columns: 120px 1fr auto; gap: 8px 10px; align-items: baseline; }
+dl.kv dt { color: var(--label-2); } dl.kv dd { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+dl.kv .act { justify-self: end; }
+.new { box-shadow: 0 0 0 2px var(--blue); border-radius: 6px; }
+
+.btn { border: 0; border-radius: 6px; padding: 4px 12px; background: var(--control); box-shadow: var(--control-ring); font-size: 13px; white-space: nowrap; }
+.btn.sm { font-size: 12px; padding: 2px 9px; }
+.btn.blue { background: var(--blue); color: #fff; box-shadow: none; }
+.btn:disabled { opacity: .45; }
+.field { border: 0; background: var(--control); box-shadow: var(--control-ring); border-radius: 6px; padding: 4px 8px; outline: none; }
+.field:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 35%, transparent); }
+textarea.field { width: 100%; resize: vertical; font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px; }
+
+.dim { position: absolute; inset: 54px 0 0 0; background: rgba(0,0,0,.28); }
+.sheet { position: absolute; top: 54px; left: calc(50% + 120px); transform: translateX(-50%); background: var(--group); border-radius: 0 0 12px 12px; box-shadow: var(--sheet-shadow); display: flex; flex-direction: column; overflow: hidden; }
+.sheet-head { padding: 16px 20px 0; }
+.sheet-head h2 { font-size: 18px; font-weight: 700; letter-spacing: -.2px; }
+.sheet-head .sub { color: var(--label-2); margin-top: 6px; line-height: 1.45; }
+.sheet-body { padding: 14px 20px 4px; display: flex; flex-direction: column; gap: 12px; }
+.sheet-foot { display: flex; align-items: center; gap: 8px; padding: 14px 16px 16px 20px; }
+.sheet-foot .spacer { flex: 1; }
+.grid { display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; align-items: center; }
+.grid > .k { color: var(--label-2); }
+.line { display: flex; align-items: center; gap: 8px; }
+.muted { color: var(--label-2); }
+.small { font-size: 12px; }
+.check { display: flex; align-items: center; gap: 6px; }
+.check i { width: 14px; height: 14px; border-radius: 4px; box-shadow: var(--control-ring); background: var(--control); display: grid; place-items: center; font-style: normal; font-size: 10px; color: #fff; }
+.check.on i { background: var(--blue); box-shadow: none; }
+.problem { display: flex; gap: 6px; align-items: flex-start; color: var(--orange); font-size: 12.5px; max-width: 330px; }
+.error { color: var(--red); }
+.ok-line { display: flex; gap: 6px; align-items: center; color: var(--green); font-weight: 600; }
+.info { display: flex; gap: 6px; align-items: flex-start; color: var(--label-2); font-size: 12.5px; }
+.info svg, .problem svg, .ok-line svg { width: 14px; height: 14px; flex: none; margin-top: 2px; }
+.spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--fill-2); border-top-color: var(--blue); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.box-title { font-size: 12px; font-weight: 600; color: var(--label-2); margin-bottom: 6px; }
+.changes { background: var(--card); box-shadow: var(--card-ring); border-radius: 9px; padding: 10px 12px; max-height: 220px; overflow: auto; display: flex; flex-direction: column; gap: 9px; user-select: text; }
+.changes .where { font-size: 11px; color: var(--label-2); }
+.changes .minus { color: var(--red); } .changes .plus { color: var(--green); }
+.chips { display: flex; gap: 6px; }
+</style>
+</head>
+<body>
+
+<div class="controls">
+  <b>Screen</b>
+  <button data-screen="page" class="on">Product page</button>
+  <button data-screen="restore">Restore</button>
+  <button data-screen="bump">Bump Version</button>
+  <span class="sep"></span>
+  <b>Restore state</b>
+  <button data-rs="form" class="on">Form</button><button data-rs="loading">Loading</button><button data-rs="problem">Not newer</button><button data-rs="none">Nothing older</button>
+  <span class="sep"></span>
+  <b>Bump state</b>
+  <button data-bs="form" class="on">Preview</button><button data-bs="applied">Applied</button><button data-bs="error">Error</button>
+  <span class="sep"></span>
+  <button data-theme-btn="light">Light</button><button data-theme-btn="dark" class="on">Dark</button>
+</div>
+
+<div class="window">
+  <div class="side"><div class="traffic"><i></i><i></i><i></i></div><div class="item sel"><span class="pi"></span>Booking Calendar Pro</div></div>
+  <div class="main">
+    <div class="toolbar">
+      <div class="t"><b>Booking Calendar Pro</b><span>Refreshed now</span></div>
+      <div class="seg"><button class="on">Overview</button><button>Activity</button><button>Releases</button><button>Files</button></div>
+      <span class="spacer"></span>
+      <button class="btn blue">New Release…</button>
+    </div>
+    <div class="content">
+      <div class="card"><div class="hero"><span class="pi"></span><div><h2>Booking Calendar Pro</h2><div class="m">Plugin · booking-calendar-pro</div></div><div class="v">2.4.1</div></div></div>
+      <div class="grid2">
+        <div>
+          <div class="h-sec">Repository<button class="btn sm">Edit…</button></div>
+          <div class="card">
+            <dl class="kv">
+              <dt>SVN</dt><dd class="mono">plugins.svn.wordpress.org/booking-calendar-pro</dd><dd></dd>
+              <dt>Working copy</dt><dd class="mono">~/Library/…/plugins/booking-calendar-pro</dd><dd></dd>
+              <dt>Development folder</dt><dd class="mono">~/dev/booking-calendar-pro</dd><dd class="act"><button class="btn sm new" id="open-bump">Bump Version…</button></dd>
+              <dt>Mode</dt><dd>Assisted</dd><dd></dd>
+              <dt>Account</dt><dd>mahbubur</dd><dd></dd>
+            </dl>
+          </div>
+        </div>
+        <div>
+          <div class="h-sec">Release</div>
+          <div class="card">
+            <dl class="kv">
+              <dt>Restore</dt><dd style="white-space:normal" class="muted">Problem in 2.4.1? Ship an older version's code again as a new version.</dd><dd class="act"><button class="btn sm new" id="open-restore">Restore Older Version…</button></dd>
+            </dl>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="dim" id="dim" hidden></div>
+
+  <!-- Restore an Older Version (560 wide, like Swift) -->
+  <div class="sheet" id="restore" style="width:560px" hidden>
+    <div class="sheet-head">
+      <h2>Restore an Older Version</h2>
+      <p class="sub">Ships an older version's code again under a new, higher version, so sites on 2.4.1 update to it like any other update. Released versions stay as they are.</p>
+    </div>
+    <div class="sheet-body">
+      <div data-rs-show="loading" class="line"><span class="spinner"></span><span class="muted">Reading released versions…</span></div>
+      <div data-rs-show="none" class="info"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="6.5"/><path d="M8 7v4M8 4.8v.1"/></svg>There is no released version older than 2.4.1.</div>
+      <div data-rs-show="form problem">
+        <div class="grid">
+          <span class="k">Restore code from</span>
+          <span><select class="field" id="restoring"><option>2.4.0</option><option>2.3.2</option><option>2.3.1</option><option>2.2.0</option></select></span>
+          <span class="k">Release it as</span>
+          <span class="line"><input class="field" style="width:120px" id="new-version" value="2.4.2"><span class="muted small">newer than 2.4.1</span></span>
+          <span class="k">Mode</span>
+          <span class="check" id="dry"><i></i>Dry run (prepare and check, commit nothing)</span>
+        </div>
+      </div>
+      <div data-rs-show="form problem">
+        <div class="muted small" style="margin-bottom:4px">Changelog entry (one line per bullet)</div>
+        <textarea class="field" rows="3" id="restore-notes">Restores the 2.4.0 code after a problem in 2.4.1.</textarea>
+      </div>
+      <p data-rs-show="form problem" class="muted small">Next, New Release exports <span data-restoring>2.4.0</span> from SVN, sets the version to <span data-new>2.4.2</span> and runs every check. You review the changes before anything is committed.</p>
+    </div>
+    <div class="sheet-foot">
+      <span class="problem" data-rs-show="problem"><svg viewBox="0 0 16 16"><path d="M8 1.5 15 14H1z" fill="currentColor"/><path d="M8 6v4M8 11.6v.1" stroke="#000" stroke-width="1.5"/></svg>2.4.0 must be newer than 2.4.1, or sites will not update.</span>
+      <span class="spacer"></span>
+      <button class="btn" data-close>Cancel</button>
+      <button class="btn blue" id="prepare">Prepare Release</button>
+    </div>
+  </div>
+
+  <!-- Bump Version (620 wide, like Swift) -->
+  <div class="sheet" id="bump" style="width:620px" hidden>
+    <div class="sheet-head">
+      <h2>Bump Version</h2>
+      <div class="mono muted" style="margin-top:4px">~/dev/booking-calendar-pro</div>
+    </div>
+    <div class="sheet-body">
+      <div data-bs-show="form error">
+        <div class="line">
+          <span class="muted">Current</span><b>2.4.1</b><span class="muted">→</span>
+          <input class="field" style="width:120px" id="bump-version" value="2.4.2">
+          <span class="chips"><button class="btn sm" data-suggest="2.4.2" title="2.4.2">Patch</button><button class="btn sm" data-suggest="2.5.0" title="2.5.0">Minor</button><button class="btn sm" data-suggest="3.0.0" title="3.0.0">Major</button></span>
+        </div>
+      </div>
+      <div data-bs-show="form error">
+        <div class="muted small" style="margin-bottom:4px">Changelog notes (optional, one per line)</div>
+        <textarea class="field" rows="3">Fix: booking times shown in the wrong time zone.</textarea>
+      </div>
+      <div data-bs-show="form">
+        <div class="box-title">Changes</div>
+        <div class="changes mono">
+          <div><div class="where">booking-calendar-pro.php:5 · Version header</div><div class="minus">− * Version: 2.4.1</div><div class="plus">+ * Version: <span data-bv>2.4.2</span></div></div>
+          <div><div class="where">booking-calendar-pro.php:24 · Version constant</div><div class="minus">− define( 'BCP_VERSION', '2.4.1' );</div><div class="plus">+ define( 'BCP_VERSION', '<span data-bv>2.4.2</span>' );</div></div>
+          <div><div class="where">readme.txt:8 · Stable tag</div><div class="minus">− Stable tag: 2.4.1</div><div class="plus">+ Stable tag: <span data-bv>2.4.2</span></div></div>
+          <div><div class="where">readme.txt · Changelog entry</div><div class="plus">+ = <span data-bv>2.4.2</span> – 2026-11-27 =</div><div class="plus">+ * Fix: booking times shown in the wrong time zone.</div></div>
+        </div>
+      </div>
+      <div data-bs-show="applied">
+        <div class="ok-line"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="m4.8 8.2 2.1 2.1 4.3-4.5" stroke="#fff" stroke-width="1.6" fill="none"/></svg>Updated 2 file(s) to 2.4.2.</div>
+        <p class="muted small" style="margin-top:6px">Commit these changes to Git before releasing, so the release matches a commit.</p>
+      </div>
+    </div>
+    <div class="sheet-foot">
+      <span class="problem error" data-bs-show="error"><svg viewBox="0 0 16 16"><path d="M8 1.5 15 14H1z" fill="currentColor"/><path d="M8 6v4M8 11.6v.1" stroke="#000" stroke-width="1.5"/></svg>“2.4” is not a valid version.</span>
+      <span class="spacer"></span>
+      <span data-bs-show="form error"><button class="btn" data-close>Cancel</button></span>
+      <button class="btn blue" data-bs-show="form error" id="apply">Apply</button>
+      <button class="btn blue" data-bs-show="applied" data-close>Done</button>
+    </div>
+  </div>
+</div>
+
+<div class="notes">
+  <h3>What this is</h3>
+  <ul>
+    <li>Two sheets for the Tauri app, ported from the Swift app's <code>RestoreVersionSheet</code> and <code>VersionBumpSheet</code>, with the same wording. Both use the Rust core as it is (<code>restore_options</code> / <code>create_restore_release</code> and <code>VersionBumpService</code>).</li>
+    <li><b>Restore an Older Version</b> opens from the product's Overview (new “Release” card, shown only when a version is live). <b>Prepare Release</b> closes the sheet and runs New Release, which exports the old code, sets the new version, runs every check and stops at the review. Nothing is committed without approval.</li>
+    <li><b>Bump Version</b> opens from the Development folder row on the product's Overview, and from New Release when the source is a folder. Nothing is written until <b>Apply</b>, and applying refuses if a file changed after the preview (Swift's rule). After Apply in New Release, the folder is set as the release source.</li>
+    <li>The two buttons outlined in blue are the new entry points on the product page.</li>
+    <li><b>Readme &amp; Assets Update</b> needs no new screen: it is already a choice in New Release. Its description will get Swift's “and /assets” wording when the product has an assets folder.</li>
+  </ul>
+</div>
+
+<script>
+let screen = "page", rs = "form", bs = "form";
+function render() {
+  document.getElementById("dim").hidden = screen === "page";
+  document.getElementById("restore").hidden = screen !== "restore";
+  document.getElementById("bump").hidden = screen !== "bump";
+  document.querySelectorAll("[data-rs-show]").forEach(e => e.hidden = !e.dataset.rsShow.split(" ").includes(rs));
+  document.querySelectorAll("[data-bs-show]").forEach(e => e.hidden = !e.dataset.bsShow.split(" ").includes(bs));
+  document.getElementById("new-version").value = rs === "problem" ? "2.4.0" : "2.4.2";
+  document.querySelectorAll("[data-new]").forEach(e => e.textContent = document.getElementById("new-version").value);
+  document.getElementById("prepare").disabled = rs !== "form";
+  document.getElementById("bump-version").value = bs === "error" ? "2.4" : document.getElementById("bump-version").value === "2.4" ? "2.4.2" : document.getElementById("bump-version").value;
+  document.getElementById("apply").disabled = bs === "error";
+  document.querySelectorAll("[data-screen]").forEach(b => b.classList.toggle("on", b.dataset.screen === screen));
+  document.querySelectorAll("[data-rs]").forEach(b => b.classList.toggle("on", b.dataset.rs === rs));
+  document.querySelectorAll("[data-bs]").forEach(b => b.classList.toggle("on", b.dataset.bs === bs));
+}
+document.querySelectorAll("[data-screen]").forEach(b => b.onclick = () => { screen = b.dataset.screen; render(); });
+document.querySelectorAll("[data-rs]").forEach(b => b.onclick = () => { screen = "restore"; rs = b.dataset.rs; render(); });
+document.querySelectorAll("[data-bs]").forEach(b => b.onclick = () => { screen = "bump"; bs = b.dataset.bs; render(); });
+document.getElementById("open-restore").onclick = () => { screen = "restore"; render(); };
+document.getElementById("open-bump").onclick = () => { screen = "bump"; render(); };
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => { screen = "page"; render(); });
+document.getElementById("apply").onclick = () => { bs = "applied"; render(); };
+document.getElementById("dry").onclick = e => e.currentTarget.classList.toggle("on");
+document.getElementById("restoring").onchange = e => {
+  document.querySelectorAll("[data-restoring]").forEach(x => x.textContent = e.target.value);
+  document.getElementById("restore-notes").value = `Restores the ${e.target.value} code after a problem in 2.4.1.`;
+};
+document.querySelectorAll("[data-suggest]").forEach(b => b.onclick = () => {
+  document.getElementById("bump-version").value = b.dataset.suggest;
+  document.querySelectorAll("[data-bv]").forEach(x => x.textContent = b.dataset.suggest);
+  bs = "form"; render();
+});
+document.querySelectorAll("[data-theme-btn]").forEach(b => b.onclick = () => {
+  document.documentElement.dataset.theme = b.dataset.themeBtn;
+  document.querySelectorAll("[data-theme-btn]").forEach(x => x.classList.toggle("on", x === b));
+});
+render();
+</script>
+</body>
+</html>

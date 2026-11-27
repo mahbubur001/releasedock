@@ -85,6 +85,10 @@ tail -f /dev/null | RELEASEDOCK_DATA_DIR=/tmp/rd-e2e/data RELEASEDOCK_UI_TEST_VI
 ```
 - `RELEASEDOCK_UI_TEST_SETTINGS=<0–5>` opens Settings on that tab at launch (0 General … 5 About).
 - `RELEASEDOCK_UI_TEST_SHEET` opens the product sheet: `add`, `checkout`, `manual`, `existing|<path>` or `edit|<product id>`.
+- `RELEASEDOCK_UI_TEST_RESTORE=<id>[|auto]` opens Restore (`auto` prepares the suggested restore);
+  `RELEASEDOCK_UI_TEST_BUMP=<id>|<folder>` opens Bump Version.
+- Debug builds print every pipeline step to stderr as `ReleaseDock pipeline: <state> <message>`, so a headless run
+  can be followed with `tail -F` on its log (for example, wait for `Previewed` or `Completed`).
 - The `RELEASEDOCK_UI_TEST_*` hooks exist only in debug builds.
 - They can publish only to `file://` repositories.
 
@@ -138,7 +142,14 @@ real data.
    Copy (local read, server check, local-change warning) and Edit Product. **Still to check by hand:** Find + Check
    Out & Add, Add Product from an existing copy, Set up manually with Choose… detection, Save with validation
    issues, and the automatic-publishing confirmation.
-4. Restore Older Version, Version Bump, and Readme & Assets Update. The pipeline supports all three.
+4. ~~Restore Older Version, Version Bump~~ **Built 2026-11-27** from the approved
+   `design-preview/restore-and-bump.html`: `desktop/src/screens/RestoreBump.tsx` and
+   `desktop/src-tauri/src/restore_bump.rs`. Restore opens from a new “Release” card on the product's Overview and
+   hands over to New Release; Bump opens from the Development folder row and from New Release for folder sources.
+   Verified with the e2e setup: publish 1.1.0, then Restore 1.0.0 as 1.1.1 reached the review with the changelog
+   entry added and 0 warnings; Bump previewed 1.1.0 → 1.1.1. **Still to check by hand:** Bump's Apply (and its
+   refusal after a file changes), and Approve & Publish of a restore. Readme & Assets Update was already in New
+   Release; its description now says “and /assets” when the product has an assets folder.
 5. App updates via `tauri-plugin-updater`, with a static `latest.json` on GitHub, and a toolbar "Update found" button like the Swift app.
 6. Notifications, for "release is live" and "approval needed".
 7. Then Phase 5: signed installers for macOS, Windows and Linux, and CI builds. Then Phase 6: migration (see the plan).

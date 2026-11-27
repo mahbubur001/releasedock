@@ -167,3 +167,33 @@ details.card summary { cursor: default; font-weight: 600; }
 .psheet .alert p { font-size: 11.5px; color: var(--label-2); margin-bottom: 14px; }
 .psheet .alert .btn { display: block; width: 100%; margin-top: 6px; padding: 5px; }
 .psheet .val > .seg-ctl:only-child { margin-right: auto; }
+
+/* Restore an Older Version and Bump Version (design-preview/restore-and-bump.html) */
+.rb-sheet { position: absolute; top: 54px; left: calc(50% + 132px); transform: translateX(-50%); max-height: calc(100vh - 70px); background: var(--group); border-radius: 0 0 12px 12px; box-shadow: 0 0 0 .5px rgba(0,0,0,.5), 0 24px 60px rgba(0,0,0,.4); display: flex; flex-direction: column; overflow: hidden; animation: psheet-in 220ms var(--ease-out); }
+.psheet-scrim.rb-scrim { background: linear-gradient(transparent 54px, rgba(0,0,0,.28) 54px); }
+.window:not(.platform-macos) .rb-sheet { top: 50%; transform: translate(-50%, -50%); border-radius: 10px; animation: none; }
+.rb-head { padding: 16px 20px 0; }
+.rb-head h2 { font-size: 18px; font-weight: 700; letter-spacing: -.2px; }
+.rb-head .sub { color: var(--label-2); margin-top: 6px; line-height: 1.45; }
+.rb-folder { margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rb-body { padding: 14px 20px 4px; display: flex; flex-direction: column; gap: 12px; overflow: auto; }
+.rb-foot { display: flex; align-items: center; gap: 8px; padding: 14px 16px 16px 20px; }
+.rb-foot .spacer { flex: 1; }
+.rb-grid { display: grid; grid-template-columns: auto 1fr; gap: 10px 12px; align-items: center; }
+.rb-grid .k { color: var(--label-2); }
+.rb-line { display: flex; align-items: center; gap: 8px; }
+.rb-check { display: flex; align-items: center; gap: 6px; }
+.rb-label { margin-bottom: 4px; }
+.rb-box-title { font-size: 12px; font-weight: 600; color: var(--label-2); }
+.rb-text { width: 100%; resize: vertical; font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px; }
+.rb-problem { display: flex; gap: 6px; align-items: flex-start; color: var(--orange); font-size: 12.5px; max-width: 340px; }
+.rb-problem.error { color: var(--red); }
+.rb-info { display: flex; gap: 6px; align-items: flex-start; color: var(--label-2); font-size: 12.5px; }
+.rb-info svg { width: 14px; height: 14px; flex: none; margin-top: 2px; }
+.rb-ok { display: flex; gap: 6px; align-items: center; color: var(--green); font-weight: 600; }
+.rb-ok svg { width: 14px; height: 14px; }
+.rb-changes { background: var(--card); box-shadow: var(--card-ring); border-radius: 9px; padding: 10px 12px; max-height: 220px; overflow: auto; display: flex; flex-direction: column; gap: 9px; }
+.rb-changes .where { font-size: 11px; color: var(--label-2); }
+.rb-changes .minus { color: var(--red); } .rb-changes .plus { color: var(--green); }
+.small { font-size: 12px; }
+.tabular { font-variant-numeric: tabular-nums; }
