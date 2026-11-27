@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-platform="mac">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReleaseDock — Add / Edit Product Preview</title>
+<style>
+:root {
+  --blue: #007aff; --green: #34c759; --orange: #ff9500; --red: #ff3b30; --gray: #8e8e93;
+  --label: rgba(0,0,0,.86); --label-2: rgba(0,0,0,.54); --label-3: rgba(0,0,0,.30);
+  --separator: rgba(0,0,0,.09); --fill: rgba(0,0,0,.05); --fill-2: rgba(0,0,0,.08); --hover: rgba(0,0,0,.045);
+  --content: #ffffff; --sidebar: #ececf0; --group: #f5f5f7; --card: #ffffff; --toolbar: rgba(255,255,255,.86);
+  --card-ring: 0 0 0 .5px rgba(0,0,0,.10), 0 1px 2px rgba(0,0,0,.05);
+  --control: #ffffff; --control-ring: 0 0 0 .5px rgba(0,0,0,.16), 0 .5px 1.5px rgba(0,0,0,.10);
+  --sheet-shadow: 0 0 0 .5px rgba(0,0,0,.2), 0 24px 60px rgba(0,0,0,.30);
+  --window-shadow: 0 0 0 .5px rgba(0,0,0,.22), 0 30px 80px rgba(0,0,0,.28), 0 8px 24px rgba(0,0,0,.12);
+  --wallpaper: radial-gradient(1200px 700px at 12% 8%, #8fb8ff 0%, transparent 60%), radial-gradient(900px 700px at 92% 18%, #f7a8d8 0%, transparent 55%), radial-gradient(1000px 800px at 60% 100%, #ffd39a 0%, transparent 60%), #dfe6f3;
+}
+[data-theme="dark"] {
+  --blue: #0a84ff; --green: #30d158; --orange: #ff9f0a; --red: #ff453a; --gray: #98989d;
+  --label: rgba(255,255,255,.90); --label-2: rgba(255,255,255,.56); --label-3: rgba(255,255,255,.28);
+  --separator: rgba(255,255,255,.09); --fill: rgba(255,255,255,.06); --fill-2: rgba(255,255,255,.10); --hover: rgba(255,255,255,.06);
+  --content: #1e1e20; --sidebar: #29292d; --group: #232326; --card: #2c2c2f; --toolbar: rgba(30,30,32,.86);
+  --card-ring: 0 0 0 .5px rgba(255,255,255,.08), 0 1px 2px rgba(0,0,0,.3);
+  --control: rgba(255,255,255,.12); --control-ring: 0 0 0 .5px rgba(255,255,255,.10), 0 .5px 1px rgba(0,0,0,.4);
+  --sheet-shadow: 0 0 0 .5px rgba(0,0,0,.8), inset 0 0 0 .5px rgba(255,255,255,.12), 0 24px 60px rgba(0,0,0,.6);
+  --window-shadow: 0 0 0 .5px rgba(0,0,0,.8), inset 0 0 0 .5px rgba(255,255,255,.12), 0 30px 80px rgba(0,0,0,.55), 0 8px 24px rgba(0,0,0,.35);
+  --wallpaper: radial-gradient(1200px 700px at 12% 8%, #1d3a78 0%, transparent 60%), radial-gradient(900px 700px at 92% 18%, #5a1f52 0%, transparent 55%), radial-gradient(1000px 800px at 60% 100%, #6b3a12 0%, transparent 60%), #101218;
+}
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+body { font: 13px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; color: var(--label); background: var(--wallpaper); background-attachment: fixed; -webkit-font-smoothing: antialiased; min-height: 100vh; padding: 16px 20px 40px; display: flex; flex-direction: column; align-items: center; }
+button, input, select, textarea { font: inherit; color: inherit; cursor: default; }
+code, .mono { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px; }
+[data-platform="mac"] .win-only, [data-platform="win"] .mac-only { display: none !important; }
+
+/* preview controls (not part of the design) */
+.controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; align-items: center; margin-bottom: 18px; padding: 6px; border-radius: 12px; background: rgba(0,0,0,.4); color: #fff; backdrop-filter: blur(20px); max-width: 1180px; }
+.controls b { font-weight: 600; padding: 0 4px 0 8px; opacity: .65; font-size: 11px; text-transform: uppercase; letter-spacing: .4px; }
+.controls button { border: 0; background: transparent; color: #fff; padding: 5px 10px; border-radius: 8px; font-size: 12px; }
+.controls button.on { background: rgba(255,255,255,.2); }
+.controls .sep { width: 1px; height: 18px; background: rgba(255,255,255,.2); margin: 0 2px; }
+.notes { max-width: 1180px; width: 100%; margin-top: 22px; color: #fff; background: rgba(0,0,0,.45); backdrop-filter: blur(20px); border-radius: 14px; padding: 16px 20px; font-size: 13px; line-height: 1.55; }
+.notes h3 { font-size: 13px; margin: 10px 0 6px; } .notes h3:first-child { margin-top: 0; }
+.notes ul { padding-left: 18px; } .notes li { margin-bottom: 4px; }
+.notes code { background: rgba(255,255,255,.12); padding: 0 4px; border-radius: 4px; }
+
+/* the main window behind the sheet, dimmed */
+.window { width: 1180px; height: 860px; display: flex; border-radius: 12px; overflow: hidden; background: var(--content); box-shadow: var(--window-shadow); position: relative; }
+.fake-side { width: 240px; background: var(--sidebar); border-right: .5px solid var(--separator); padding: 18px; }
+.traffic { display: flex; gap: 8px; } .traffic i { width: 12px; height: 12px; border-radius: 50%; display: block; }
+.traffic i:nth-child(1) { background: #ff5f57; } .traffic i:nth-child(2) { background: #febc2e; } .traffic i:nth-child(3) { background: #28c840; }
+.fake-side .ln { height: 10px; border-radius: 5px; background: var(--fill-2); margin-top: 18px; width: 70%; }
+.fake-main { flex: 1; display: flex; flex-direction: column; }
+.fake-toolbar { height: 54px; border-bottom: .5px solid var(--separator); background: var(--toolbar); display: flex; align-items: center; padding: 0 16px; font-weight: 600; font-size: 15px; }
+.fake-body { flex: 1; padding: 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-content: start; }
+.fake-card { height: 90px; border-radius: 12px; background: var(--card); box-shadow: var(--card-ring); }
+.dim { position: absolute; inset: 54px 0 0 0; background: rgba(0,0,0,.28); }
+
+/* the sheet: drops from under the toolbar, like a macOS sheet */
+.sheet { position: absolute; top: 54px; left: 50%; transform: translateX(-50%); width: 620px; height: 720px; background: var(--group); border-radius: 0 0 12px 12px; box-shadow: var(--sheet-shadow); display: flex; flex-direction: column; overflow: hidden; }
+.sheet.short { height: 600px; }
+[data-platform="win"] .sheet { top: 50%; transform: translate(-50%, -46%); border-radius: 10px; }
+.sheet-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 16px 20px; border-bottom: .5px solid var(--separator); }
+.sheet-head h2 { font-size: 18px; font-weight: 700; letter-spacing: -.2px; }
+.back { border: 0; background: transparent; color: var(--label-2); width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; }
+.back:hover { background: var(--hover); }
+.sheet-body { flex: 1; overflow: auto; padding: 16px 20px 20px; }
+.sheet-foot { flex: none; display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-top: .5px solid var(--separator); }
+.sheet-foot .spacer { flex: 1; }
+.sheet-foot .busy { display: flex; align-items: center; gap: 8px; color: var(--label-2); }
+.sheet-foot .error { color: var(--red); display: flex; gap: 6px; align-items: flex-start; user-select: text; max-width: 380px; }
+.spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--fill-2); border-top-color: var(--blue); animation: spin .8s linear infinite; flex: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.lead { color: var(--label-2); margin-bottom: 12px; }
+.choice { width: 100%; text-align: left; border: 0; display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 10px; background: var(--card); box-shadow: var(--card-ring); margin-bottom: 10px; }
+.choice:hover { box-shadow: var(--card-ring), 0 0 0 1px var(--blue); }
+.choice .ic { width: 40px; flex: none; color: var(--blue); display: grid; place-items: center; }
+.choice .ic svg { width: 28px; height: 28px; }
+.choice b { display: block; font-size: 14px; } .choice span { color: var(--label-2); font-size: 12.5px; }
+.choice .chev { margin-left: auto; color: var(--label-3); }
+
+.sec-title { display: flex; align-items: center; gap: 6px; font-size: 11.5px; font-weight: 600; color: var(--label-2); margin: 14px 4px 6px; }
+.sec-title:first-child { margin-top: 0; }
+.sec-title svg { width: 13px; height: 13px; }
+.group { background: var(--card); box-shadow: var(--card-ring); border-radius: 9px; }
+.row { display: flex; align-items: center; gap: 12px; padding: 8px 12px; min-height: 36px; }
+.row + .row, .row + .note, .note + .row { border-top: .5px solid var(--separator); }
+.row .lbl { flex: none; width: 170px; }
+.row .val { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; justify-content: flex-end; }
+.row .val.left { justify-content: flex-start; }
+.kv .lbl { color: var(--label-2); }
+.kv .val { justify-content: flex-start; user-select: text; }
+.note { padding: 8px 12px; font-size: 11.5px; color: var(--label-2); line-height: 1.45; }
+.status-line { display: flex; gap: 6px; align-items: center; font-size: 11.5px; color: var(--label-2); margin: 8px 4px 0; }
+.status-line svg { width: 13px; height: 13px; flex: none; }
+.warn-line { display: flex; gap: 6px; align-items: flex-start; color: var(--orange); margin: 10px 4px 0; }
+.warn-line svg { width: 14px; height: 14px; flex: none; margin-top: 2px; }
+.issues { margin-top: 14px; }
+.issue { display: flex; gap: 6px; align-items: flex-start; padding: 8px 12px; }
+.issue + .issue { border-top: .5px solid var(--separator); }
+.issue.err { color: var(--red); } .issue.warn { color: var(--orange); }
+.issue svg { width: 14px; height: 14px; flex: none; margin-top: 2px; }
+
+.btn { border: 0; border-radius: 6px; padding: 4px 12px; background: var(--control); box-shadow: var(--control-ring); font-size: 13px; white-space: nowrap; }
+.btn.blue { background: var(--blue); color: #fff; box-shadow: none; }
+.btn:disabled { opacity: .45; }
+.field { flex: 1; min-width: 0; border: 0; background: var(--control); box-shadow: var(--control-ring); border-radius: 6px; padding: 4px 8px; outline: none; }
+.field::placeholder { color: var(--label-3); }
+.field:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 35%, transparent); }
+.field:disabled { opacity: .5; }
+textarea.field { resize: vertical; font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px; }
+.path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+.seg { display: inline-flex; background: var(--fill); border-radius: 7px; padding: 2px; }
+.seg button { border: 0; background: transparent; padding: 2px 14px; border-radius: 5px; font-size: 12.5px; }
+.seg button.on { background: var(--control); box-shadow: var(--control-ring); }
+.seg.disabled { opacity: .5; }
+.switch { width: 32px; height: 19px; border-radius: 999px; background: var(--fill-2); position: relative; flex: none; border: 0; }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: transform 160ms; }
+.switch.on { background: var(--green); } .switch.on::after { transform: translateX(13px); }
+.stepper { display: inline-flex; border-radius: 6px; box-shadow: var(--control-ring); background: var(--control); }
+.stepper button { border: 0; background: transparent; width: 22px; height: 22px; }
+.stepper button + button { border-left: .5px solid var(--separator); }
+
+/* confirmation alert */
+.alert-scrim { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(0,0,0,.15); }
+.alert { width: 300px; background: var(--card); border-radius: 12px; box-shadow: var(--sheet-shadow); padding: 18px; text-align: center; }
+.alert .app { width: 52px; height: 52px; margin: 0 auto 8px; border-radius: 12px; background: linear-gradient(160deg, #4aa8ff, #0a54c8); }
+.alert b { display: block; font-size: 13px; margin-bottom: 6px; }
+.alert p { font-size: 11.5px; color: var(--label-2); margin-bottom: 14px; }
+.alert .btn { display: block; width: 100%; margin-top: 6px; padding: 5px; }
+</style>
+</head>
+<body>
+
+<div class="controls">
+  <b>Screen</b>
+  <button data-screen="chooser" class="on">Add: choose</button>
+  <button data-screen="checkout">Check out</button>
+  <button data-screen="checkout-found">Check out: found</button>
+  <button data-screen="existing">Existing copy</button>
+  <button data-screen="manual">Set up manually</button>
+  <button data-screen="edit">Edit product</button>
+  <span class="sep"></span>
+  <b>Footer</b>
+  <button data-foot="idle" class="on">Idle</button><button data-foot="busy">Working</button><button data-foot="error">Error</button>
+  <span class="sep"></span>
+  <button id="ctl-confirm">Automation alert</button>
+  <span class="sep"></span>
+  <button data-platform-btn="mac" class="on">macOS</button><button data-platform-btn="win">Windows / Linux</button>
+  <span class="sep"></span>
+  <button data-theme-btn="light">Light</button><button data-theme-btn="dark" class="on">Dark</button>
+</div>
+
+<div class="window">
+  <div class="fake-side"><div class="traffic"><i></i><i></i><i></i></div><div class="ln"></div><div class="ln" style="width:50%"></div><div class="ln" style="width:60%"></div></div>
+  <div class="fake-main"><div class="fake-toolbar">Overview</div><div class="fake-body"><div class="fake-card"></div><div class="fake-card"></div><div class="fake-card"></div></div></div>
+  <div class="dim"></div>
+
+  <div class="sheet" id="sheet">
+    <div class="sheet-head">
+      <button class="back" id="back" title="Back"><svg width="10" height="14" viewBox="0 0 10 14" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 1 2 7l6 6"/></svg></button>
+      <h2 id="title">Add Product</h2>
+    </div>
+
+    <div class="sheet-body">
+      <!-- Chooser -->
+      <div data-show="chooser">
+        <p class="lead">Connect a WordPress.org plugin or theme. ReleaseDock reads the name, type, slug and current version from SVN automatically.</p>
+        <button class="choice" data-go="checkout"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 18h10a4 4 0 0 0 .5-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 18z"/><path d="M12 10v6M9.5 13.5 12 16l2.5-2.5"/></svg></span><div><b>Check out from SVN server</b><span>Enter the slug or SVN URL. ReleaseDock creates a lightweight checkout (trunk and the latest version only).</span></div><span class="chev">›</span></button>
+        <button class="choice" data-go="existing"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2h8.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><circle cx="15" cy="13" r="2"/></svg></span><div><b>Use an existing working copy</b><span>Select a folder you already checked out with svn.</span></div><span class="chev">›</span></button>
+        <button class="choice" data-go="manual"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></span><div><b>Set up manually</b><span>Enter every setting yourself.</span></div><span class="chev">›</span></button>
+      </div>
+
+      <!-- Check out -->
+      <div data-show="checkout checkout-found">
+        <div class="sec-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="2.5" width="12" height="4" rx="1"/><rect x="2" y="9.5" width="12" height="4" rx="1"/></svg>Repository</div>
+        <div class="group">
+          <div class="row"><div class="lbl">Type</div><div class="val left"><span class="seg"><button class="on">Plugin</button><button>Theme</button></span></div></div>
+          <div class="row"><input class="field" placeholder="my-plugin or https://plugins.svn.wordpress.org/my-plugin" value="" id="slug-input"><button class="btn">Find</button></div>
+        </div>
+        <div data-show="checkout-found">
+          <div class="sec-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/></svg>Detected</div>
+          <div class="group">
+            <div class="row kv"><div class="lbl">Name</div><div class="val">Read after checkout</div></div>
+            <div class="row kv"><div class="lbl">Type</div><div class="val">Plugin</div></div>
+            <div class="row kv"><div class="lbl">Slug</div><div class="val mono">booking-calendar-pro</div></div>
+            <div class="row kv"><div class="lbl">SVN URL</div><div class="val mono">https://plugins.svn.wordpress.org/booking-calendar-pro</div></div>
+            <div class="row kv"><div class="lbl">Current version</div><div class="val">2.4.1</div></div>
+            <div class="row kv"><div class="lbl">Tags</div><div class="val">18</div></div>
+          </div>
+          <div class="sec-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 4.5A1 1 0 0 1 3 3.5h3l1.5 1.5H13a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z"/></svg>Working copy</div>
+          <div class="group">
+            <div class="row"><span class="path mono mac-only">~/Library/Application Support/ReleaseDock/Products/plugins/booking-calendar-pro</span><span class="path mono win-only">%APPDATA%\ReleaseDock\Products\plugins\booking-calendar-pro</span><button class="btn">Change…</button></div>
+            <div class="note">Only trunk, the tag list and (for themes) the latest version are downloaded.</div>
+          </div>
+          <div data-credentials></div>
+        </div>
+      </div>
+
+      <!-- Existing working copy -->
+      <div data-show="existing">
+        <div class="sec-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 4.5A1 1 0 0 1 3 3.5h3l1.5 1.5H13a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z"/></svg>Working copy</div>
+        <div class="group">
+          <div class="row"><span class="path mono">~/svn/booking-calendar-pro</span><button class="btn">Change…</button></div>
+        </div>
+        <div class="sec-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/></svg>Detected</div>
+        <div class="group">
+          <div class="row kv"><div class="lbl">Name</div><div class="val">Booking Calendar Pro</div></div>
+          <div class="row kv"><div class="lbl">Type</div><div class="val">Plugin</div></div>
+          <div class="row kv"><div class="lbl">Slug</div><div class="val mono">booking-calendar-pro</div></div>
+          <div class="row kv"><div class="lbl">SVN URL</div><div class="val mono">https://plugins.svn.wordpress.org/booking-calendar-pro</div></div>
+          <div class="row kv"><div class="lbl">Current version</div><div class="val">2.4.1</div></div>
+          <div class="row kv"><div class="lbl">Tags</div><div class="val">18</div></div>
+          <div class="row kv"><div class="lbl">Checked out at</div><div class="val">r3190442</div></div>
+        </div>
+        <div class="status-line"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="6.5"/><path d="M8 7v4M8 4.8v.1"/></svg>The server has newer changes (r3201977); ReleaseDock updates the working copy before each release.</div>
+        <div class="warn-line"><svg viewBox="0 0 16 16"><path d="M8 1.5 15 14H1z" fill="currentColor"/><path d="M8 6v4M8 11.6v.1" stroke="#000" stroke-width="1.5"/></svg>This working copy has 2 local change(s). Releases are blocked until they are committed or reverted.</div>
+        <div data-credentials></div>
+      </div>
+
+      <!-- Product editor: Set up manually and Edit -->
+      <div data-show="manual edit">
+        <div class="sec-title">Identity</div>
+        <div class="group">
+          <div class="row"><div class="lbl">Development folder</div><div class="val"><input class="field" placeholder="Optional — used to detect the product" data-v-edit="~/dev/booking-calendar-pro"><button class="btn">Choose…</button></div></div>
+          <div class="note" data-show="edit">Detected plugin “Booking Calendar Pro” version 2.5.0.</div>
+          <div class="row"><div class="lbl">Type</div><div class="val left"><span class="seg" id="type-seg"><button class="on">Plugin</button><button>Theme</button></span></div></div>
+          <div class="row"><div class="lbl">Name</div><div class="val"><input class="field" data-v-edit="Booking Calendar Pro"></div></div>
+          <div class="row"><div class="lbl">Slug</div><div class="val"><input class="field" data-v-edit="booking-calendar-pro"></div></div>
+          <div class="row" title="A package whose header name differs from this is blocked as a product mismatch."><div class="lbl">Expected “Plugin Name”</div><div class="val"><input class="field" data-v-edit="Booking Calendar Pro"></div></div>
+          <div class="row"><div class="lbl">Main plugin file</div><div class="val"><input class="field" placeholder="Auto-detect"></div></div>
+        </div>
+
+        <div class="sec-title">SVN</div>
+        <div class="group">
+          <div class="row"><div class="lbl">Repository URL</div><div class="val"><input class="field" placeholder="https://plugins.svn.wordpress.org/slug" data-v-edit="https://plugins.svn.wordpress.org/booking-calendar-pro"></div></div>
+          <div class="row"><div class="lbl">Working copy</div><div class="val"><input class="field" data-v-edit="~/Library/Application Support/ReleaseDock/Products/plugins/booking-calendar-pro"><button class="btn">Choose…</button></div></div>
+          <div class="row"><div class="lbl">WordPress.org username</div><div class="val"><input class="field" placeholder="Case-sensitive" data-v-edit="mahbubur"></div></div>
+          <div class="row"><div class="lbl">SVN password</div><div class="val"><input class="field" type="password" placeholder="Optional" data-ph-edit="Leave empty to keep the stored password"></div></div>
+          <div class="note">Use the SVN password from your WordPress.org profile (Account &amp; Security → SVN credentials). It is stored only in the <span class="mac-only">macOS Keychain</span><span class="win-only">system credential store</span>. Leave both empty if svn already has cached credentials.</div>
+          <div class="row"><div class="lbl">Assets folder</div><div class="val"><input class="field" placeholder="Optional — mirrored to /assets"><button class="btn">Choose…</button></div></div>
+          <div class="row"><div class="lbl">GitHub repository</div><div class="val"><input class="field" placeholder="Optional, owner/name"></div></div>
+        </div>
+
+        <div class="sec-title">GitHub release</div>
+        <div class="group">
+          <div class="row"><div class="lbl" style="width:auto">Create a GitHub release after each version release</div><div class="val"><button class="switch" data-toggle data-reveal="gh-more"></button></div></div>
+          <div id="gh-more" hidden>
+            <div class="row"><div class="lbl">Tag prefix</div><div class="val"><input class="field" placeholder="None" value="v"></div></div>
+            <div class="row"><div class="lbl">Create as draft</div><div class="val"><button class="switch" data-toggle></button></div></div>
+          </div>
+          <div class="note">GitHub tags the released commit (v1.2.0) and publishes the changelog entry with the exact ZIP sent to WordPress.org. Your local repository is not changed. Needs a folder release from Git, the commit pushed to GitHub, and a release token in Settings.</div>
+        </div>
+
+        <div class="sec-title">Build</div>
+        <div class="group">
+          <div class="row"><div class="lbl">Build command</div><div class="val"><textarea class="field" rows="1" placeholder="Optional, e.g. composer install --no-dev && npm run build"></textarea></div></div>
+          <div class="note"><span class="mac-only">Runs in a login shell (zsh)</span><span class="win-only">Runs in a shell (PowerShell on Windows, your login shell on Linux)</span> on a copy of the folder before a folder release is inspected, so build output ships and your folder stays untouched. ZIP releases are used as they are.</div>
+        </div>
+
+        <div class="sec-title">Release</div>
+        <div class="group">
+          <div class="row"><div class="lbl">Mode</div><div class="val"><select class="field" style="flex:none" id="mode"><option>Dry Run</option><option selected>Assisted Release</option><option>Automatic Release</option></select></div></div>
+          <div id="auto-more" hidden>
+            <div class="row"><div class="lbl" style="width:auto">Allow automatic publishing</div><div class="val"><button class="switch" id="auto-switch"></button></div></div>
+            <div class="note">Automatic publishing commits without confirmation only when every required check passes, the working copy is clean and current, the tag does not exist, credentials work and the preview is unchanged.</div>
+          </div>
+        </div>
+
+        <div class="sec-title">Validation</div>
+        <div class="group" id="checks">
+          <div class="row"><div class="lbl" style="width:auto">Treat warnings as blocking</div><div class="val"><button class="switch" data-toggle></button></div></div>
+          <div class="row"><div class="lbl" style="width:auto">Require a changelog entry for the version</div><div class="val"><button class="switch on" data-toggle></button></div></div>
+          <div class="row"><div class="lbl" style="width:auto">Require a clean Git working tree</div><div class="val"><button class="switch" data-toggle></button></div></div>
+          <div class="row"><div class="lbl" style="width:auto">Package size warning: <span id="mb">10</span> MB</div><div class="val"><span class="stepper"><button id="mb-down">−</button><button id="mb-up">+</button></span></div></div>
+        </div>
+        <div class="group" style="margin-top:8px">
+          <div class="row"><div class="lbl" style="width:auto">Exclusion patterns (one per line, .distignore syntax)</div></div>
+          <div class="row"><textarea class="field" rows="3">node_modules
+*.map</textarea></div>
+        </div>
+
+        <div class="group issues" data-show="edit" id="issues">
+          <div class="issue warn"><svg viewBox="0 0 16 16"><path d="M8 1.5 15 14H1z" fill="currentColor"/><path d="M8 6v4M8 11.6v.1" stroke="#000" stroke-width="1.5"/></svg>The development folder does not exist.</div>
+          <div class="issue err"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="m5.5 5.5 5 5M10.5 5.5l-5 5" stroke="#fff" stroke-width="1.5"/></svg>The SVN URL must use https.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sheet-foot">
+      <span class="busy" data-foot-show="busy"><span class="spinner"></span><span id="busy-text">Checking out…</span></span>
+      <span class="error" data-foot-show="error"><svg width="14" height="14" viewBox="0 0 16 16"><path d="M8 1.5 15 14H1z" fill="currentColor"/><path d="M8 6v4M8 11.6v.1" stroke="#000" stroke-width="1.5"/></svg><span>svn: E170013: Unable to connect to a repository at URL 'https://plugins.svn.wordpress.org/booking-calendar-pro'</span></span>
+      <span class="spacer"></span>
+      <button class="btn">Cancel</button>
+      <button class="btn blue" id="primary">Add Product</button>
+    </div>
+  </div>
+
+  <div class="alert-scrim" id="confirm" hidden>
+    <div class="alert">
+      <div class="app"></div>
+      <b>Enable automatic publishing?</b>
+      <p>ReleaseDock will commit Booking Calendar Pro to WordPress.org without asking, whenever all safety conditions hold.</p>
+      <button class="btn blue" id="confirm-yes">Enable Automatic Publishing</button>
+      <button class="btn" id="confirm-no">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<template id="credentials">
+  <div class="sec-title"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="5.5" cy="8" r="3"/><path d="M8.5 8H14M12 8v2.5"/></svg>SVN credentials (optional)</div>
+  <div class="group">
+    <div class="row"><div class="lbl">WordPress.org username</div><div class="val"><input class="field" placeholder="Case-sensitive"></div></div>
+    <div class="row"><div class="lbl">SVN password</div><div class="val"><input class="field" type="password"></div></div>
+    <div class="note">From your WordPress.org profile → Account &amp; Security → SVN credentials. Stored only in the <span class="mac-only">macOS Keychain</span><span class="win-only">system credential store</span>; you can also add it later or rely on svn's cached login.</div>
+  </div>
+</template>
+
+<div class="notes">
+  <h3>What this is</h3>
+  <ul>
+    <li>The Add Product and Edit Product sheet for the Tauri app, ported from the Swift app's <code>AddProductView</code> and <code>ProductEditorView</code>: the same three ways to add a product, the same fields and the same wording.</li>
+    <li>On macOS it drops from under the toolbar like a native sheet; on Windows and Linux it is a centred dialog. The main window is dimmed and can't be used while it is open.</li>
+    <li>Opened with the sidebar “+” (⇧⌘N), and Edit… from a product's page. Edit uses the same form with <b>Save</b>; the Type can't be changed after a product is added. Validation uses <code>ProductService</code> from <code>rd-store</code>; the two messages shown under Edit are real examples from it.</li>
+    <li>Sizes as in Swift: 620 × 600 for the add flow, 620 × 720 for the full form (scrolls inside).</li>
+  </ul>
+  <h3>Please confirm</h3>
+  <ul>
+    <li><b>Platform wording:</b> “macOS Keychain” becomes “system credential store” and “login shell (zsh)” describes the Windows/Linux shell outside macOS. The macOS text stays verbatim.</li>
+    <li><b>Optional checks:</b> the Validation section also lists the 8 optional checks (Changelog entry, Tested up to, Package size, Git working tree, Portable file names, PHP syntax, Plugin Check, Directory assets) as switches, as in Swift. They are left out of this preview to keep it short.</li>
+  </ul>
+</div>
+
+<script>
+const TITLES = { chooser: "Add Product", checkout: "Check Out from SVN Server", "checkout-found": "Check Out from SVN Server", existing: "Use Existing Working Copy", manual: "Set Up Manually", edit: "Edit Booking Calendar Pro" };
+const PRIMARY = { chooser: null, checkout: "Check Out & Add", "checkout-found": "Check Out & Add", existing: "Add Product", manual: "Add Product", edit: "Save" };
+const tpl = document.getElementById("credentials");
+document.querySelectorAll("[data-credentials]").forEach(el => el.appendChild(tpl.content.cloneNode(true)));
+let screen = "chooser";
+function show(s) {
+  screen = s;
+  document.querySelectorAll("[data-show]").forEach(el => el.hidden = !el.dataset.show.split(" ").includes(s));
+  document.getElementById("title").textContent = TITLES[s];
+  document.getElementById("back").hidden = s === "chooser" || s === "edit";
+  const p = document.getElementById("primary");
+  p.hidden = !PRIMARY[s]; p.textContent = PRIMARY[s] || "";
+  p.disabled = s === "checkout";
+  document.getElementById("sheet").classList.toggle("short", !["manual", "edit"].includes(s));
+  const edit = s === "edit";
+  document.querySelectorAll("[data-v-edit]").forEach(i => i.value = edit ? i.dataset.vEdit : "");
+  document.querySelectorAll("[data-ph-edit]").forEach(i => i.placeholder = edit ? i.dataset.phEdit : "Optional");
+  document.getElementById("type-seg").classList.toggle("disabled", edit);
+  document.getElementById("slug-input").value = s === "checkout-found" ? "booking-calendar-pro" : "";
+  document.getElementById("busy-text").textContent = s === "existing" ? "Adding product…" : "Checking out…";
+  document.querySelectorAll("[data-screen]").forEach(b => b.classList.toggle("on", b.dataset.screen === s));
+}
+document.querySelectorAll("[data-screen]").forEach(b => b.onclick = () => show(b.dataset.screen));
+document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => show(b.dataset.go));
+document.getElementById("back").onclick = () => show("chooser");
+function foot(f) {
+  document.querySelectorAll("[data-foot-show]").forEach(el => el.hidden = el.dataset.footShow !== f);
+  document.querySelectorAll("[data-foot]").forEach(b => b.classList.toggle("on", b.dataset.foot === f));
+}
+document.querySelectorAll("[data-foot]").forEach(b => b.onclick = () => foot(b.dataset.foot));
+foot("idle");
+document.querySelectorAll("[data-toggle]").forEach(s => s.onclick = () => {
+  s.classList.toggle("on");
+  if (s.dataset.reveal) document.getElementById(s.dataset.reveal).hidden = !s.classList.contains("on");
+});
+document.querySelectorAll(".seg button").forEach(b => b.onclick = () => { if (!b.parentElement.classList.contains("disabled")) b.parentElement.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); });
+const mode = document.getElementById("mode");
+mode.onchange = () => document.getElementById("auto-more").hidden = mode.value !== "Automatic Release";
+const confirmBox = document.getElementById("confirm"), autoSwitch = document.getElementById("auto-switch");
+autoSwitch.onclick = () => { if (autoSwitch.classList.contains("on")) autoSwitch.classList.remove("on"); else confirmBox.hidden = false; };
+document.getElementById("confirm-yes").onclick = () => { autoSwitch.classList.add("on"); confirmBox.hidden = true; };
+document.getElementById("confirm-no").onclick = () => confirmBox.hidden = true;
+document.getElementById("ctl-confirm").onclick = () => { show("edit"); mode.value = "Automatic Release"; mode.onchange(); confirmBox.hidden = false; };
+let mb = 10; const mbEl = document.getElementById("mb");
+document.getElementById("mb-up").onclick = () => { mb = Math.min(500, mb + 1); mbEl.textContent = mb; };
+document.getElementById("mb-down").onclick = () => { mb = Math.max(1, mb - 1); mbEl.textContent = mb; };
+document.querySelectorAll("[data-theme-btn]").forEach(b => b.onclick = () => {
+  document.documentElement.dataset.theme = b.dataset.themeBtn;
+  document.querySelectorAll("[data-theme-btn]").forEach(x => x.classList.toggle("on", x === b));
+});
+document.querySelectorAll("[data-platform-btn]").forEach(b => b.onclick = () => {
+  document.documentElement.dataset.platform = b.dataset.platformBtn;
+  document.querySelectorAll("[data-platform-btn]").forEach(x => x.classList.toggle("on", x === b));
+});
+show("chooser");
+</script>
+</body>
+</html>

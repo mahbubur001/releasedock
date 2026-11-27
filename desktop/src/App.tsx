@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, AppInfo, Product, ReleaseRow, SvnStatus, UiTestRelease } from "./api";
+import { api, AppInfo, Product, productsApi, ReleaseRow, SvnStatus, UiTestRelease } from "./api";
 import { Sidebar, shortName } from "./components/Sidebar";
 import { Toolbar } from "./components/Toolbar";
 import { RefreshIcon, TerminalIcon, UpdateIcon } from "./components/Icons";
@@ -9,6 +9,7 @@ import { History } from "./screens/History";
 import { ActivityTab, FilesTab, ReleasesTab } from "./screens/ProductTabs";
 import { TranscriptDrawer } from "./components/Transcript";
 import { NewRelease } from "./screens/NewRelease";
+import { ProductSheet, SheetRequest } from "./screens/ProductSheet";
 import { ago } from "./screens/format";
 
 export type Selection =
@@ -29,6 +30,7 @@ export default function App() {
   const [, tick] = useState(0);
   const [autoRun, setAutoRun] = useState<UiTestRelease>();
   const [transcriptOpen, setTranscriptOpen] = useState(false);
+  const [sheet, setSheet] = useState<SheetRequest>();
 
   const reload = useCallback(async () => {
     try {
@@ -57,8 +59,21 @@ export default function App() {
       setAutoRun(test);
       setSelection({ kind: "newRelease", productId: test.productId });
     });
+    productsApi.uiTestSheet().then((test) => {
+      if (!test) return;
+      if (test.screen === "edit" && test.argument) setSheet({ kind: "edit", productId: test.argument });
+      else setSheet({ kind: "add", screen: test.screen as "chooser" | "checkout" | "existing" | "manual", path: test.argument ?? undefined });
+    });
     const timer = setInterval(() => tick((n) => n + 1), 30_000);
-    return () => clearInterval(timer);
+    // ⇧⌘N (Shift+Ctrl+N elsewhere) adds a product, as in the Swift app.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() === "n" && e.shiftKey && (e.metaKey || e.ctrlKey)) {
+        e.preventDefault();
+        setSheet((s) => s ?? { kind: "add" });
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => { clearInterval(timer); window.removeEventListener("keydown", onKey); };
   }, [reload]);
 
   const product = selection.kind === "product" ? products.find((p) => p.id === selection.id) : undefined;
@@ -67,7 +82,7 @@ export default function App() {
 
   return (
     <div className={`window platform-${info?.platform ?? "unknown"}`}>
-      <Sidebar products={products} selection={selection} onSelect={(s) => { setSelection(s); setTab("overview"); }} svn={svn} info={info} />
+      <Sidebar products={products} selection={selection} onSelect={(s) => { setSelection(s); setTab("overview"); }} svn={svn} info={info} onAddProduct={() => setSheet({ kind: "add" })} />
       <section className="main">
         <Toolbar title={title} subtitle={fresh}>
           {product && <ProductTabs tab={tab} onChange={setTab} />}
@@ -86,13 +101,17 @@ export default function App() {
           {!error && selection.kind === "newRelease" && products.length > 0 && (
             <NewRelease key={selection.productId ?? "any"} products={products} initialProductId={selection.productId} onChanged={reload} autoRun={autoRun} />
           )}
-          {!error && product && tab === "overview" && <ProductView product={product} releases={releases.filter((r) => r.productId === product.id)} tab={tab} />}
+          {!error && product && tab === "overview" && <ProductView product={product} releases={releases.filter((r) => r.productId === product.id)} tab={tab} onEdit={() => setSheet({ kind: "edit", productId: product.id })} />}
           {!error && product && tab === "activity" && <ActivityTab key={product.id} product={product} />}
           {!error && product && tab === "releases" && <ReleasesTab key={product.id} product={product} />}
           {!error && product && tab === "files" && <FilesTab key={product.id} product={product} onChanged={reload} />}
         </div>
         <TranscriptDrawer productId={product?.id} open={transcriptOpen && !!product} onClose={() => setTranscriptOpen(false)} />
       </section>
+      {sheet && (
+        <ProductSheet key={sheet.kind === "edit" ? sheet.productId : "add"} request={sheet} platform={info?.platform}
+          onClose={() => setSheet(undefined)} onSaved={() => { setSheet(undefined); reload(); }} />
+      )}
     </div>
   );
 }

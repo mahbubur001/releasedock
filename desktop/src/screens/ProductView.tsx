@@ -20,7 +20,7 @@ export function useProductTab() {
   return useState<Tab>("overview");
 }
 
-export function ProductView({ product, releases, tab }: { product: Product; releases: ReleaseRow[]; tab: Tab }) {
+export function ProductView({ product, releases, tab, onEdit }: { product: Product; releases: ReleaseRow[]; tab: Tab; onEdit?: () => void }) {
   if (tab !== "overview") {
     return (
       <div className="states" style={{ gridTemplateColumns: "1fr" }}>
@@ -67,7 +67,7 @@ export function ProductView({ product, releases, tab }: { product: Product; rele
           </div>
         </div>
         <div>
-          <div className="h-sec">Repository</div>
+          <div className="h-sec">Repository{onEdit && <button className="btn sm" style={{ float: "right" }} onClick={onEdit}>Edit…</button>}</div>
           <div className="card">
             <dl className="kv selectable">
               <dt>SVN</dt><dd className="mono">{product.svnRepositoryURL.replace("https://", "")}</dd>

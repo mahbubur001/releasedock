@@ -9,9 +9,10 @@ interface Props {
   onSelect: (selection: Selection) => void;
   svn?: SvnStatus;
   info?: AppInfo;
+  onAddProduct: () => void;
 }
 
-export function Sidebar({ products, selection, onSelect, svn, info }: Props) {
+export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct }: Props) {
   const nav = (key: Selection["kind"], label: string, Icon: typeof OverviewIcon) => (
     <li className={selection.kind === key ? "sel" : ""} onClick={() => onSelect({ kind: key } as Selection)}>
       <Icon />{label}
@@ -48,7 +49,7 @@ export function Sidebar({ products, selection, onSelect, svn, info }: Props) {
           <div className="ident">
             <div><div className="t">ReleaseDock</div><div className="v">Version {info?.version ?? ""}</div></div>
           </div>
-          <button className="icon-btn" title="Add Product…"><PlusIcon /></button>
+          <button className="icon-btn" title="Add Product… ⇧⌘N" onClick={onAddProduct}><PlusIcon /></button>
           <button className="icon-btn" title="Settings…" onClick={() => settingsApi.open()}><GearIcon /></button>
         </div>
       </div>

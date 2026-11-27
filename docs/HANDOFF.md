@@ -84,6 +84,7 @@ tail -f /dev/null | RELEASEDOCK_DATA_DIR=/tmp/rd-e2e/data \
 tail -f /dev/null | RELEASEDOCK_DATA_DIR=/tmp/rd-e2e/data RELEASEDOCK_UI_TEST_VIEW="<id>|activity|1" npm run tauri dev
 ```
 - `RELEASEDOCK_UI_TEST_SETTINGS=<0–5>` opens Settings on that tab at launch (0 General … 5 About).
+- `RELEASEDOCK_UI_TEST_SHEET` opens the product sheet: `add`, `checkout`, `manual`, `existing|<path>` or `edit|<product id>`.
 - The `RELEASEDOCK_UI_TEST_*` hooks exist only in debug builds.
 - They can publish only to `file://` repositories.
 
@@ -131,7 +132,12 @@ real data.
    writes are kept. Seen on screen: Subversion and Updates. **Still to check by hand:** each control on the other tabs
    (notification switch, a bad svn path, Choose… with a non-WordPress folder, saving and removing the token, Export…).
    The Updates tab shows "Disabled" until step 5.
-3. Add / Edit Product: port of `ProductService` validation, already in `rd-store`.
+3. ~~Add / Edit Product~~ **Built 2026-11-27** from the approved `design-preview/product-sheet.html`:
+   `desktop/src/screens/ProductSheet.tsx` and `desktop/src-tauri/src/products.rs`. Opened with the sidebar “+” or
+   ⇧⌘N, and Edit… beside “Repository” on a product's Overview tab. Seen on screen with real svn: Use Existing Working
+   Copy (local read, server check, local-change warning) and Edit Product. **Still to check by hand:** Find + Check
+   Out & Add, Add Product from an existing copy, Set up manually with Choose… detection, Save with validation
+   issues, and the automatic-publishing confirmation.
 4. Restore Older Version, Version Bump, and Readme & Assets Update. The pipeline supports all three.
 5. App updates via `tauri-plugin-updater`, with a static `latest.json` on GitHub, and a toolbar "Update found" button like the Swift app.
 6. Notifications, for "release is live" and "approval needed".

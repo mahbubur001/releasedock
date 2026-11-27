@@ -4,6 +4,7 @@
 
 mod commands;
 mod product_tabs;
+mod products;
 mod release;
 mod settings;
 mod state;
@@ -51,6 +52,16 @@ pub fn run() {
             product_tabs::revert_working_copy,
             product_tabs::resolve_conflicts,
             product_tabs::transcript,
+            products::product_draft,
+            products::fill_product_defaults,
+            products::detect_product,
+            products::save_product,
+            products::optional_checks,
+            products::find_repository,
+            products::read_working_copy,
+            products::check_working_copy_server,
+            products::add_product,
+            products::ui_test_sheet,
             settings::settings,
             settings::update_settings,
             settings::php_path,

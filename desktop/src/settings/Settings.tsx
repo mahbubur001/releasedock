@@ -39,7 +39,7 @@ export function Settings() {
   const mac = info?.platform === "macos";
 
   return (
-    <div className={`settings platform-${info?.platform ?? "unknown"}`}>
+    <div className={`settings grouped platform-${info?.platform ?? "unknown"}`}>
       <div className="settings-tabs" data-tauri-drag-region>
         {TABS.map((name) => (
           <button key={name} className={`settings-tab ${tab === name ? "on" : ""}`} onClick={() => setTab(name)}>

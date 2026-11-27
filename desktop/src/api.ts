@@ -233,3 +233,85 @@ export const settingsApi = {
   open: () => invoke<void>("open_settings"),
   uiTestTab: () => invoke<number | null>("ui_test_settings"),
 };
+
+// MARK: Add / Edit Product
+
+export interface ValidationSettings {
+  blockOnWarnings: boolean;
+  requireChangelogEntry: boolean;
+  requireCleanGitTree: boolean;
+  excludePatterns: string[];
+  disabledChecks: string[];
+  packageSizeWarningMB: number;
+}
+
+export interface GitHubReleaseSettings {
+  enabled: boolean;
+  tagPrefix: string;
+  draft: boolean;
+}
+
+/** Every stored product field (rd_model::Product); unknown fields pass through unchanged. */
+export interface EditableProduct extends Product {
+  expectedHeaderName: string;
+  automationEnabled: boolean;
+  validation: ValidationSettings;
+  githubRepositoryURL?: string;
+  mainPluginFile?: string;
+  buildCommand?: string;
+  githubRelease?: GitHubReleaseSettings;
+  [key: string]: unknown;
+}
+
+/** The editor's state (products::ProductDraft). */
+export interface ProductDraft {
+  product: EditableProduct;
+  isNew: boolean;
+  svnURLText: string;
+  githubText: string;
+  excludePatternsText: string;
+  detectionMessage?: string | null;
+}
+
+export interface ProductIssue {
+  field: string;
+  message: string;
+  isError: boolean;
+}
+
+export interface Repository {
+  url: string;
+  slug: string;
+  type?: ProductType | null;
+  productName?: string | null;
+  currentVersion?: string | null;
+  versions: string[];
+  revision?: number | null;
+  notes: string[];
+}
+
+export interface WorkingCopyInfo {
+  path: string;
+  repository: Repository;
+  revision: number;
+  localChanges: string[];
+}
+
+export type AddSource =
+  | { kind: "checkout"; repository: Repository; productType: ProductType; destination: string }
+  | { kind: "existing"; repository: Repository; productType: ProductType; path: string };
+
+export const productsApi = {
+  draft: (productId?: string) => invoke<ProductDraft>("product_draft", { productId }),
+  fillDefaults: (draft: ProductDraft) => invoke<ProductDraft>("fill_product_defaults", { draft }),
+  detect: (draft: ProductDraft, folder: string) => invoke<ProductDraft>("detect_product", { draft, folder }),
+  save: (draft: ProductDraft, password: string) => invoke<{ saved: boolean; issues: ProductIssue[] }>("save_product", { draft, password }),
+  optionalChecks: () => invoke<{ id: string; title: string }[]>("optional_checks"),
+  findRepository: (input: string, productType: ProductType) =>
+    invoke<{ repository: Repository; destination: string }>("find_repository", { input, productType }),
+  readWorkingCopy: (path: string) => invoke<WorkingCopyInfo>("read_working_copy", { path }),
+  checkServer: (repository: Repository, revision: number) =>
+    invoke<{ repository: Repository; status: string; upToDate: boolean }>("check_working_copy_server", { repository, revision }),
+  add: (source: AddSource, username: string, password: string) => invoke<string>("add_product", { source, username, password }),
+  uiTestSheet: () => invoke<{ screen: string; argument?: string | null } | null>("ui_test_sheet"),
+};
