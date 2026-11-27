@@ -5,6 +5,7 @@
 mod commands;
 mod product_tabs;
 mod release;
+mod settings;
 mod state;
 
 use state::AppState;
@@ -22,6 +23,9 @@ pub fn run() {
                 release::forward_events(app.handle().clone(), pipeline);
             }
             app.manage(state);
+            if settings::ui_test_settings_tab().is_some() {
+                tauri::async_runtime::spawn(settings::open_settings(app.handle().clone()));
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -47,6 +51,17 @@ pub fn run() {
             product_tabs::revert_working_copy,
             product_tabs::resolve_conflicts,
             product_tabs::transcript,
+            settings::settings,
+            settings::update_settings,
+            settings::php_path,
+            settings::github_token_stored,
+            settings::save_github_token,
+            settings::remove_github_token,
+            settings::open_data_folder,
+            settings::export_diagnostics,
+            settings::os_version,
+            settings::open_settings,
+            settings::ui_test_settings,
         ])
         .run(tauri::generate_context!())
         .expect("error while running ReleaseDock");

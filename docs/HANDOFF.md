@@ -83,6 +83,7 @@ tail -f /dev/null | RELEASEDOCK_DATA_DIR=/tmp/rd-e2e/data \
 # Open a product tab, with the transcript drawer if the last field is 1:
 tail -f /dev/null | RELEASEDOCK_DATA_DIR=/tmp/rd-e2e/data RELEASEDOCK_UI_TEST_VIEW="<id>|activity|1" npm run tauri dev
 ```
+- `RELEASEDOCK_UI_TEST_SETTINGS=<0–5>` opens Settings on that tab at launch (0 General … 5 About).
 - The `RELEASEDOCK_UI_TEST_*` hooks exist only in debug builds.
 - They can publish only to `file://` repositories.
 
@@ -124,7 +125,12 @@ real data.
 
 ## 6. Next steps (Phase 4, in order)
 1. Finish verifying the product tabs (§5): the Files actions, and all tabs on a copy of real data (read-only svn log against WordPress.org is fine).
-2. Settings window: tabs General, Subversion, Checks, Accounts, Updates, About, matching the Swift app's 0.2.3 Settings. Changes apply immediately. Settings are stored under key `app.settings` in the shared database.
+2. ~~Settings window~~ **Built 2026-11-27** from the approved `design-preview/settings.html`: `desktop/src/settings/Settings.tsx`
+   and `desktop/src-tauri/src/settings.rs`. A separate window (label `settings`, `index.html?window=settings`), opened
+   with ⌘, or the sidebar gear. Each change is applied on top of the stored `app.settings` JSON, so keys the Swift app
+   writes are kept. Seen on screen: Subversion and Updates. **Still to check by hand:** each control on the other tabs
+   (notification switch, a bad svn path, Choose… with a non-WordPress folder, saving and removing the token, Export…).
+   The Updates tab shows "Disabled" until step 5.
 3. Add / Edit Product: port of `ProductService` validation, already in `rd-store`.
 4. Restore Older Version, Version Bump, and Readme & Assets Update. The pipeline supports all three.
 5. App updates via `tauri-plugin-updater`, with a static `latest.json` on GitHub, and a toolbar "Update found" button like the Swift app.

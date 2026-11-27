@@ -205,3 +205,31 @@ export const productTabs = {
     invoke<WorkingCopyState>("resolve_conflicts", { productId, paths, keeping }),
   transcript: (productId: string, releaseId?: string) => invoke<TranscriptEntry[]>("transcript", { productId, releaseId }),
 };
+
+// MARK: Settings
+
+/** The Swift app's `AppSettings` (key `app.settings`), shared by both apps. */
+export interface AppSettings {
+  updateChannel: "stable" | "beta";
+  svnExecutablePath: string;
+  notificationsEnabled: boolean;
+  pluginCheckWordPressPath?: string;
+  commitTimeoutMinutes?: number;
+}
+
+export const DEFAULT_COMMIT_TIMEOUT_MINUTES = 30;
+
+export const settingsApi = {
+  get: () => invoke<AppSettings>("settings"),
+  /** A `null` value removes the key (for example to turn Plugin Check off). */
+  update: (patch: Record<string, unknown>) => invoke<AppSettings>("update_settings", { patch }),
+  phpPath: () => invoke<string | null>("php_path"),
+  githubTokenStored: () => invoke<boolean>("github_token_stored"),
+  saveGithubToken: (token: string) => invoke<void>("save_github_token", { token }),
+  removeGithubToken: () => invoke<void>("remove_github_token"),
+  openDataFolder: () => invoke<void>("open_data_folder"),
+  exportDiagnostics: () => invoke<string>("export_diagnostics"),
+  osVersion: () => invoke<string>("os_version"),
+  open: () => invoke<void>("open_settings"),
+  uiTestTab: () => invoke<number | null>("ui_test_settings"),
+};

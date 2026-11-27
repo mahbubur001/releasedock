@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-platform="mac">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReleaseDock — Settings Preview</title>
+<style>
+:root {
+  --blue: #007aff; --green: #34c759; --orange: #ff9500; --red: #ff3b30; --gray: #8e8e93;
+  --label: rgba(0,0,0,.86); --label-2: rgba(0,0,0,.54); --label-3: rgba(0,0,0,.30);
+  --separator: rgba(0,0,0,.09); --fill: rgba(0,0,0,.05); --fill-2: rgba(0,0,0,.08); --hover: rgba(0,0,0,.045);
+  --content: #ffffff; --group: #f5f5f7; --card: #ffffff; --toolbar: #ececf0;
+  --card-ring: 0 0 0 .5px rgba(0,0,0,.10), 0 1px 2px rgba(0,0,0,.05);
+  --control: #ffffff; --control-ring: 0 0 0 .5px rgba(0,0,0,.16), 0 .5px 1.5px rgba(0,0,0,.10);
+  --window-shadow: 0 0 0 .5px rgba(0,0,0,.22), 0 30px 80px rgba(0,0,0,.28), 0 8px 24px rgba(0,0,0,.12);
+  --wallpaper: radial-gradient(1200px 700px at 12% 8%, #8fb8ff 0%, transparent 60%), radial-gradient(900px 700px at 92% 18%, #f7a8d8 0%, transparent 55%), radial-gradient(1000px 800px at 60% 100%, #ffd39a 0%, transparent 60%), #dfe6f3;
+}
+[data-theme="dark"] {
+  --blue: #0a84ff; --green: #30d158; --orange: #ff9f0a; --red: #ff453a; --gray: #98989d;
+  --label: rgba(255,255,255,.90); --label-2: rgba(255,255,255,.56); --label-3: rgba(255,255,255,.28);
+  --separator: rgba(255,255,255,.09); --fill: rgba(255,255,255,.06); --fill-2: rgba(255,255,255,.10); --hover: rgba(255,255,255,.06);
+  --content: #1e1e20; --group: #1e1e20; --card: #2a2a2d; --toolbar: #29292d;
+  --card-ring: 0 0 0 .5px rgba(255,255,255,.08), 0 1px 2px rgba(0,0,0,.3);
+  --control: rgba(255,255,255,.12); --control-ring: 0 0 0 .5px rgba(255,255,255,.10), 0 .5px 1px rgba(0,0,0,.4);
+  --window-shadow: 0 0 0 .5px rgba(0,0,0,.8), inset 0 0 0 .5px rgba(255,255,255,.12), 0 30px 80px rgba(0,0,0,.55), 0 8px 24px rgba(0,0,0,.35);
+  --wallpaper: radial-gradient(1200px 700px at 12% 8%, #1d3a78 0%, transparent 60%), radial-gradient(900px 700px at 92% 18%, #5a1f52 0%, transparent 55%), radial-gradient(1000px 800px at 60% 100%, #6b3a12 0%, transparent 60%), #101218;
+}
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+body { font: 13px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; color: var(--label); background: var(--wallpaper); background-attachment: fixed; -webkit-font-smoothing: antialiased; min-height: 100vh; padding: 16px 20px 40px; display: flex; flex-direction: column; align-items: center; }
+button, input, select { font: inherit; color: inherit; cursor: default; }
+code, .mono { font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace; font-size: 11.5px; }
+[data-platform="mac"] .win-only, [data-platform="win"] .mac-only { display: none !important; }
+
+/* preview controls (not part of the design) */
+.controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 18px; padding: 6px; border-radius: 12px; background: rgba(0,0,0,.4); color: #fff; backdrop-filter: blur(20px); }
+.controls b { font-weight: 600; padding: 0 4px 0 8px; opacity: .65; font-size: 11px; text-transform: uppercase; letter-spacing: .4px; }
+.controls button { border: 0; background: transparent; color: #fff; padding: 5px 10px; border-radius: 8px; font-size: 12px; }
+.controls button.on { background: rgba(255,255,255,.2); }
+.controls .sep { width: 1px; height: 18px; background: rgba(255,255,255,.2); margin: 0 2px; }
+.notes { max-width: 760px; width: 100%; margin-top: 22px; color: #fff; background: rgba(0,0,0,.45); backdrop-filter: blur(20px); border-radius: 14px; padding: 16px 20px; font-size: 13px; line-height: 1.55; }
+.notes h3 { font-size: 13px; margin: 10px 0 6px; } .notes h3:first-child { margin-top: 0; }
+.notes ul { padding-left: 18px; } .notes li { margin-bottom: 4px; }
+.notes code { background: rgba(255,255,255,.12); padding: 0 4px; border-radius: 4px; }
+
+/* window: 580 × 460 like the Swift app */
+.window { width: 580px; height: 460px; display: flex; flex-direction: column; border-radius: 12px; overflow: hidden; background: var(--group); box-shadow: var(--window-shadow); }
+[data-platform="win"] .window { border-radius: 8px; }
+.tabbar { flex: none; background: var(--toolbar); border-bottom: .5px solid var(--separator); display: flex; align-items: flex-start; position: relative; padding: 8px 0 6px; }
+.traffic { position: absolute; left: 14px; top: 14px; display: flex; gap: 8px; }
+.traffic i { width: 12px; height: 12px; border-radius: 50%; display: block; }
+.traffic i:nth-child(1) { background: #ff5f57; } .traffic i:nth-child(2) { background: #febc2e; } .traffic i:nth-child(3) { background: #28c840; }
+.wincaps { position: absolute; right: 0; top: 0; display: flex; }
+.wincaps i { width: 44px; height: 30px; display: grid; place-items: center; font-style: normal; color: var(--label-2); font-size: 12px; }
+.wincaps i:last-child:hover { background: #c42b1c; color: #fff; }
+.wintitle { position: absolute; left: 12px; top: 8px; font-size: 12px; color: var(--label-2); }
+[data-platform="win"] .tabbar { padding-top: 32px; }
+.tabs { display: flex; gap: 2px; margin: 0 auto; }
+.tab { border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 8px 3px; min-width: 64px; border-radius: 7px; font-size: 11px; color: var(--label-2); }
+.tab svg { width: 22px; height: 22px; }
+.tab:hover { background: var(--hover); }
+.tab.on { background: var(--fill-2); color: var(--blue); }
+.pane { flex: 1; overflow: auto; padding: 14px 20px 18px; }
+
+/* grouped form (SwiftUI .formStyle(.grouped)) */
+.sec-title { font-size: 11.5px; font-weight: 600; color: var(--label-2); margin: 12px 4px 6px; }
+.sec-title:first-child { margin-top: 2px; }
+.group { background: var(--card); box-shadow: var(--card-ring); border-radius: 9px; }
+.row { display: flex; align-items: center; gap: 12px; padding: 9px 12px; min-height: 38px; }
+.row + .row { border-top: .5px solid var(--separator); }
+.row .lbl { flex: none; }
+.row .lbl small { display: block; font-size: 11.5px; color: var(--label-2); max-width: 300px; }
+.row .val { margin-left: auto; display: flex; align-items: center; gap: 8px; min-width: 0; justify-content: flex-end; }
+.row .val .trunc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--label-2); }
+.ok { color: var(--green); } .warn { color: var(--orange); } .err { color: var(--red); font-size: 11.5px; padding: 0 12px 9px; }
+.status { display: inline-flex; align-items: center; gap: 5px; user-select: text; }
+.status svg { width: 14px; height: 14px; flex: none; }
+.hint { font-size: 11.5px; color: var(--label-2); margin: 10px 4px 0; line-height: 1.45; }
+.hint code { font-size: 11px; background: var(--fill); padding: 0 3px; border-radius: 3px; }
+
+.btn { border: 0; background: var(--control); box-shadow: var(--control-ring); border-radius: 6px; padding: 3px 10px; font-size: 13px; white-space: nowrap; }
+.btn.blue { background: var(--blue); color: #fff; box-shadow: none; }
+.btn.danger { color: var(--red); }
+.link { border: 0; background: transparent; color: var(--blue); padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link.web { cursor: pointer; } /* pointing hand only on links to web pages */
+.field { flex: 1; border: 0; background: var(--control); box-shadow: var(--control-ring); border-radius: 6px; padding: 4px 8px; outline: none; min-width: 0; }
+.field::placeholder { color: var(--label-3); }
+.field:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 35%, transparent); }
+select.field { flex: none; padding-right: 22px; }
+.switch { width: 32px; height: 19px; border-radius: 999px; background: var(--fill-2); position: relative; flex: none; border: 0; transition: background 160ms; }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: transform 160ms; }
+.switch.on { background: var(--green); } .switch.on::after { transform: translateX(13px); }
+.switch:disabled { opacity: .4; }
+.seg { display: inline-flex; background: var(--fill); border-radius: 7px; padding: 2px; }
+.seg button { border: 0; background: transparent; padding: 2px 12px; border-radius: 5px; font-size: 12px; }
+.seg button.on { background: var(--control); box-shadow: var(--control-ring); }
+
+.app-icon { flex: none; border-radius: 22%; background: linear-gradient(160deg, #4aa8ff, #0a54c8); display: grid; place-items: center; color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+.app-icon svg { width: 58%; height: 58%; }
+.upd { display: flex; align-items: center; gap: 14px; padding: 12px; }
+.upd .t b { display: block; font-size: 14px; } .upd .t span { color: var(--label-2); }
+.upd .btn { margin-left: auto; }
+.about { display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: 6px; }
+.about h1 { font-size: 22px; font-weight: 700; letter-spacing: -.3px; margin-top: 8px; }
+.about .ver { color: var(--label-2); user-select: text; }
+.about p { color: var(--label-2); max-width: 400px; margin-top: 8px; }
+.about .links { display: flex; gap: 8px; margin-top: 12px; }
+.about .group { width: 100%; margin-top: 14px; text-align: left; }
+.about .copy { font-size: 11px; color: var(--label-3); margin-top: 10px; }
+</style>
+</head>
+<body>
+
+<div class="controls">
+  <b>Tab</b>
+  <span id="ctl-tabs"></span>
+  <span class="sep"></span>
+  <b>Platform</b>
+  <button data-platform-btn="mac" class="on">macOS</button><button data-platform-btn="win">Windows / Linux</button>
+  <span class="sep"></span>
+  <b>Theme</b>
+  <button data-theme-btn="light">Light</button><button data-theme-btn="dark" class="on">Dark</button>
+  <span class="sep"></span>
+  <b>State</b>
+  <button id="ctl-state">Problems</button>
+</div>
+
+<div class="window">
+  <div class="tabbar">
+    <div class="traffic mac-only"><i></i><i></i><i></i></div>
+    <div class="win-only"><span class="wintitle">ReleaseDock Settings</span><div class="wincaps"><i>—</i><i>✕</i></div></div>
+    <div class="tabs" id="tabs"></div>
+  </div>
+
+  <!-- General -->
+  <div class="pane" data-pane="General">
+    <div class="sec-title">Notifications</div>
+    <div class="group">
+      <div class="row"><div class="lbl">Notify about releases and updates<small>Release finished, approval needed, a release is live, a new ReleaseDock version.</small></div><div class="val"><button class="switch on" data-toggle></button></div></div>
+    </div>
+    <div class="sec-title">Data</div>
+    <div class="group">
+      <div class="row"><div class="lbl">Data folder</div><div class="val"><button class="link mac-only" title="Show in Finder">~/Library/Application Support/ReleaseDock</button><button class="link win-only" title="Show in Explorer">%APPDATA%\ReleaseDock</button></div></div>
+      <div class="row"><div class="lbl">Diagnostics<small>Products, recent releases and logs. Credentials are never included.</small></div><div class="val"><button class="btn">Export…</button></div></div>
+    </div>
+  </div>
+
+  <!-- Subversion -->
+  <div class="pane" data-pane="Subversion" hidden>
+    <div class="sec-title">Subversion</div>
+    <div class="group">
+      <div class="row"><div class="lbl">Detected</div><div class="val">
+        <span class="status ok good-state"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="m4.8 8.2 2.1 2.1 4.3-4.5" stroke="#fff" stroke-width="1.6" fill="none"/></svg><span class="mac-only">1.14.5 at /opt/homebrew/bin/svn</span><span class="win-only">1.14.5 at C:\Program Files\TortoiseSVN\bin\svn.exe</span></span>
+        <span class="status warn bad-state" hidden><svg viewBox="0 0 16 16"><path d="M8 1.5 15 14H1z" fill="currentColor"/><path d="M8 6v4M8 11.6v.1" stroke="#000" stroke-width="1.5"/></svg>Not found</span>
+      </div></div>
+      <div class="row"><input class="field mac-only" placeholder="Automatic (Homebrew, MacPorts, /usr/bin)" aria-label="svn executable"><input class="field win-only" placeholder="Automatic (TortoiseSVN, SlikSVN, PATH)" aria-label="svn executable"></div>
+      <div class="err bad-state" hidden>/usr/local/bin/svnx is not an executable file.</div>
+      <div class="row"><div class="lbl">Commit timeout</div><div class="val"><select class="field"><option>15 minutes</option><option selected>30 minutes</option><option>60 minutes</option><option>120 minutes</option></select></div></div>
+    </div>
+    <p class="hint"><span class="mac-only">Install Subversion with <code>brew install subversion</code> if it is missing.</span><span class="win-only">Install Subversion with TortoiseSVN (with “command line client tools”) or SlikSVN if it is missing.</span> WordPress.org can take minutes to finish committing a large release; if a commit still times out, ReleaseDock checks the repository instead of retrying. Changes to the path or timeout take effect after restarting ReleaseDock.</p>
+  </div>
+
+  <!-- Checks -->
+  <div class="pane" data-pane="Checks" hidden>
+    <div class="sec-title">PHP lint</div>
+    <div class="group">
+      <div class="row"><div class="lbl">PHP</div><div class="val">
+        <span class="status ok good-state"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="m4.8 8.2 2.1 2.1 4.3-4.5" stroke="#fff" stroke-width="1.6" fill="none"/></svg>Uses <span class="mac-only">/opt/homebrew/bin/php</span><span class="win-only">C:\php\php.exe</span></span>
+        <span class="status warn bad-state" hidden><svg viewBox="0 0 16 16"><path d="M8 1.5 15 14H1z" fill="currentColor"/><path d="M8 6v4M8 11.6v.1" stroke="#000" stroke-width="1.5"/></svg><span class="mac-only">Not found. Install it with <code>brew install php</code>.</span><span class="win-only">Not found. Install PHP and add it to PATH.</span></span>
+      </div></div>
+    </div>
+    <div class="sec-title">Plugin Check</div>
+    <div class="group">
+      <div class="row"><div class="lbl">WordPress install</div><div class="val"><span class="trunc good-state">~/Sites/wordpress</span><span class="trunc bad-state" hidden>Off</span><button class="btn good-state">Turn Off</button><button class="btn">Choose…</button></div></div>
+      <div class="err bad-state" hidden>~/Downloads is not a WordPress install (no wp-load.php / wp-config.php).</div>
+    </div>
+    <p class="hint">Plugin Check runs <code>wp plugin check</code> in a local WordPress install that has the Plugin Check plugin active (WP-CLI<span class="mac-only">: <code>brew install wp-cli</code></span>). Findings are shown as warnings; WordPress.org runs the same checks on every release.</p>
+  </div>
+
+  <!-- Accounts -->
+  <div class="pane" data-pane="Accounts" hidden>
+    <div class="sec-title">GitHub releases</div>
+    <div class="group">
+      <div class="row good-state"><div class="lbl">Release token</div><div class="val"><span class="status ok"><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="m4.8 8.2 2.1 2.1 4.3-4.5" stroke="#fff" stroke-width="1.6" fill="none"/></svg>Stored in <span class="mac-only">Keychain</span><span class="win-only">Credential Manager</span></span><button class="btn danger">Remove</button></div></div>
+      <div class="row bad-state" hidden><input class="field" type="password" placeholder="Needed only for products that create GitHub releases" aria-label="Release token"><button class="btn" disabled style="opacity:.45">Save</button></div>
+    </div>
+    <p class="hint">A fine-grained token limited to your plugin and theme repositories, with Contents: read and write. It is stored in the <span class="mac-only">Keychain</span><span class="win-only">system credential store</span>. WordPress.org SVN passwords are asked for on the first commit and kept in the <span class="mac-only">Keychain</span><span class="win-only">credential store</span> too.</p>
+  </div>
+
+  <!-- Updates -->
+  <div class="pane" data-pane="Updates" hidden>
+    <div class="group">
+      <div class="upd">
+        <div class="app-icon" style="width:48px;height:48px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 15h16l-2 5H6zM12 3v9M8 8l4 4 4-4"/></svg></div>
+        <div class="t good-state"><b>ReleaseDock 0.4.0</b><span>Version 0.4.0 (10) · checked 5 minutes ago</span></div>
+        <div class="t bad-state" hidden><b>ReleaseDock 0.4.1 is available</b><span>You have 0.4.0 · checked just now</span></div>
+        <button class="btn good-state">Check Now</button><button class="btn blue bad-state" hidden>Update…</button>
+      </div>
+    </div>
+    <div class="sec-title">Preferences</div>
+    <div class="group">
+      <div class="row"><div class="lbl">Check for updates automatically</div><div class="val"><button class="switch on" data-toggle></button></div></div>
+      <div class="row"><div class="lbl">Download updates in the background</div><div class="val"><button class="switch" data-toggle></button></div></div>
+      <div class="row"><div class="lbl">Channel</div><div class="val"><span class="seg"><button class="on">Stable</button><button>Beta</button></span></div></div>
+    </div>
+    <div class="sec-title">Source</div>
+    <div class="group">
+      <div class="row"><div class="lbl">Update feed<small>Signed latest.json, read directly; no GitHub API calls or rate limits.</small></div><div class="val"><button class="link web">github.com ↗</button></div></div>
+    </div>
+    <p class="hint">Updates download over HTTPS and install only if their signature matches the key built into this app.</p>
+  </div>
+
+  <!-- About -->
+  <div class="pane" data-pane="About" hidden>
+    <div class="about">
+      <div class="app-icon" style="width:72px;height:72px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 15h16l-2 5H6zM12 3v9M8 8l4 4 4-4"/></svg></div>
+      <h1>ReleaseDock</h1>
+      <div class="ver">Version 0.4.0 (10)</div>
+      <p>Ship WordPress.org plugins and themes from a ZIP or folder: inspect, validate, preview and commit to SVN safely.</p>
+      <div class="links"><button class="btn">Changelog</button><button class="btn">GitHub</button><button class="btn">Report an Issue</button></div>
+      <div class="group">
+        <div class="row"><div class="lbl mac-only">macOS</div><div class="lbl win-only">Windows</div><div class="val"><span class="trunc mac-only">Version 27.2 (Build 26C5)</span><span class="trunc win-only">Windows 11 (26100)</span></div></div>
+        <div class="row"><div class="lbl">Subversion</div><div class="val"><span class="trunc">1.14.5</span></div></div>
+        <div class="row"><div class="lbl">Updates by</div><div class="val"><button class="link web">Tauri updater</button></div></div>
+      </div>
+      <div class="copy">© 2026 Mahbubur Rahman · MIT License</div>
+    </div>
+  </div>
+</div>
+
+<div class="notes">
+  <h3>What this is</h3>
+  <ul>
+    <li>The Settings window for the Tauri app, matching the Swift app's Settings (0.2.3): same six tabs, same 580 × 460 size, and the same wording, copied verbatim. Changes apply as they are made and are stored under <code>app.settings</code>.</li>
+    <li>Tabs sit in the title bar beside the window buttons on macOS, as in the Swift app. On Windows and Linux they sit under a normal title bar.</li>
+    <li>“State → Problems” shows the error states: svn or PHP not found, a bad path, no token stored, an update available.</li>
+  </ul>
+  <h3>Wording that changes for the Tauri app (please confirm)</h3>
+  <ul>
+    <li><b>Platform-specific text:</b> install hints, the “Automatic (…)” svn prompt, and “Keychain” become Windows/Linux wording outside macOS. The macOS text stays verbatim.</li>
+    <li><b>Updates:</b> “Signed appcast” becomes “Signed latest.json”, “EdDSA signature” becomes “signature” (the Tauri updater signs with minisign), and “Updates by Sparkle” becomes “Tauri updater”.</li>
+    <li><b>Version numbers</b> shown here are placeholders.</li>
+  </ul>
+</div>
+
+<script>
+const TABS = [
+  ["General", '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M21.5 12h-3M5.5 12h-3M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1M18.7 18.7l-2.1-2.1M7.4 7.4 5.3 5.3"/></svg>'],
+  ["Subversion", '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 7v10M18 10c0 4-6 3-11.2 7.5"/></svg>'],
+  ["Checks", '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2.5 4 5.5v6c0 5 3.4 8.6 8 10 4.6-1.4 8-5 8-10v-6z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>'],
+  ["Accounts", '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="12" r="4"/><path d="M12 12h9M18 12v3M15 12v2"/></svg>'],
+  ["Updates", '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 7v9M8 12.5l4 4 4-4"/></svg>'],
+  ["About", '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.1"/></svg>'],
+];
+const tabsEl = document.getElementById("tabs"), ctl = document.getElementById("ctl-tabs");
+function show(name) {
+  document.querySelectorAll("[data-pane]").forEach(p => p.hidden = p.dataset.pane !== name);
+  document.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
+}
+for (const [name, icon] of TABS) {
+  tabsEl.insertAdjacentHTML("beforeend", `<button class="tab" data-tab="${name}">${icon}${name}</button>`);
+  ctl.insertAdjacentHTML("beforeend", `<button data-tab="${name}">${name}</button>`);
+}
+document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => show(b.dataset.tab));
+show("General");
+document.querySelectorAll("[data-toggle]").forEach(s => s.onclick = () => s.classList.toggle("on"));
+document.querySelectorAll(".seg button").forEach(b => b.onclick = () => b.parentElement.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)));
+document.querySelectorAll("[data-theme-btn]").forEach(b => b.onclick = () => {
+  document.documentElement.dataset.theme = b.dataset.themeBtn;
+  document.querySelectorAll("[data-theme-btn]").forEach(x => x.classList.toggle("on", x === b));
+});
+document.querySelectorAll("[data-platform-btn]").forEach(b => b.onclick = () => {
+  document.documentElement.dataset.platform = b.dataset.platformBtn;
+  document.querySelectorAll("[data-platform-btn]").forEach(x => x.classList.toggle("on", x === b));
+});
+const st = document.getElementById("ctl-state");
+st.onclick = () => {
+  const bad = st.classList.toggle("on");
+  document.querySelectorAll(".good-state").forEach(e => e.hidden = bad);
+  document.querySelectorAll(".bad-state").forEach(e => e.hidden = !bad);
+};
+</script>
+</body>
+</html>
