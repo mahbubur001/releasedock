@@ -69,7 +69,7 @@ cd src-tauri && cargo check
 | Swift core tests | `cd Packages/ReleaseDockKit && swift test --parallel` |
 
 Notes for `npm run tauri dev`:
-- The dev server uses **port 1430**. Port 1420 belongs to another local project on the first computer.
+- The dev server uses **port 1430** on `127.0.0.1` (IPv4 on purpose, see §5). Port 1420 belongs to another local project on the first computer.
 - When it runs without a terminal (for example from a script or an agent), keep stdin open: `tail -f /dev/null | npm run tauri dev`. Otherwise Vite exits and the window stays blank.
 - The development CSP is off (`devCsp: null` in `tauri.conf.json`), because Vite injects inline scripts. Production builds keep the strict CSP.
 
@@ -108,20 +108,22 @@ tail -f /dev/null | RELEASEDOCK_DATA_DIR=/tmp/rd-e2e/data RELEASEDOCK_UI_TEST_VI
 - **Error boundary:** `desktop/src/components/ErrorBoundary.tsx`, so a crashing screen shows its error instead of a blank window.
 - `WorkingCopyState` and `WorkingCopyChange` in `rd-records` are now `Serialize`.
 
-**Open issue to debug first.** After these changes, launching the dev app with `RELEASEDOCK_UI_TEST_VIEW="<id>|activity|1"` showed a **blank window**. The same page renders in a normal browser, and Vite and the Rust build report no errors. The planned next step was interrupted. It was:
-1. Forward UI errors to the app log. Add a `log_ui_error(message)` command that prints to stderr. In `main.tsx`, report `window.onerror` and `unhandledrejection`, and send one "UI started" report.
-2. Relaunch with the hook and read the log. Either the page didn't load (no "UI started" in the log), or the error will be there.
-3. Possible causes to check:
-   - timing between the view hook and `setTab`;
-   - a value missing from the transcript or activity data;
-   - the window being shown before Vite was ready.
+**Blank window: fixed 2026-11-27.** The code was fine; the page never loaded. With `host: false`, Vite bound
+only to `[::1]:1430` (what `localhost` resolved to), while the webview could reach `localhost` over IPv4 and got
+nothing. Vite now binds `127.0.0.1` and `devUrl` is `http://127.0.0.1:1430`. On the second computer Homebrew's
+Node was also broken (built against an older simdjson); `brew upgrade node` fixed it.
+UI errors now reach the app log: look for `ReleaseDock UI error:` lines on stderr. Each launch sends one
+"UI started" line, so a blank window with no such line means the page didn't load.
 
-   Also check whether a plain launch (no hook) renders, as it did before these changes.
+**Verified 2026-11-27 with the e2e setup:** Activity (day groups, A chips, tag badge), Transcript drawer (empty
+state), Releases (1.0.0 Stable, r1), Files (the "Not checked out yet" state). **Still to verify by hand:** Check Out,
+Update, Revert and conflict resolution in Files; the Transcript after svn commands have run; and all tabs on a copy of
+real data.
 
 **Small known glitch:** the toolbar sometimes read "Refreshed 5 minutes ago" right after a refresh. The `ago()` helper is correct (checked in Node), so the cause is elsewhere and still unknown.
 
 ## 6. Next steps (Phase 4, in order)
-1. Fix the blank-window issue (§5), then verify Activity, Releases, Files and Transcript with the e2e setup, and on a copy of real data (read-only svn log against WordPress.org is fine).
+1. Finish verifying the product tabs (§5): the Files actions, and all tabs on a copy of real data (read-only svn log against WordPress.org is fine).
 2. Settings window: tabs General, Subversion, Checks, Accounts, Updates, About, matching the Swift app's 0.2.3 Settings. Changes apply immediately. Settings are stored under key `app.settings` in the shared database.
 3. Add / Edit Product: port of `ProductService` validation, already in `rd-store`.
 4. Restore Older Version, Version Bump, and Readme & Assets Update. The pipeline supports all three.

@@ -16,7 +16,8 @@ export default defineConfig(() => ({
   server: {
     port: 1430,
     strictPort: true,
-    host: host || false,
+    // Bind IPv4 explicitly: "localhost" can resolve to ::1 only, and the webview then loads a blank page.
+    host: host || "127.0.0.1",
     hmr: host
       ? {
           protocol: "ws",
