@@ -21,6 +21,13 @@ ReleaseDock is now one app for macOS, Windows and Linux. It uses the same data f
 ### Known limitations
 - Not signed with a developer certificate: macOS Gatekeeper and Windows SmartScreen warn on first launch. Updates are still verified with ReleaseDock's own key.
 
+## [0.3.1] - 2026-11-29
+
+The last update of the Mac-only app.
+
+### Added
+- **The new ReleaseDock is ready:** a window on launch (at most once a day) about ReleaseDock 0.4, the new app for Mac, Windows and Linux, with the three steps to switch. It uses the same products, release history and saved passwords. **Get the New ReleaseDock…** in the ReleaseDock menu opens it any time.
+
 ## [0.4.0-beta.9] - 2026-11-29
 
 ### Fixed

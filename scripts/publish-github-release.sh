@@ -92,7 +92,8 @@ echo "==> GitHub release $TAG"
 PRERELEASE=(); [ -n "$CHANNEL" ] && PRERELEASE=(--prerelease)
 GITHUB_NOTES="$NOTES"
 [ -n "$CHANGELOG_SECTION" ] && GITHUB_NOTES="$CHANGELOG_SECTION"
-gh release create "$TAG" "$ZIP" --repo "$RELEASES_REPO" --verify-tag --title "ReleaseDock $VERSION" --notes "$GITHUB_NOTES" ${PRERELEASE[@]+"${PRERELEASE[@]}"} >/dev/null
+# --latest=false: since 0.4.0 the repository's "Latest release" is the cross-platform app (desktop-v*).
+gh release create "$TAG" "$ZIP" --repo "$RELEASES_REPO" --verify-tag --latest=false --title "ReleaseDock $VERSION" --notes "$GITHUB_NOTES" ${PRERELEASE[@]+"${PRERELEASE[@]}"} >/dev/null
 
 echo "==> Update feed"
 mkdir -p "$FEED_DIR"

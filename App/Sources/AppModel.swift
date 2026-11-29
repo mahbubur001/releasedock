@@ -75,6 +75,7 @@ final class AppModel {
     /// The release wizard lives here so a prepared release survives switching sections.
     var wizard: ReleaseWizardModel!
     var showAddProduct = false
+    var showNewAppNotice = false
     var alert: AlertMessage?
 
     struct AlertMessage: Identifiable {

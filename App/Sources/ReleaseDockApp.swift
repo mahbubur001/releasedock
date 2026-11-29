@@ -30,6 +30,9 @@ struct ReleaseDockApp: App {
             CommandGroup(after: .appInfo) {
                 SwiftUI.Button("Check for Updates…") { updater.checkForUpdates() }
                     .disabled(!updater.canCheckForUpdates)
+                if case .success(let model) = bootstrap {
+                    SwiftUI.Button("Get the New ReleaseDock…") { model.showNewAppNotice = true }
+                }
             }
             CommandGroup(after: .sidebar) {
                 if case .success(let model) = bootstrap {
@@ -116,6 +119,10 @@ struct RootView: View {
             updater.onUpdateFound = { [weak model] update in model?.notifyAboutUpdate(update.version) }
             await model.start()
             updater.checkInBackground()
+            if NewAppNotice.shouldShowOnLaunch() {
+                NewAppNotice.markShown()
+                model.showNewAppNotice = true
+            }
             #if DEBUG
             // UI verification: RELEASEDOCK_UI_TEST_SETTINGS=<tab> opens Settings; RELEASEDOCK_UI_TEST_UPDATE=1 the update window.
             let environment = ProcessInfo.processInfo.environment
@@ -133,6 +140,9 @@ struct RootView: View {
         }
         .sheet(isPresented: $model.showAddProduct) {
             AddProductView()
+        }
+        .sheet(isPresented: $model.showNewAppNotice) {
+            NewAppNoticeView()
         }
         .alert(item: $model.alert) { alert in
             Alert(title: Text(alert.title), message: Text(alert.message))
