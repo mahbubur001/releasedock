@@ -35,6 +35,7 @@ pub fn run() {
             notifications::request_on_launch(state.notifications.clone());
             app.manage(state);
             app.manage(restore_bump::BumpPlans::default());
+            app.manage(OpenedPackages::default());
             app.manage(updates::Updates::new());
             updates::schedule_background_checks(app.handle().clone());
             #[cfg(target_os = "macos")]
@@ -115,6 +116,7 @@ pub fn run() {
             settings::os_version,
             settings::open_settings,
             settings::ui_test_settings,
+            opened_packages,
         ])
         .build(tauri::generate_context!())
         .expect("error while building ReleaseDock")
@@ -122,6 +124,25 @@ pub fn run() {
             // "Install on Quit": a downloaded, verified update is installed as the app exits.
             if let tauri::RunEvent::Exit = event {
                 app.state::<updates::Updates>().install_pending();
+            }
+            // Open With and dropping a ZIP on the Dock icon (Swift `onOpenURL`).
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = event {
+                use tauri::Emitter;
+                let paths: Vec<String> = urls
+                    .iter()
+                    .filter_map(|u| u.to_file_path().ok())
+                    .map(|p| p.display().to_string())
+                    .collect();
+                if paths.is_empty() {
+                    return;
+                }
+                if let Some(opened) = app.try_state::<OpenedPackages>()
+                    && let Ok(mut pending) = opened.0.lock()
+                {
+                    pending.extend(paths.iter().cloned());
+                }
+                let _ = app.emit("opened-packages", paths);
             }
         });
 }
@@ -147,4 +168,14 @@ fn app_menu(app: &mut tauri::App) -> tauri::Result<()> {
         }
     });
     Ok(())
+}
+
+/// Packages opened with the app before or while it runs; the UI takes them once loaded.
+#[derive(Default)]
+struct OpenedPackages(std::sync::Mutex<Vec<String>>);
+
+/// Hands over (and forgets) the packages opened with the app.
+#[tauri::command]
+fn opened_packages(state: tauri::State<'_, OpenedPackages>) -> Vec<String> {
+    state.0.lock().map(|mut p| std::mem::take(&mut *p)).unwrap_or_default()
 }

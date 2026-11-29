@@ -46,7 +46,20 @@
       "signingIdentity": "-"
     },
     "shortDescription": "Publish WordPress.org plugins and themes",
-    "copyright": "© 2026 Mahbubur Rahman"
+    "copyright": "© 2026 Mahbubur Rahman",
+    "fileAssociations": [
+      {
+        "ext": [
+          "zip"
+        ],
+        "name": "ZIP archive",
+        "role": "Viewer",
+        "rank": "Alternate",
+        "contentTypes": [
+          "public.zip-archive"
+        ]
+      }
+    ]
   },
   "plugins": {
     "updater": {

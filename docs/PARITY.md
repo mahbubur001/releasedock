@@ -43,7 +43,8 @@ Status: ✅ present · 🔶 partial · ❌ missing. Swift paths are under `App/S
     product”, and “released this week” by completion date. (“Show All” has no target: layout v2 has no Products
     section; the sidebar lists them.)
 17. ✅ ⌘N New Release, ⌘1–⌘4, and “Check for Updates…” in the macOS app menu.
-18. ❌ Open With and dropping a package on the Dock icon (document types in Info.plist).
+18. ✅ Open With and dropping a ZIP on the Dock icon: Swift's document type (ZIP, Viewer, Alternate) and
+    `RunEvent::Opened` → New Release. Built and checked in Info.plist; not yet tried by hand.
 19. ✅ Product page: Swift's Repository and Release rows (Copy SVN URL, Show in Finder, “Saved in Keychain”, Build /
     Assets / GitHub), history rows that open History, and Restore disabled while a release runs.
 20. ✅ Sidebar badges for releases waiting for approval (New Release) and for recoveries (History).

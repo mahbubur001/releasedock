@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { api, AppInfo, bumpApi, Product, productsApi, ReleaseRow, restoreApi, SvnStatus, UiTestRelease } from "./api";
 import { Sidebar, shortName } from "./components/Sidebar";
@@ -105,10 +106,14 @@ export default function App() {
       else if (key === "4") { e.preventDefault(); setSelection({ kind: "history" }); }
     };
     window.addEventListener("keydown", onKey);
+    // Open With / a ZIP dropped on the Dock icon (Swift `onOpenURL`): taken once on launch, then live.
+    const takeOpened = () => invoke<string[]>("opened_packages").then((paths) => { if (paths[0]) startRelease(paths[0]); }, () => {});
+    takeOpened();
+    const offOpened = listen<string[]>("opened-packages", () => takeOpened());
     // The WordPress.org directory check found a release that is now live (src-tauri/src/release.rs).
     const offLive = listen("releases-changed", () => reload());
-    return () => { clearInterval(timer); window.removeEventListener("keydown", onKey); offLive.then((f) => f()); };
-  }, [reload]);
+    return () => { clearInterval(timer); window.removeEventListener("keydown", onKey); offLive.then((f) => f()); offOpened.then((f) => f()); };
+  }, [reload, startRelease]);
 
   // Debug launch hooks: open Restore or Bump once the products are loaded.
   useEffect(() => {
