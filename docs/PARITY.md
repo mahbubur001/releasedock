@@ -21,8 +21,8 @@ Status: ✅ present · 🔶 partial · ❌ missing. Swift paths are under `App/S
 6. ✅ **Release mode follows the product**, the automation note, and “Publish Automatically” through `AutomationGate`.
 7. ✅ **Working-copy problem cards.** Folder missing, offline, locked (Clean Up runs `svn cleanup`) and not a working
    copy, with Swift's wording; Revert uses Swift's confirmation.
-8. 🔶 **Checks before starting**: svn installed and a valid template are enforced. The Overview banners
-   “Subversion isn't installed” / “needs an update” are still missing.
+8. ✅ **Checks before starting** (svn installed, a valid template) and the Overview banners “Subversion isn't
+   installed” / “Subversion needs an update”.
 9. ✅ **Credentials.** Asked during prepare and publish, Swift's sheet text, and the verbatim rejection message.
 10. ❌ **History detail.** Status card, Timeline, Package section (source, SHA-256, files, git commit), the
     release's transcript with Copy, and Show Manifest (`ReleaseHistoryView.swift:137-300`).

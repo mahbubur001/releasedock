@@ -122,7 +122,7 @@ export default function App() {
         </Toolbar>
         <div className="content">
           {error && <div className="pad"><div className="card"><b>Couldn't read ReleaseDock's data.</b><p className="muted selectable">{error}</p></div></div>}
-          {!error && selection.kind === "overview" && <Overview products={products} releases={releases} onOpenProduct={(id) => setSelection({ kind: "product", id })} onOpenRelease={openRelease} />}
+          {!error && selection.kind === "overview" && <Overview products={products} releases={releases} onOpenProduct={(id) => setSelection({ kind: "product", id })} onOpenRelease={openRelease} svn={svn} onCheckSvn={() => api.svnStatus().then(setSvn)} />}
           {!error && selection.kind === "history" && <History releases={releases} onChanged={reload} onOpenRelease={openRelease} />}
           {/* Always mounted: a prepared release survives switching sections (Swift keeps it in AppModel). */}
           {!error && products.length > 0 && (

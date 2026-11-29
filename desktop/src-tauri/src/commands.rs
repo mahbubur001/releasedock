@@ -108,9 +108,15 @@ pub struct SvnStatus {
 pub async fn svn_status(state: State<'_, AppState>) -> CommandResult<SvnStatus> {
     Ok(match state.svn.detect_installation().await {
         Ok(installation) => SvnStatus {
+            // Swift `AppModel.detectSVN`, verbatim.
+            problem: (!installation.supports_password_from_stdin()).then(|| {
+                format!(
+                    "Subversion {} is too old. ReleaseDock needs 1.10 or newer to pass passwords securely.",
+                    installation.version
+                )
+            }),
             version: Some(installation.version),
             executable: Some(installation.executable.display().to_string()),
-            problem: None,
         },
         Err(error) => SvnStatus { version: None, executable: None, problem: Some(error.to_string()) },
     })
