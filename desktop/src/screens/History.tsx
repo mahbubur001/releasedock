@@ -4,7 +4,7 @@ import {
 } from "../api";
 import { ProductIcon } from "../components/ProductIcon";
 import { ago, stateLabel, stateTone } from "./format";
-import { formatSize, ReleaseSections } from "./NewRelease";
+import { formatSize, ReleaseOutcome, ReleaseSections } from "./NewRelease";
 
 interface Props {
   releases: ReleaseRow[];
@@ -122,8 +122,6 @@ function Detail({ row, type, onChanged, onOpenRelease }: {
   const published = record.state === "completed" && record.mode !== "dryRun";
   const inspection = record.inspection;
   const sourcePath = record.source?.zip?.path ?? record.source?.folder?.path;
-  const v = record.verification;
-  const clean = v && v.missingFiles.length === 0 && v.unexpectedFiles.length === 0 && v.checksumMismatches.length === 0;
 
   return (
     <>
@@ -156,14 +154,7 @@ function Detail({ row, type, onChanged, onOpenRelease }: {
       </header>
       <div className="history-body">
         {error && <div className="card problem"><b>Could not finish that</b><p className="selectable">{error}</p></div>}
-        {published && (
-          <div className="card status-card" style={{ marginTop: 0 }}>
-            <span className="sym green">✓</span>
-            <div><h3>Published in r{record.committedRevision}</h3>
-              {v && <p className="muted">{clean ? "Every committed file matches the release (SHA-256)." : "Verification found differences."}</p>}
-              {v?.tagURL && <div className="mono faint selectable err-line">{v.tagURL}</div>}</div>
-          </div>
-        )}
+        {published && <ReleaseOutcome record={record} details={details} />}
         {["failed", "cancelled", "recoveryRequired"].includes(record.state) && <StatusCard record={record} />}
         <ReleaseSections record={record} details={details} />
 

@@ -160,6 +160,10 @@ pub struct ReviewDetails {
     /// The readme's changelog entry and upgrade notice for the released version.
     whats_new: Option<String>,
     upgrade_notice: Option<String>,
+    /// Swift `isDirectoryTracked`: the Done screen follows the WordPress.org directory.
+    directory_tracked: bool,
+    /// The product publishes GitHub releases (Swift shows the GitHub row).
+    github_enabled: bool,
 }
 
 fn review_details(product: &rd_model::Product, record: &ReleaseRecord) -> ReviewDetails {
@@ -170,6 +174,8 @@ fn review_details(product: &rd_model::Product, record: &ReleaseRecord) -> Review
         automation_reasons: rd_records::AutomationGate::blocking_reasons(product, record, fingerprint),
         whats_new: readme.zip(version).and_then(|(r, v)| r.changelog_entry(v)),
         upgrade_notice: readme.zip(version).and_then(|(r, v)| r.upgrade_notice(v)),
+        directory_tracked: record.is_directory_tracked(),
+        github_enabled: product.github_release.as_ref().is_some_and(|g| g.enabled),
     }
 }
 
@@ -263,6 +269,18 @@ pub async fn approve_and_publish(
     Ok(published)
 }
 
+/// Swift “Check Now”: asks the WordPress.org directory whether the release is live.
+#[tauri::command]
+pub async fn refresh_directory_status(state: State<'_, AppState>, release_id: String) -> Result<ReleaseRecord> {
+    Ok(pipeline(&state)?.refresh_directory_status(id(&release_id)?).await?)
+}
+
+/// Swift “Create GitHub Release” / “Try Again”.
+#[tauri::command]
+pub async fn publish_github_release(state: State<'_, AppState>, release_id: String) -> Result<ReleaseRecord> {
+    Ok(pipeline(&state)?.publish_github_release(id(&release_id)?).await?)
+}
+
 #[tauri::command]
 pub async fn cancel_release(state: State<'_, AppState>, release_id: String) -> Result<ReleaseRecord> {
     Ok(pipeline(&state)?.cancel(id(&release_id)?).await?)
@@ -325,6 +343,16 @@ mod tests {
             details.automation_reasons
         );
         assert_eq!(details.whats_new, None);
+    }
+
+    #[test]
+    fn review_says_whether_the_outcome_tracks_the_directory_and_github() {
+        let mut product = Product::new("Sample", "sample", ProductType::Plugin, "file:///tmp/sample", "/tmp/wc");
+        let details = review_details(&product, &record(ReleaseState::Previewed));
+        assert!(!details.directory_tracked);
+        assert!(!details.github_enabled);
+        product.github_release = Some(rd_model::GitHubReleaseSettings { enabled: true, ..Default::default() });
+        assert!(review_details(&product, &record(ReleaseState::Completed)).github_enabled);
     }
 
     #[test]

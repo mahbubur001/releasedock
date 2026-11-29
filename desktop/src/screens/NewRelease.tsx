@@ -2,13 +2,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open } from "@tauri-apps/plugin-dialog";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   errorText, needsCredentials, PipelineEvent, PreviewChange, Product, productTabs, ReleaseKind, ReleaseMode, ReleaseRecord,
-  releases, ReviewDetails, UiTestRelease,
+  releases, ReviewDetails, swiftDate, UiTestRelease,
 } from "../api";
 import { ProductIcon } from "../components/ProductIcon";
 import { shortName } from "../components/Sidebar";
-import { stateLabel, stateTone } from "./format";
+import { ago, stateLabel, stateTone } from "./format";
 import type { RestoreRequest } from "./RestoreBump";
 
 const TEMPLATES = ["Release {name} {version}", "Release {version}", "Tagging version {version}", "Update to {version}"];
@@ -775,24 +776,107 @@ function Recovery({ record, onInspect }: { record: ReleaseRecord; onInspect: () 
 }
 
 function Outcome({ record, onAnother, onViewHistory }: { record: ReleaseRecord; onAnother: () => void; onViewHistory?: () => void }) {
-  const v = record.verification;
-  const clean = v && v.missingFiles.length === 0 && v.unexpectedFiles.length === 0 && v.checksumMismatches.length === 0;
+  const [details, setDetails] = useState<ReviewDetails>();
+  useEffect(() => { releases.review(record.id).then(setDetails, () => {}); }, [record.id]);
+  const published = record.state === "completed" && record.mode !== "dryRun";
   return (
-    <div className="card outcome">
-      <span className={`tag ${stateTone(record.state)}`}>{stateLabel[record.state] ?? record.state}</span>
-      <h2>
-        {record.state === "completed" && record.mode === "dryRun" && "Dry run complete. Nothing was committed."}
-        {record.state === "completed" && record.mode !== "dryRun" && `Published ${shortName(record.productName)} ${record.version} in r${record.committedRevision}`}
-        {record.state !== "completed" && `${stateLabel[record.state] ?? record.state}`}
-      </h2>
-      {v && <p className="muted">{clean ? "Every committed file matches the release (SHA-256)." : "Verification found differences — see the release in History."}</p>}
-      {record.errors.length > 0 && <ul className="selectable">{record.errors.map((e, i) => <li key={i}>{e}</li>)}</ul>}
-      {record.guidance.length > 0 && <ul className="muted">{record.guidance.map((g, i) => <li key={i}>{g}</li>)}</ul>}
-      <div className="actions">
-        {record.state === "completed" && record.mode !== "dryRun" && onViewHistory && <button className="btn" onClick={onViewHistory}>View in History</button>}
-        <button className="btn blue" onClick={onAnother}>New Release</button>
+    <>
+      <div className="card hero">
+        <div><h2>{published ? `Published ${shortName(record.productName)} ${record.version}` : stateLabel[record.state] ?? record.state}</h2>
+          <div className="meta"><span className={`tag ${stateTone(record.state)}`}>{stateLabel[record.state] ?? record.state}</span></div></div>
       </div>
-    </div>
+      {published && <ReleaseOutcome record={record} details={details} />}
+      {!published && record.errors.length > 0 && <ul className="selectable">{record.errors.map((e, i) => <li key={i}>{e}</li>)}</ul>}
+      <ActionBar note="Release recorded in History." symbol="✓">
+        {published && onViewHistory && <button className="btn" onClick={onViewHistory}>View in History</button>}
+        <button className="btn blue" onClick={onAnother}>New Release</button>
+      </ActionBar>
+    </>
+  );
+}
+
+type Dot = "done" | "waiting" | "warning" | "pending";
+function StepDot({ state }: { state: Dot }) {
+  return <span className={`step-dot ${state}`}>{state === "done" ? "✓" : state === "waiting" ? "⧗" : state === "warning" ? "!" : "◌"}</span>;
+}
+
+const shortDate = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+/** Swift `ReleaseOutcomeSection`: commit, verification, the directory, GitHub, guidance. */
+export function ReleaseOutcome({ record: initial, details }: { record: ReleaseRecord; details?: ReviewDetails }) {
+  const [record, setRecord] = useState(initial);
+  const [checking, setChecking] = useState(false);
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState<string>();
+  useEffect(() => setRecord(initial), [initial]);
+  const v = record.verification;
+  const clean = !!v && v.missingFiles.length === 0 && v.unexpectedFiles.length === 0 && v.checksumMismatches.length === 0;
+  const status = record.directoryStatus;
+  const gh = record.githubRelease;
+  const ghOk = !!gh && !gh.error && !!gh.url;
+  const waitingTitle = status?.state === "notListed" ? "Not listed in the directory yet" : status?.state === "superseded" ? "A newer version is live" : "Waiting to go live";
+  let waitingDetail = "WordPress.org offers new releases after a security review period (currently about 6 hours) and Release Confirmation, if enabled.";
+  if (status) {
+    if (status.listedVersion) waitingDetail = `The directory still offers ${status.listedVersion}. ` + waitingDetail;
+    waitingDetail += ` Checked ${ago(swiftDate(status.checkedAt).getTime())}.`;
+  }
+  async function check() {
+    setChecking(true); setError(undefined);
+    try { setRecord(await releases.refreshDirectory(record.id)); } catch (e) { setError(errorText(e)); } finally { setChecking(false); }
+  }
+  async function github() {
+    setWorking(true); setError(undefined);
+    try { setRecord(await releases.publishGitHub(record.id)); } catch (e) { setError(`Could not create the GitHub release: ${errorText(e)}`); } finally { setWorking(false); }
+  }
+  return (
+    <>
+      <div className="card rows outcome-rows">
+        <div className="r">
+          <StepDot state={record.committedRevision ? "done" : "pending"} />
+          <div className="grow"><b>{record.committedRevision ? `Committed in r${record.committedRevision}` : "Not committed"}</b>
+            {v?.tagURL && <div className="mono faint selectable ellipsis">{v.tagURL}</div>}</div>
+          {v?.tagURL && <button className="btn sm" title="Copy URL" onClick={() => navigator.clipboard.writeText(v.tagURL)}>Copy</button>}
+        </div>
+        {v && (
+          <div className="r">
+            <StepDot state={clean ? "done" : "warning"} />
+            <div className="grow"><b>{clean ? "Verified" : "Verified with differences"}</b>
+              <div className="muted small">{clean ? "The server copy matches the release candidate (SHA-256)." : `${v.missingFiles.length} missing · ${v.unexpectedFiles.length} unexpected · ${v.checksumMismatches.length} checksum difference(s)`}</div>
+              {v.notes.map((n, i) => <div key={i} className="muted small">{n}</div>)}</div>
+          </div>
+        )}
+        {details?.directoryTracked && (status?.state === "live" ? (
+          <div className="r"><StepDot state="done" />
+            <div className="grow"><b>Live on WordPress.org</b><div className="muted small">Sites are offered {record.version ?? ""}{status.liveSince ? ` · since ${shortDate.format(swiftDate(status.liveSince))}` : ""}</div></div></div>
+        ) : (
+          <>
+            <div className="r"><StepDot state="waiting" />
+              <div className="grow"><b>{waitingTitle}</b><div className="muted small">{waitingDetail}</div></div>
+              {checking ? <span className="spinner" /> : <button className="btn sm" onClick={check}>Check Now</button>}</div>
+            <div className="r"><StepDot state="pending" />
+              <div className="grow"><b>Live on WordPress.org</b><div className="muted small">You'll get a notification</div></div></div>
+          </>
+        ))}
+      </div>
+      {record.releaseKind !== "readmeUpdate" && (details?.githubEnabled || gh) && (
+        <div className="card rows outcome-rows">
+          <div className="r"><span className="k muted">GitHub</span>
+            <div className="grow">
+              {ghOk ? <button className="link web" onClick={() => openUrl(gh!.url!)}>Release {gh!.tag}{gh!.assetName ? ` with ${gh!.assetName}` : ""} ↗</button>
+                : gh?.error ? <span style={{ color: "var(--orange)" }}>⚠ {gh.error}</span>
+                : <span className="muted">Not created yet</span>}
+              {gh?.notes.map((n, i) => <div key={i} className="muted small">{n}</div>)}
+            </div>
+            {working ? <span className="spinner" /> : !ghOk && <button className="btn sm" onClick={github}>{gh ? "Try Again" : "Create GitHub Release"}</button>}
+          </div>
+        </div>
+      )}
+      {error && <p className="problem-text selectable">{error}</p>}
+      {record.guidance.map((g, i) => <p key={i} className="muted guidance">ⓘ {g}</p>)}
+      {record.productType === "plugin" && record.releaseKind !== "readmeUpdate" && record.mode !== "dryRun" && (
+        <button className="link web guidance" onClick={() => openUrl("https://wordpress.org/plugins/developers/releases/")}>Open Release Confirmation ↗</button>
+      )}
+    </>
   );
 }
 

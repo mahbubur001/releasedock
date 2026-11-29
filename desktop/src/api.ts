@@ -102,6 +102,8 @@ export interface ReviewDetails {
   automationReasons: string[];
   whatsNew?: string;
   upgradeNotice?: string;
+  directoryTracked: boolean;
+  githubEnabled: boolean;
 }
 
 /** The parts of a release record (rd_records::ReleaseRecord) the UI shows. */
@@ -137,6 +139,8 @@ export interface ReleaseRecord {
   createdAt: number;
   transitions: { from?: string; to: string; at: number; note?: string }[];
   manifestPath?: string;
+  directoryStatus?: { state: "pending" | "live" | "superseded" | "notListed"; listedVersion?: string; checkedAt: number; liveSince?: number };
+  githubRelease?: { tag: string; url?: string; assetName?: string; alreadyExisted: boolean; notes: string[]; error?: string };
   gitCommit?: string;
   detected?: { type: "plugin" | "theme"; name?: string; mainFile?: string };
   validation?: { results: ValidationResult[]; blockOnWarnings: boolean };
@@ -171,6 +175,9 @@ export const releases = {
   prepare: (args: { productId: string; sourcePath: string; mode: ReleaseMode; kind: ReleaseKind; commitTemplate?: string }) =>
     invoke<ReleaseRecord>("prepare_release", args),
   /** `automatic`: Swift “Publish Automatically”; the pipeline checks the AutomationGate itself. */
+  /** Swift “Check Now” on the Done screen. */
+  refreshDirectory: (releaseId: string) => invoke<ReleaseRecord>("refresh_directory_status", { releaseId }),
+  publishGitHub: (releaseId: string) => invoke<ReleaseRecord>("publish_github_release", { releaseId }),
   approveAndPublish: (releaseId: string, automatic = false) =>
     invoke<ReleaseRecord>("approve_and_publish", { releaseId, automatic }),
   get: (releaseId: string) => invoke<ReleaseRecord | null>("release", { releaseId }),

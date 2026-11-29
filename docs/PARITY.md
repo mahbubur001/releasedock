@@ -31,8 +31,9 @@ Status: ✅ present · 🔶 partial · ❌ missing. Swift paths are under `App/S
 
 ## Daily workflow
 
-12. 🔶 **Done screen.** Missing: copyable tag URL, verification detail, “Waiting to go live” with Check Now, the
-    GitHub release row with Create / Try Again, and Open Release Confirmation. (View in History is built.)
+12. ✅ **Done screen** (Swift `ReleaseOutcomeSection`, also in History): copyable tag URL, verification detail,
+    “Waiting to go live” with Check Now, the GitHub row with Create / Try Again, guidance, Open Release Confirmation,
+    View in History.
 13. 🔶 Commit message remembered per product ✅; recent templates for the product ❌.
 14. ✅ Delete Product (Swift's confirmation and wording; the svn password is removed too), and the Edit… / Delete…
     right-click menu on sidebar products.

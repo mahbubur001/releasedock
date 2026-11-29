@@ -58,6 +58,8 @@ pub fn run() {
             release::cancel_release,
             release::recover_release,
             release::abandon_release,
+            release::refresh_directory_status,
+            release::publish_github_release,
             release::release_review,
             release::commit_template_problem,
             release::store_credentials,
