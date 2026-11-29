@@ -4,6 +4,23 @@ All notable changes to ReleaseDock are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-29
+
+ReleaseDock is now one app for macOS, Windows and Linux. It uses the same data folder, products, release history and saved passwords as the earlier Mac app, so there is nothing to move: on a Mac, drag the new ReleaseDock to Applications and choose Replace.
+
+### Added
+- Everything the earlier Mac app does, with the same release safety: approval covers exactly the reviewed preview, one commit per release, SHA-256 verification, and recovery that inspects the repository instead of retrying.
+- **Working Copy** on the product page: local changes, whether WordPress.org has newer commits, what Update would bring, Update, Revert, Clean Up and Free Space.
+- Status marks in the sidebar (local changes, new commits, server ahead, can't reach the server) and a notification for commits made outside ReleaseDock.
+- **Activity** with unread commits and Mark All Read; **Releases** compares any version with trunk or the previous one, with links to WordPress.org Trac.
+- **Review** shows changed `/assets` images side by side with what's live, and colours the code in the diff.
+- The plugin's banner on the product page; credentials can be changed or the saved password removed.
+- `http://` WordPress.org SVN addresses are switched to `https://`, including existing working copies.
+- Shortcuts: ⌘N, ⇧⌘N, ⌘1–⌘4, ⌘R and ⌥⌘U. Open a ZIP with ReleaseDock, or drop it on Overview, to start a release.
+
+### Known limitations
+- Not signed with a developer certificate: macOS Gatekeeper and Windows SmartScreen warn on first launch. Updates are still verified with ReleaseDock's own key.
+
 ## [0.4.0-beta.9] - 2026-11-29
 
 ### Fixed
