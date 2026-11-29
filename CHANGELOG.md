@@ -4,6 +4,21 @@ All notable changes to ReleaseDock are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+## [0.4.0-beta.1] - 2026-11-29
+
+First beta of the cross-platform ReleaseDock for macOS, Windows and Linux. It uses the same data folder as the Mac app, so your products and release history carry over.
+
+### Added
+- Everything the Mac app does: Overview, products, New Release (prepare, review, publish, verify), History, Settings and the Software Update window.
+- Release safety as in the Mac app: approval covers exactly the reviewed preview, one commit per release, SHA-256 verification, and recovery that inspects the repository instead of retrying.
+- A release you prepared waits in New Release while you look elsewhere; Overview shows it as Ready to approve.
+- History shows each release in full: checks, changes, package, timeline and the svn transcript.
+- Working copy problems explain themselves with a fix (Check Out Again, Try Again, Clean Up), and conflicts are resolved file by file.
+- Open a ZIP with ReleaseDock, or drop it on Overview, to start a release.
+
+### Known limitations
+- Not signed with a developer certificate: macOS Gatekeeper and Windows SmartScreen warn on first launch. Updates are still verified with ReleaseDock's own key.
+
 ## [0.3.0] - 2026-11-26
 
 ### Added
