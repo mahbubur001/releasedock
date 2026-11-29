@@ -1,23 +1,23 @@
 {
-  "version": "0.4.0-beta.8",
-  "notes": "### Added\n- **Compare versions** on the Releases tab: each version compares with trunk or with the version before it, listing the files that differ (read from the server), with **Open Full Diff in Trac**. **Trac \u2197** browses that version on WordPress.org Trac.\n- **Free Space** in the Working Copy section runs `svn cleanup --vacuum-pristines`, removing stored copies of file versions nothing uses any more. Your files don't change.\n- Keyboard shortcuts: **\u2318R** refreshes (including the WordPress.org checks) and **\u2325\u2318U** updates the working copy of the product on screen.\n- The Review diff colours PHP, JavaScript, CSS and JSON (comments, strings, numbers, keywords, variables) and readme headings.",
-  "pub_date": "2026-11-29T12:15:38Z",
+  "version": "0.4.0-beta.9",
+  "notes": "### Fixed\n- Release notes in the update window: lines with bold text, code or shortcuts were broken into narrow columns; they now read as normal sentences.\n- **View on GitHub** in the update window opens the desktop release (it pointed to a tag that doesn't exist).",
+  "pub_date": "2026-11-29T12:28:47Z",
   "platforms": {
     "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbncveFQvMjZtZlhqL1g2TjlpU0J6ZmZEbGZjdXMyY2Y5VlRvdGF1NWpGcjdrK2V2T25jcjFyMXFLRFA5L0Q5VThrY0FSaXdkUmwxZGdBM2FXNG9GSlF3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1OTU0NTEzCWZpbGU6UmVsZWFzZURvY2suYXBwLnRhci5negl2ZXJzaW9uOjAuNC4wLWJldGEuOAoyK3BPMVE5MGRCQU45SVlJdFR4UzJMQUpWS2M3Zm5La095cnZFTlN3MGswZ0JhYWNDVmNEV1IyZ2hraDdKbEF0RzM2OTRUWHV4aVc5Z2NHZUVxUndEQT09Cg==",
-      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.4.0-beta.8/ReleaseDock-0.4.0-beta.8-macos-universal.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbndXS1JJbk1CL3lwMGhUUThqeEJiVEhzNE5QUGFWT1dKbkVTajhadzhxNUxCRy94dVJuTUZJdkxremNlbjBDNFFEcTNNUDRZYzVuSm5IRi94NFpJYndZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1OTU1MTQ0CWZpbGU6UmVsZWFzZURvY2suYXBwLnRhci5negl2ZXJzaW9uOjAuNC4wLWJldGEuOQpmVXB6UUl4cmVZNXRRQWhCbFMwY2xwWVBiazZ5OEVQZE8zVktjVGNBaG1yaGZhTFJvbklXYjlTWW0xMXh6RmhpT2tPOGJ3NVF1enFLVW5ydHFmTXpCZz09Cg==",
+      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.4.0-beta.9/ReleaseDock-0.4.0-beta.9-macos-universal.app.tar.gz"
     },
     "darwin-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbncveFQvMjZtZlhqL1g2TjlpU0J6ZmZEbGZjdXMyY2Y5VlRvdGF1NWpGcjdrK2V2T25jcjFyMXFLRFA5L0Q5VThrY0FSaXdkUmwxZGdBM2FXNG9GSlF3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1OTU0NTEzCWZpbGU6UmVsZWFzZURvY2suYXBwLnRhci5negl2ZXJzaW9uOjAuNC4wLWJldGEuOAoyK3BPMVE5MGRCQU45SVlJdFR4UzJMQUpWS2M3Zm5La095cnZFTlN3MGswZ0JhYWNDVmNEV1IyZ2hraDdKbEF0RzM2OTRUWHV4aVc5Z2NHZUVxUndEQT09Cg==",
-      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.4.0-beta.8/ReleaseDock-0.4.0-beta.8-macos-universal.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbndXS1JJbk1CL3lwMGhUUThqeEJiVEhzNE5QUGFWT1dKbkVTajhadzhxNUxCRy94dVJuTUZJdkxremNlbjBDNFFEcTNNUDRZYzVuSm5IRi94NFpJYndZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1OTU1MTQ0CWZpbGU6UmVsZWFzZURvY2suYXBwLnRhci5negl2ZXJzaW9uOjAuNC4wLWJldGEuOQpmVXB6UUl4cmVZNXRRQWhCbFMwY2xwWVBiazZ5OEVQZE8zVktjVGNBaG1yaGZhTFJvbklXYjlTWW0xMXh6RmhpT2tPOGJ3NVF1enFLVW5ydHFmTXpCZz09Cg==",
+      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.4.0-beta.9/ReleaseDock-0.4.0-beta.9-macos-universal.app.tar.gz"
     },
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbi95aldlZUdkK1lhU1BPaHZtNVJSZTZ5a2Zmc00vZWRhY2tzN04vMzlhdDhtMFpSSVBVSHYwSFJabEk2VzdndjE5QWhKRkJKWU5DZ29ST0FkYitURndrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1OTU0MjUzCWZpbGU6UmVsZWFzZURvY2tfMC40LjAtYmV0YS44X3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjQuMC1iZXRhLjgKelpsZzBnR3hwTkVlL3B3VkNWZE9LSWxCSDg5L3BPK3N6SEIwbzhDL1VnSklTU3hlQjBISjlvSnpKK3N0OGxITE9Qa3h3aFUyRk53MHRIZjg5RXRqQlE9PQo=",
-      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.4.0-beta.8/ReleaseDock-0.4.0-beta.8-windows-x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbngvK2drTVBRcGE4cndEcWpuYXBXYlJVWHZlUzBaQlg2L2ErQlRhQ3ZqcDlOaDJyeXczR1hrc0V5bVlFSTVhM2NnbXozUkgxdlp5NUNwZkhqN0Z4QkFrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1OTU1Mjk5CWZpbGU6UmVsZWFzZURvY2tfMC40LjAtYmV0YS45X3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjQuMC1iZXRhLjkKZS8vRjVjakJBcld6SGpTUW0zWDdxRWpYWisxSjlBSWV5S2FzUDVmdmVUVEFaSDZodmFxSVBFMmp0WFNjbUZkdU1EbTNpcnlvN2ozdVNvQ2MvNFhyRFE9PQo=",
+      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.4.0-beta.9/ReleaseDock-0.4.0-beta.9-windows-x64-setup.exe"
     },
     "linux-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbnlYMFhsaHdlNElwU2FocXp4VTd2b3VmVUlmSWJBcmE4cUZRQUw2RU9MWWFMSWxPZXl2d2UrVmR2aktpNVZ3QWU1bDd5Qk1ydjg4WmdzR2JVODVGbkFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1OTU0MTQzCWZpbGU6UmVsZWFzZURvY2tfMC40LjAtYmV0YS44X2FtZDY0LkFwcEltYWdlCXZlcnNpb246MC40LjAtYmV0YS44CmkzVjNJVEtTNmRtOEptKzFFbW9LeHJUOXVEYnVNanB6VnJwb1h3eCtUUUtqeVRUNng4L3RoYTloazFESTlxb0F6NlhONDVOQlBMVmtUdm1qb3ViRUNRPT0K",
-      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.4.0-beta.8/ReleaseDock-0.4.0-beta.8-linux-x86_64.AppImage"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbjRyejJ0dFdhRUZVZWJnaVQ2anVaMGtrQ0dZTnArNVRrbEdqNVZVQ3B2ZzBjZ3BUYUIwaWRqNVpqb0YySmFNNkxKaHVUMG9jS0ZHOVpvdlVQRG9OSkFNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1OTU1MjMwCWZpbGU6UmVsZWFzZURvY2tfMC40LjAtYmV0YS45X2FtZDY0LkFwcEltYWdlCXZlcnNpb246MC40LjAtYmV0YS45CkJzL3lMVWFDK09WOEFiL2dYVnlyTWlzNEZaMFhBTmFIUGQ2bExnWFB5K21tZGdkREh0Rk45VnJYOGs5c1h6cG1OUC9rbVpDcGU2SFl6MUkzN1p2ZENRPT0K",
+      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.4.0-beta.9/ReleaseDock-0.4.0-beta.9-linux-x86_64.AppImage"
     }
   }
 }

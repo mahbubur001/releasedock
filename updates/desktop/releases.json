@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.4.0-beta.9",
+    "channel": "beta",
+    "notes": "See the ReleaseDock changelog for details.",
+    "date": "Sun, 29 Nov 2026 12:28:47 GMT",
+    "html": "<h3>Fixed</h3><ul><li>Release notes in the update window: lines with bold text, code or shortcuts were broken into narrow columns; they now read as normal sentences.</li><li><b>View on GitHub</b> in the update window opens the desktop release (it pointed to a tag that doesn't exist).</li></ul>"
+  },
+  {
     "version": "0.4.0-beta.8",
     "channel": "beta",
     "notes": "See the ReleaseDock changelog for details.",
