@@ -4,6 +4,8 @@ All notable changes to ReleaseDock are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+## [0.4.0-beta.8] - 2026-11-29
+
 ### Added
 - **Compare versions** on the Releases tab: each version compares with trunk or with the version before it, listing the files that differ (read from the server), with **Open Full Diff in Trac**. **Trac ↗** browses that version on WordPress.org Trac.
 - **Free Space** in the Working Copy section runs `svn cleanup --vacuum-pristines`, removing stored copies of file versions nothing uses any more. Your files don't change.
