@@ -4,7 +4,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
-  errorText, needsCredentials, PipelineEvent, PreviewChange, Product, productTabs, ReleaseKind, ReleaseMode, ReleaseRecord,
+  errorText, needsCredentials, PipelineEvent, PreviewChange, Product, productTabs, ReleaseKind, ReleaseMode, ReleaseRecord, ReleaseRow,
   releases, ReviewDetails, swiftDate, UiTestRelease,
 } from "../api";
 import { ProductIcon } from "../components/ProductIcon";
@@ -12,7 +12,10 @@ import { shortName } from "../components/Sidebar";
 import { ago, stateLabel, stateTone } from "./format";
 import type { RestoreRequest } from "./RestoreBump";
 
+/** Swift `CommitMessageTemplate.presets` and its defaults. */
 const TEMPLATES = ["Release {name} {version}", "Release {version}", "Tagging version {version}", "Update to {version}"];
+const DEFAULT_VERSION_TEMPLATE = "Release {name} {version}";
+const DEFAULT_README_TEMPLATE = "Update readme for {name} {version}";
 
 type Stage = "package" | "running" | "review" | "publishing" | "done";
 
@@ -30,6 +33,8 @@ const TERMINAL = ["completed", "failed", "cancelled"];
 
 interface Props {
   products: Product[];
+  /** For “Used Before” templates (Swift `recentCommitTemplates`). */
+  releaseRows: ReleaseRow[];
   /** False while another section is shown: the release stays as it is (Swift keeps it in AppModel). */
   visible: boolean;
   /** The product New Release was opened for; applied only while no release is under way. */
@@ -55,7 +60,7 @@ interface Props {
 
 /** Package → Checks → Review → Publish, on the Rust release pipeline. */
 export function NewRelease(props: Props) {
-  const { products, visible, requestedProductId, resumeId, onResumeTaken, pendingSource, onPendingTaken, svnInstalled, onChanged, autoRun, restore, onRestoreTaken, onBump } = props;
+  const { products, releaseRows, visible, requestedProductId, resumeId, onResumeTaken, pendingSource, onPendingTaken, svnInstalled, onChanged, autoRun, restore, onRestoreTaken, onBump } = props;
   const [busyAlert, setBusyAlert] = useState(false);
   const [productId, setProductId] = useState(requestedProductId ?? products[0]?.id);
   const product = products.find((p) => p.id === productId);
@@ -277,6 +282,13 @@ export function NewRelease(props: Props) {
       .replaceAll("{version}", "1.2.0").replaceAll("{previous}", product?.currentVersion ?? "1.1.0");
   }, [template, kind, product]);
 
+  const defaultTemplate = kind === "readmeUpdate" ? DEFAULT_README_TEMPLATE : DEFAULT_VERSION_TEMPLATE;
+  // Swift `recentCommitTemplates`: this product's last five distinct templates, newest first.
+  const recentTemplates = useMemo(() => [...new Set(releaseRows
+    .filter((r) => r.productId === product?.id && r.commitTemplate)
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .map((r) => r.commitTemplate!))].slice(0, 5), [releaseRows, product?.id]);
+
   const canStart = !!product && !!source && svnInstalled && !templateProblem;
 
   return (
@@ -314,9 +326,14 @@ export function NewRelease(props: Props) {
           <div className="h-sec">Commit Message</div>
           <div className="template-row">
             <input className="field mono" value={template} placeholder={kind === "readmeUpdate" ? "Update readme for {name} {version}" : "Release {name} {version}"} onChange={(e) => setTemplate(e.target.value)} />
-            <select className="field" value="" onChange={(e) => e.target.value && setTemplate(e.target.value === TEMPLATES[0] ? "" : e.target.value)}>
+            <select className="field" value="" onChange={(e) => e.target.value && setTemplate(e.target.value === defaultTemplate ? "" : e.target.value)}>
               <option value="">Templates</option>
-              {TEMPLATES.map((t) => <option key={t} value={t}>{t}</option>)}
+              <optgroup label="Suggested">
+                {[defaultTemplate, ...TEMPLATES.filter((t) => t !== defaultTemplate)].map((t) => <option key={t} value={t}>{t}</option>)}
+              </optgroup>
+              {recentTemplates.length > 0 && (
+                <optgroup label="Used Before">{recentTemplates.map((t) => <option key={"r" + t} value={t}>{t}</option>)}</optgroup>
+              )}
             </select>
           </div>
           {templateProblem

@@ -40,6 +40,7 @@ export interface ReleaseRow {
   createdAt: number;
   updatedAt: number;
   restoresVersion?: string;
+  commitTemplate?: string;
   /** Milliseconds since 1970, when completed. */
   completedAt?: number;
   previewChanges?: number;

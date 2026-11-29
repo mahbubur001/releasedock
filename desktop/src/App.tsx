@@ -150,7 +150,7 @@ export default function App() {
             </div></div>
           )}
           {!error && products.length > 0 && (
-            <NewRelease visible={selection.kind === "newRelease"}
+            <NewRelease visible={selection.kind === "newRelease"} releaseRows={releases}
               products={products} requestedProductId={selection.kind === "newRelease" ? selection.productId : undefined}
               resumeId={resumeId} onResumeTaken={() => setResumeId(undefined)}
               pendingSource={pendingSource} onPendingTaken={() => setPendingSource(undefined)}

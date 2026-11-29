@@ -34,7 +34,8 @@ Status: ✅ present · 🔶 partial · ❌ missing. Swift paths are under `App/S
 12. ✅ **Done screen** (Swift `ReleaseOutcomeSection`, also in History): copyable tag URL, verification detail,
     “Waiting to go live” with Check Now, the GitHub row with Create / Try Again, guidance, Open Release Confirmation,
     View in History.
-13. 🔶 Commit message remembered per product ✅; recent templates for the product ❌.
+13. ✅ Commit message remembered per product, and Templates with “Suggested” and “Used Before” (the product's last
+    five).
 14. ✅ Delete Product (Swift's confirmation and wording; the svn password is removed too), and the Edit… / Delete…
     right-click menu on sidebar products.
 15. ✅ History search (“Version or state”) and a filter chip for each product, with arrow-key selection.

@@ -56,6 +56,8 @@ pub struct ReleaseRow {
     created_at: f64,
     updated_at: f64,
     restores_version: Option<String>,
+    /// For New Release's “Used Before” templates (Swift `recentCommitTemplates`).
+    commit_template: Option<String>,
     /// When the release completed, for Overview's “released this week” (Swift `completedAt`).
     completed_at: Option<f64>,
     /// For Overview's waiting cards (Swift `ResumeCard`).
@@ -90,6 +92,7 @@ pub fn releases(state: State<'_, AppState>, product_id: Option<String>) -> Comma
             created_at: r.created_at.unix_seconds() * 1000.0,
             updated_at: r.updated_at.unix_seconds() * 1000.0,
             restores_version: r.restores_version.clone(),
+            commit_template: r.commit_template.clone(),
             completed_at: r.completed_at().map(|d| d.unix_seconds() * 1000.0),
             preview_changes: r.preview.as_ref().map(|p| p.changes.len()),
             checks_passed: r
