@@ -15,9 +15,11 @@ interface Props {
   releases: ReleaseRow[];
   onEditProduct: (id: string) => void;
   onDeleteProduct: (product: Product) => void;
+  /** WordPress.org has changes the working copy doesn't have yet. */
+  behind?: (productId: string) => boolean;
 }
 
-export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct, releases, onEditProduct, onDeleteProduct }: Props) {
+export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct, releases, onEditProduct, onDeleteProduct, behind }: Props) {
   // Swift `Sidebar.badge`: New Release counts releases awaiting approval, History counts recoveries.
   const badges: Partial<Record<Selection["kind"], number>> = {
     newRelease: releases.filter((r) => r.state === "previewed" || r.state === "approved").length,
@@ -54,7 +56,8 @@ export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct
               <ProductIcon id={p.id} type={p.type} />
               <div className="txt">
                 <div className="n">{shortName(p.name)}</div>
-                <div className="s">{p.currentVersion ? `${p.currentVersion} · live` : "Not released yet"}</div>
+                <div className="s">{p.currentVersion ? `${p.currentVersion} · live` : "Not released yet"}
+                  {behind?.(p.id) && <span className="behind" title="WordPress.org has newer changes. Update the working copy from the product page."> ↓</span>}</div>
               </div>
             </li>
           ))}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { api, Product, productsApi, ReleaseRow, swiftDate } from "../api";
+import { api, Product, productsApi, ReleaseRow, ServerComparison, swiftDate } from "../api";
+import { WorkingCopySection } from "./ProductTabs";
 import { ProductIcon } from "../components/ProductIcon";
 import { ago, stateLabel, stateTone } from "./format";
 
@@ -37,7 +38,7 @@ export function useProductTab() {
   return useState<Tab>("overview");
 }
 
-export function ProductView({ product, releases, tab, onEdit, onBump, onRestore, onDelete, onOpenHistory }: {
+export function ProductView({ product, releases, tab, onEdit, onBump, onRestore, onDelete, onOpenHistory, onChanged, server, onCheckServer }: {
   product: Product;
   releases: ReleaseRow[];
   tab: Tab;
@@ -47,6 +48,9 @@ export function ProductView({ product, releases, tab, onEdit, onBump, onRestore,
   onDelete?: () => void;
   /** Opens History with this release selected. */
   onOpenHistory?: (releaseId: string) => void;
+  onChanged: () => void;
+  server?: ServerComparison & { checkedAt: number };
+  onCheckServer: () => void;
 }) {
   const [stored, setStored] = useState<boolean>();
   useEffect(() => { productsApi.hasStoredPassword(product.id).then(setStored, () => setStored(undefined)); }, [product.id, product.svnUsername]);
@@ -124,6 +128,7 @@ export function ProductView({ product, releases, tab, onEdit, onBump, onRestore,
                 : stored === false ? <span className="muted" style={{ marginLeft: 6 }}>· password not stored</span> : null}</dd>
             </dl>
           </div>
+          <WorkingCopySection key={product.id} product={product} onChanged={onChanged} onEdit={onEdit} server={server} onCheckServer={onCheckServer} />
           <div className="h-sec" style={{ marginTop: 14 }}>Release</div>
           <div className="card">
             <dl className="kv">

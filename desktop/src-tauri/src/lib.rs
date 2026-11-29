@@ -72,6 +72,7 @@ pub fn run() {
             product_tabs::update_working_copy,
             product_tabs::revert_working_copy,
             product_tabs::clean_up_working_copy,
+            product_tabs::compare_working_copy_with_server,
             commands::reveal_path,
             products::delete_product,
             products::has_stored_password,

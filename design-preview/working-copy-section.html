@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReleaseDock — Working Copy Section Preview</title>
+<!-- Uses the Tauri app's own styles, so this is exactly what would be built. -->
+<link rel="stylesheet" href="../desktop/src/styles/app.css">
+<link rel="stylesheet" href="../desktop/src/styles/extra.css">
+<style>
+  body { background: var(--content); color: var(--label); font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; padding: 24px; }
+  .pv { max-width: 900px; margin: 0 auto 36px; }
+  .pv > h1 { font-size: 13px; font-weight: 600; color: var(--label-2); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
+  .pv > p.note { color: var(--label-2); margin-bottom: 12px; max-width: 75ch; line-height: 1.45; }
+</style>
+</head>
+<body>
+
+<section class="pv">
+  <h1>Product overview: Working Copy (between Repository and Release)</h1>
+  <p class="note">Swift's Working Copy section, plus a Server row: one read-only <code>svn info</code> when the page opens
+    or ↻ is pressed. “Behind” compares the product's last-changed revision on the server with the revision the working
+    copy was updated to, so other plugins' commits never count. Update is <code>svn update</code>. There is no push:
+    only New Release commits.</p>
+  <div class="h-sec wc-sec">Working Copy <span class="acts"><button class="btn sm" title="Refresh the status">↻</button></span></div>
+  <div class="card"><dl class="kv">
+    <dt>Status</dt><dd><span class="mono muted">r3804283</span><span class="tag orange" style="margin-left:6px">9 local change(s)</span>
+      <span style="margin-left:auto;display:flex;gap:6px"><button class="btn sm">Update</button><button class="btn sm danger">Revert…</button></span></dd>
+    <dt>Server</dt><dd><span style="color:var(--blue)">↓ Newer changes on WordPress.org (r3820133)</span><span class="muted" style="margin-left:6px">· checked just now</span></dd>
+    <dt>Changes</dt><dd><button class="link">› Show 9 changed files</button></dd>
+  </dl></div>
+</section>
+
+<section class="pv">
+  <h1>Up to date and clean</h1>
+  <div class="card"><dl class="kv">
+    <dt>Status</dt><dd><span class="mono muted">r3832461</span><span class="tag green" style="margin-left:6px">Clean</span>
+      <span style="margin-left:auto;display:flex;gap:6px"><button class="btn sm">Update</button><button class="btn sm danger" disabled>Revert…</button></span></dd>
+    <dt>Server</dt><dd><span style="color:var(--green)">✓ Up to date with WordPress.org</span><span class="muted" style="margin-left:6px">· last change r3820133</span></dd>
+  </dl></div>
+</section>
+
+<section class="pv">
+  <h1>Conflicts after Update, and offline</h1>
+  <div class="card"><dl class="kv">
+    <dt>Status</dt><dd><span class="mono muted">r3832461</span><span class="tag red" style="margin-left:6px">2 conflict(s)</span>
+      <span style="margin-left:auto;display:flex;gap:6px"><button class="btn sm">Update</button><button class="btn sm danger">Revert…</button></span></dd>
+    <dt>Conflicts</dt><dd><span class="muted">2 file(s) changed both here and on WordPress.org. Choose which version to keep.</span><button class="btn sm blue" style="margin-left:auto">Resolve…</button></dd>
+    <dt>Server</dt><dd><span class="muted">Couldn't reach WordPress.org; nothing was changed.</span></dd>
+  </dl></div>
+  <p class="note" style="margin-top:10px">The sidebar row and Overview's product card get a small blue “↓” while the server is ahead.</p>
+</section>
+
+</body>
+</html>

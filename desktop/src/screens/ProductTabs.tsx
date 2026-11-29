@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ActivityEntry, api, errorText, Product, productTabs, svnKind, TagRow, WorkingCopyChange, WorkingCopyState } from "../api";
+import { ActivityEntry, api, errorText, Product, productTabs, ServerComparison, svnKind, TagRow, WorkingCopyChange, WorkingCopyState } from "../api";
 
 /** Loads `load()` when `key` changes; returns [data, error, reload]. */
 function useLoad<T>(load: () => Promise<T>, key: string): [T | undefined, string | undefined, () => void] {
@@ -107,7 +107,8 @@ function host(url: string): string | undefined {
 }
 
 /** Local changes in the working copy, with Update, Revert, Clean Up and conflict resolution. */
-export function FilesTab({ product, onChanged, onEdit }: { product: Product; onChanged: () => void; onEdit?: () => void }) {
+/** The working copy's state and actions, shared by the Files tab and the product page's Working Copy section. */
+function useWorkingCopy(product: Product, onChanged: () => void, onEdit?: () => void) {
   const [state, setState] = useState<WorkingCopyState>();
   const [loadError, setLoadError] = useState<{ text: string; kind?: string }>();
   const [busy, setBusy] = useState<string>();
@@ -119,7 +120,7 @@ export function FilesTab({ product, onChanged, onEdit }: { product: Product; onC
     try { setState(await productTabs.workingCopy(product.id)); setLoadError(undefined); }
     catch (e) { setLoadError({ text: errorText(e), kind: svnKind(e) }); }
   }
-  useEffect(() => { load(); }, [product.id]);
+  useEffect(() => { setState(undefined); setLoadError(undefined); setMessage(undefined); load(); }, [product.id]);
 
   async function run(label: string, action: () => Promise<unknown>, failure: string) {
     setBusy(label); setMessage(undefined);
@@ -175,51 +176,23 @@ export function FilesTab({ product, onChanged, onEdit }: { product: Product; onC
     );
   }
 
-  if (!state && !loadError) return <Loading text="Reading the working copy…" />;
-  if (!state && loadError && !problem) return <Problem text={loadError.text} />;
-  return (
-    <div className="pad">
-      {problem}
-      {state && (
-        <div className="card wc-head" style={problem ? { marginTop: 12 } : undefined}>
-          <div>
-            <b>{!state.exists ? "Not checked out yet" : state.changes.length === 0 ? "Clean" : `${state.changes.length} local change(s)`}</b>
-            <div className="muted mono selectable">{product.workingCopyPath}{state.revision ? ` · r${state.revision}` : ""}</div>
-          </div>
-          <span className="spacer" />
-          {busy ? <span className="progress-head"><span className="spinner" />{busy}…</span> : (
-            <>
-              <button className="btn" title="svn update: bring the working copy to the latest WordPress.org revision. Local changes are kept; collisions become conflicts." onClick={update}>{state.exists ? "Update" : "Check Out"}</button>
-              <button className="btn danger" title="Discard local changes and match the server. Everything changed is backed up first." disabled={!state.exists || state.changes.length === 0} onClick={() => setConfirmRevert(true)}>Revert…</button>
-            </>
-          )}
-        </div>
-      )}
-      {message && <div className="card" style={{ marginTop: 10 }}><p className="muted selectable">{message}</p></div>}
-      {conflicts.length > 0 && (
-        <div className="card status-card">
-          <span className="sym red">!</span>
-          <div style={{ flex: 1 }}><b>Conflicts</b><p className="muted">{conflicts.length} file(s) changed both here and on WordPress.org. Choose which version to keep.</p></div>
-          <button className="btn blue" style={{ flex: "none" }} disabled={!!busy} onClick={() => setResolving(true)}>Resolve…</button>
-        </div>
-      )}
-      {state && state.changes.length > 0 && (
-        <table className="table" style={{ marginTop: 14 }}>
-          <thead><tr><th>Path</th><th>Status</th></tr></thead>
-          <tbody>
-            {state.changes.slice(0, 200).map((c) => (
-              <tr key={c.path}>
-                <td className="mono selectable">{c.path}</td>
-                <td>{c.isConflict || c.isTreeConflict
-                  ? <span className="tag red">conflict</span>
-                  : <span className={`st ${statusLetter[c.status] === "A" ? "A" : statusLetter[c.status] === "D" ? "D" : statusLetter[c.status] === "?" ? "U" : "M"}`}><i>{statusLetter[c.status] ?? "M"}</i>{c.status}</span>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      {state && state.changes.length > 200 && <p className="hint">… and {state.changes.length - 200} more</p>}
+  const actions = busy ? <span className="progress-head"><span className="spinner" />{busy}…</span> : state ? (
+    <>
+      <button className="btn sm" title="svn update: bring the working copy to the latest WordPress.org revision. Local changes are kept; collisions become conflicts." onClick={update}>{state.exists ? "Update" : "Check Out"}</button>
+      <button className="btn sm danger" title="Discard local changes and match the server. Everything changed is backed up first." disabled={!state.exists || state.changes.length === 0} onClick={() => setConfirmRevert(true)}>Revert…</button>
+    </>
+  ) : null;
 
+  const conflictCard = conflicts.length > 0 && (
+    <div className="card status-card">
+      <span className="sym red">!</span>
+      <div style={{ flex: 1 }}><b>Conflicts</b><p className="muted">{conflicts.length} file(s) changed both here and on WordPress.org. Choose which version to keep.</p></div>
+      <button className="btn blue" style={{ flex: "none" }} disabled={!!busy} onClick={() => setResolving(true)}>Resolve…</button>
+    </div>
+  );
+
+  const sheets = (
+    <>
       {confirmRevert && (
         <div className="scrim" onClick={() => setConfirmRevert(false)}>
           <div className="card sheet" onClick={(e) => e.stopPropagation()}>
@@ -234,8 +207,119 @@ export function FilesTab({ product, onChanged, onEdit }: { product: Product; onC
         <ConflictSheet product={product} conflicts={conflicts} onClose={() => setResolving(false)}
           onResolved={(next) => { setState((old) => ({ ...next, folderExists: old?.folderExists ?? true })); onChanged(); }} />
       )}
+    </>
+  );
+
+  return { state, loadError, busy, message, problem, actions, conflictCard, sheets, load };
+}
+
+function ChangesTable({ changes }: { changes: WorkingCopyChange[] }) {
+  return (
+    <>
+      <table className="table" style={{ marginTop: 10 }}>
+        <thead><tr><th>Path</th><th>Status</th></tr></thead>
+        <tbody>
+          {changes.slice(0, 200).map((c) => (
+            <tr key={c.path}>
+              <td className="mono selectable">{c.path}</td>
+              <td>{c.isConflict || c.isTreeConflict
+                ? <span className="tag red">conflict</span>
+                : <span className={`st ${statusLetter[c.status] === "A" ? "A" : statusLetter[c.status] === "D" ? "D" : statusLetter[c.status] === "?" ? "U" : "M"}`}><i>{statusLetter[c.status] ?? "M"}</i>{c.status}</span>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {changes.length > 200 && <p className="hint">… and {changes.length - 200} more</p>}
+    </>
+  );
+}
+
+export function FilesTab({ product, onChanged, onEdit }: { product: Product; onChanged: () => void; onEdit?: () => void }) {
+  const wc = useWorkingCopy(product, onChanged, onEdit);
+  const { state, loadError, problem } = wc;
+  if (!state && !loadError) return <Loading text="Reading the working copy…" />;
+  if (!state && loadError && !problem) return <Problem text={loadError.text} />;
+  return (
+    <div className="pad">
+      {problem}
+      {state && (
+        <div className="card wc-head" style={problem ? { marginTop: 12 } : undefined}>
+          <div>
+            <b>{!state.exists ? "Not checked out yet" : state.changes.length === 0 ? "Clean" : `${state.changes.length} local change(s)`}</b>
+            <div className="muted mono selectable">{product.workingCopyPath}{state.revision ? ` · r${state.revision}` : ""}</div>
+          </div>
+          <span className="spacer" />
+          {wc.actions}
+        </div>
+      )}
+      {wc.message && <div className="card" style={{ marginTop: 10 }}><p className="muted selectable">{wc.message}</p></div>}
+      {wc.conflictCard}
+      {state && state.changes.length > 0 && <ChangesTable changes={state.changes} />}
+      {wc.sheets}
     </div>
   );
+}
+
+/** The product page's Working Copy section: Swift's status row, plus how the copy compares with WordPress.org. */
+export function WorkingCopySection({ product, onChanged, onEdit, server, onCheckServer }: {
+  product: Product;
+  onChanged: () => void;
+  onEdit?: () => void;
+  server?: ServerComparison & { checkedAt: number };
+  /** Asks the server again (one read-only `svn info`). */
+  onCheckServer: () => void;
+}) {
+  const wc = useWorkingCopy(product, () => { onChanged(); onCheckServer(); }, onEdit);
+  const { state, loadError, problem } = wc;
+  const [showChanges, setShowChanges] = useState(false);
+  useEffect(() => setShowChanges(false), [product.id]);
+  const count = state?.changes.length ?? 0;
+  const conflicts = state?.changes.filter((c) => c.isConflict || c.isTreeConflict).length ?? 0;
+  return (
+    <>
+      <div className="h-sec" style={{ marginTop: 14 }}>Working Copy<span style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
+        <button className="btn sm" title="Refresh the status" disabled={!!wc.busy} onClick={() => { wc.load(); onCheckServer(); }}>↻</button></span></div>
+      {problem}
+      {!state && loadError && !problem && <div className="card problem"><p className="selectable">{loadError.text}</p></div>}
+      {(state || !loadError) && (
+        <div className="card" style={problem ? { marginTop: 10 } : undefined}>
+          <dl className="kv">
+            <dt>Status</dt>
+            <dd>{!state ? <span className="progress-head"><span className="spinner" />Reading the working copy…</span>
+              : !state.exists ? <span className="muted">Not checked out yet</span>
+              : <>
+                {state.revision != null && <span className="mono muted">r{state.revision}</span>}
+                <span className={`tag ${conflicts ? "red" : count ? "orange" : "green"}`} style={{ marginLeft: 6 }}>
+                  {conflicts ? `${conflicts} conflict(s)` : count ? `${count} local change(s)` : "Clean"}</span>
+              </>}
+              <span style={{ marginLeft: "auto", display: "flex", gap: 6, flex: "none" }}>{wc.actions}</span></dd>
+            <dt>Server</dt>
+            <dd><ServerStatus server={server} /></dd>
+            {count > 0 && <>
+              <dt>Changes</dt>
+              <dd><button className="link" onClick={() => setShowChanges((v) => !v)}>{showChanges ? "⌄ Hide" : "› Show"} {count} changed file{count === 1 ? "" : "s"}</button></dd>
+            </>}
+          </dl>
+          {showChanges && state && <ChangesTable changes={state.changes} />}
+        </div>
+      )}
+      {wc.message && <div className="card" style={{ marginTop: 10 }}><p className="muted selectable">{wc.message}</p></div>}
+      {wc.conflictCard}
+      {wc.sheets}
+    </>
+  );
+}
+
+function ServerStatus({ server }: { server?: ServerComparison & { checkedAt: number } }) {
+  if (!server) return <span className="progress-head"><span className="spinner" />Checking WordPress.org…</span>;
+  if (server.problem) return <span className="muted">Couldn't reach WordPress.org; nothing was changed.</span>;
+  if (server.behind) {
+    return <><span style={{ color: "var(--blue)" }}>↓ Newer changes on WordPress.org (r{server.serverRevision})</span>
+      <span className="muted" style={{ marginLeft: 6 }}>· Update brings them in</span></>;
+  }
+  if (server.localRevision == null) return <span className="muted">Last change on WordPress.org: r{server.serverRevision}</span>;
+  return <><span style={{ color: "var(--green)" }}>✓ Up to date with WordPress.org</span>
+    {server.serverRevision != null && <span className="muted" style={{ marginLeft: 6 }}>· last change r{server.serverRevision}</span>}</>;
 }
 
 function ProblemCard({ symbol, title, message, red, children }: { symbol: string; title: string; message: string; red?: boolean; children?: React.ReactNode }) {

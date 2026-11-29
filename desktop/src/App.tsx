@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { api, AppInfo, bumpApi, Product, productsApi, ReleaseRow, restoreApi, SvnStatus, UiTestRelease } from "./api";
+import { api, AppInfo, bumpApi, errorText, Product, productsApi, productTabs, ReleaseRow, restoreApi, ServerComparison, SvnStatus, UiTestRelease } from "./api";
 import { Sidebar, shortName } from "./components/Sidebar";
 import { Toolbar } from "./components/Toolbar";
 import { RefreshIcon, TerminalIcon, UpdateIcon } from "./components/Icons";
@@ -56,6 +56,16 @@ export default function App() {
   }, []);
   const [deleteError, setDeleteError] = useState<string>();
   const openRelease = useCallback((id: string) => { setResumeId(id); setSelection({ kind: "newRelease" }); }, []);
+
+  // How each working copy compares with WordPress.org: one read-only `svn info` per product, on launch and on request.
+  const [server, setServer] = useState<Record<string, ServerComparison & { checkedAt: number }>>({});
+  const checkServer = useCallback((id: string) => {
+    productTabs.compareWithServer(id).then(
+      (c) => setServer((old) => ({ ...old, [id]: { ...c, checkedAt: Date.now() } })),
+      (e) => setServer((old) => ({ ...old, [id]: { behind: false, problem: errorText(e), checkedAt: Date.now() } })));
+  }, []);
+  const productIds = products.map((p) => p.id).join(",");
+  useEffect(() => { productIds.split(",").filter(Boolean).forEach(checkServer); }, [productIds, checkServer]);
 
   const reload = useCallback(async () => {
     try {
@@ -131,7 +141,8 @@ export default function App() {
   return (
     <div className={`window platform-${info?.platform ?? "unknown"}`}>
       <Sidebar products={products} selection={selection} onSelect={(s) => { setSelection(s); setTab("overview"); setHistoryFocus(undefined); }} svn={svn} info={info} onAddProduct={() => setSheet({ kind: "add" })}
-        releases={releases} onEditProduct={(id) => setSheet({ kind: "edit", productId: id })} onDeleteProduct={setConfirmDelete} />
+        releases={releases} onEditProduct={(id) => setSheet({ kind: "edit", productId: id })} onDeleteProduct={setConfirmDelete}
+        behind={(id) => !!server[id]?.behind} />
       <section className="main">
         <Toolbar title={title} subtitle={fresh}>
           {product && <ProductTabs tab={tab} onChange={setTab} />}
@@ -170,7 +181,8 @@ export default function App() {
             onEdit={() => setSheet({ kind: "edit", productId: product.id })}
             onBump={(folder) => setBump({ product, folder })}
             onRestore={() => setRestoreFor(product)} onDelete={() => setConfirmDelete(product)}
-            onOpenHistory={(id) => { setHistoryFocus(id); setSelection({ kind: "history" }); }} />}
+            onOpenHistory={(id) => { setHistoryFocus(id); setSelection({ kind: "history" }); }}
+            onChanged={reload} server={server[product.id]} onCheckServer={() => checkServer(product.id)} />}
           {!error && product && tab === "activity" && <ActivityTab key={product.id} product={product} />}
           {!error && product && tab === "releases" && <ReleasesTab key={product.id} product={product} />}
           {!error && product && tab === "files" && <FilesTab key={product.id} product={product} onChanged={reload} onEdit={() => setSheet({ kind: "edit", productId: product.id })} />}

@@ -261,6 +261,15 @@ export interface WorkingCopyState {
   changes: WorkingCopyChange[];
 }
 
+/** How a working copy compares with the server (`compare_working_copy_with_server`). */
+export interface ServerComparison {
+  localRevision?: number;
+  /** The last revision that changed this product on the server. */
+  serverRevision?: number;
+  behind: boolean;
+  problem?: string;
+}
+
 export interface TranscriptEntry {
   id: string;
   date: string;
@@ -281,6 +290,8 @@ export const productTabs = {
   update: (productId: string) => invoke<WorkingCopyState>("update_working_copy", { productId }),
   revert: (productId: string) => invoke<string | null>("revert_working_copy", { productId }),
   cleanUp: (productId: string) => invoke<void>("clean_up_working_copy", { productId }),
+  /** One read-only `svn info`: whether `svn update` would bring changes from WordPress.org. */
+  compareWithServer: (productId: string) => invoke<ServerComparison>("compare_working_copy_with_server", { productId }),
   resolve: (productId: string, paths: string[], keeping: "server" | "mine") =>
     invoke<WorkingCopyState & { backup?: string }>("resolve_conflicts", { productId, paths, keeping }),
   transcript: (productId: string, releaseId?: string) => invoke<TranscriptEntry[]>("transcript", { productId, releaseId }),

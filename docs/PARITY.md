@@ -61,3 +61,6 @@ Status: ✅ present · 🔶 partial · ❌ missing. Swift paths are under `App/S
 Settings (all tabs), the Software Update window and toolbar button, Install on Quit, Add/Edit Product (every path and
 field), Restore and Bump, Transcript, notifications, the WordPress.org directory check, the launch reconciliation
 and its alert, svn detection, ⇧⌘N, ⌘,.
+23. ✅ Working Copy section on the product page (Swift `workingCopySection`), plus a new Server row: whether
+    WordPress.org has changes for this product the working copy lacks (product last-changed revision vs. the copy's
+    revision). Preview: `design-preview/working-copy-section.html`.

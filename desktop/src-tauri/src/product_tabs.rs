@@ -204,3 +204,69 @@ fn url_path(url: &str) -> String {
 fn relative(path: &str, root: &str) -> String {
     path.strip_prefix(root).unwrap_or(path).trim_start_matches('/').to_owned()
 }
+
+/// How the working copy compares with WordPress.org (the product page's Server row).
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerComparison {
+    /// The revision the working copy was updated to.
+    local_revision: Option<i64>,
+    /// The last revision that changed this product on the server.
+    server_revision: Option<i64>,
+    /// The server has changes the working copy doesn't have yet.
+    behind: bool,
+    /// Why the server couldn't be asked, if it couldn't.
+    problem: Option<String>,
+}
+
+/// WordPress.org keeps every plugin in one repository, so its head revision moves with every
+/// plugin's commits. Only the product's own last-changed revision says whether `svn update`
+/// would bring anything.
+fn compare_with_server(local_revision: Option<i64>, server_last_changed: Option<i64>) -> bool {
+    matches!((local_revision, server_last_changed), (Some(local), Some(server)) if server > local)
+}
+
+/// Asks the server (one read-only `svn info`) whether `svn update` would bring changes.
+#[tauri::command]
+pub async fn compare_working_copy_with_server(state: State<'_, AppState>, product_id: String) -> Result<ServerComparison> {
+    let product = product(&state, &product_id)?;
+    let wc = product.working_copy_dir();
+    let local_revision = if wc.join(".svn").exists() {
+        state.svn.info(&wc.display().to_string()).await.ok().map(|i| i.revision)
+    } else {
+        None
+    };
+    Ok(match state.svn.info(&product.svn_repository_url).await {
+        Ok(info) => {
+            let server_revision = info.last_changed_revision.or(Some(info.revision));
+            ServerComparison {
+                local_revision,
+                server_revision,
+                behind: compare_with_server(local_revision, server_revision),
+                problem: None,
+            }
+        }
+        Err(error) => ServerComparison {
+            local_revision,
+            server_revision: None,
+            behind: false,
+            problem: Some(error.to_string()),
+        },
+    })
+}
+
+#[cfg(test)]
+mod server_tests {
+    use super::compare_with_server;
+
+    #[test]
+    fn only_a_newer_product_change_means_behind() {
+        // Updated to r3820500; the plugin last changed in r3820133: up to date, even though
+        // other plugins have pushed the repository far past both.
+        assert!(!compare_with_server(Some(3_820_500), Some(3_820_133)));
+        assert!(!compare_with_server(Some(3_820_133), Some(3_820_133)));
+        assert!(compare_with_server(Some(3_804_283), Some(3_820_133)));
+        assert!(!compare_with_server(None, Some(3_820_133)));
+        assert!(!compare_with_server(Some(3_804_283), None));
+    }
+}

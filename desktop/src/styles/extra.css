@@ -368,3 +368,7 @@ button.guidance { border: 0; background: transparent; color: var(--blue); paddin
 .product-stack { display: flex; flex-direction: column; margin-top: 14px; }
 .product-stack .product-history { order: 2; margin-top: 14px; }
 .product-stack .h-sec { display: flex; align-items: center; }
+
+/* Sidebar: WordPress.org has changes the working copy doesn't have yet. */
+.prod .s .behind { color: var(--blue); font-weight: 600; }
+.prod.sel .s .behind { color: inherit; }
