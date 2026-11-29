@@ -101,6 +101,34 @@ tail -f /dev/null | RELEASEDOCK_DATA_DIR=/tmp/rd-e2e/data RELEASEDOCK_UI_TEST_VI
    - Sparkle signs with the `SPARKLE_PRIVATE_KEY` repository secret. Never publish from a local machine.
 4. After the workflow pushes the feed commit, run `git pull`.
 
+## 4b. Releasing the Tauri app (beta, until Phase 6)
+Manual workflow `desktop-release.yml`, on standard free runners. It builds macOS (universal `.dmg` plus the updater
+`.app.tar.gz`), Windows (NSIS `-setup.exe`) and Linux (`.AppImage`, `.deb`), then checks every updater signature
+against the public key before anything is published (`scripts/desktop-feed.py verify`).
+
+**One-time key setup** (the private key never leaves your machine except as a repository secret):
+```sh
+cd desktop
+npx tauri signer generate -w ~/.tauri/releasedock-updater.key      # asks for a password
+# Save the key file and the password in your password manager now: losing either means
+# installed copies can never be updated again.
+gh secret set TAURI_SIGNING_PRIVATE_KEY -R mahbubur001/releasedock < ~/.tauri/releasedock-updater.key
+gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD -R mahbubur001/releasedock          # paste the password
+gh variable set RELEASEDOCK_UPDATER_PUBKEY -R mahbubur001/releasedock < ~/.tauri/releasedock-updater.key.pub
+```
+The public key is a repository **variable**, not a secret: it is built into the app and isn't private.
+
+**Release:**
+1. Optional: a `## [0.4.0-beta.N] - date` section in `CHANGELOG.md` (otherwise the `notes` input is used). Push.
+2. Test build (installers become workflow artifacts for 7 days; nothing is published):
+   `gh workflow run desktop-release.yml -R mahbubur001/releasedock --ref main -f version=0.4.0-beta.N`
+3. Publish: the same with `-f publish=true`. This creates the pre-release `desktop-v0.4.0-beta.N` and commits
+   `updates/desktop/latest-beta.json` and `updates/desktop/releases.json` to `main`. Then `git pull`.
+- Swift's `v*` tags, `updates/releases.json` and `appcast.xml` are never touched.
+- The version must be newer than every entry in `updates/desktop/releases.json` (SemVer order, so beta.10 > beta.2).
+- Without signing certificates, macOS Gatekeeper and Windows SmartScreen warn on first install.
+  Updates are still verified with the updater key.
+
 ## 5. Exactly where work stopped
 
 **Last finished step:** New Release in the Tauri app. In the commit "New Release in the Tauri app…", a sample plugin was prepared, reviewed, published to a local repository and verified.
@@ -153,13 +181,15 @@ real data.
 5. ~~App updates~~ **Built 2026-11-27** from the approved `design-preview/updates.html`: `desktop/src-tauri/src/updates.rs`,
    `desktop/src/updates/UpdateWindow.tsx`, and the Updates tab in Settings.
    - Feed: `updates/desktop/latest.json` (Stable) / `latest-beta.json` (Beta), read from raw.githubusercontent.com;
-     history from the shared `updates/releases.json`. These feed files don't exist yet; Phase 5 must publish them.
+     history from `updates/desktop/releases.json`. **Not** the shared `updates/releases.json`: the Swift release
+     script turns that file into the Sparkle appcast, so desktop entries there would be offered to Swift users.
+     `.github/workflows/desktop-release.yml` writes these files (see §4b).
    - Signing: the Tauri updater key. The public key is built in from `RELEASEDOCK_UPDATER_PUBKEY` at build time;
      without it, updates are off and Settings shows Swift's "no update signing key" message. **Phase 5:** generate
      the real key (`npx tauri signer generate`), keep the private key and password in a password manager and as
      repository secrets, and set the public key in the release build.
-   - Version numbers: the Tauri app is still 0.1.0 while `releases.json` lists the Swift app's versions. Before the
-     first Tauri release, continue Swift's numbering.
+   - Version numbers: decided 2026-11-29, `0.4.0-beta.N` until Phase 6; the final `0.4.0` is the switch-over. The
+     workflow sets the version at build time, so `tauri.conf.json` stays at 0.1.0.
    - Prefs only this app has are stored under `desktop.updates` (not `app.settings`, which the Swift app rewrites).
    - Tested against a local feed (throwaway key, `RELEASEDOCK_UPDATE_FEED=http://127.0.0.1:8765/`, run with
      `npm run tauri dev -- --config '{"plugins":{"updater":{"pubkey":"","dangerousInsecureTransportProtocol":true}}}'`
@@ -172,8 +202,13 @@ real data.
    `update.notifiedVersion` key shared with Swift. Delivery is gated by Settings → notifications. Debug builds log
    `ReleaseDock notification: …` to stderr. Verified with the e2e publish (“Sample Plugin 1.1.0 released”).
    **Still to check by eye:** the macOS banner itself, and the "is live" notification against a real WordPress.org release.
-   Note: `desktop/src-tauri` has no rustfmt.toml, so run `cargo fmt -- --config-path ../../rust/rustfmt.toml` there.
-7. Then Phase 5: signed installers for macOS, Windows and Linux, and CI builds. Then Phase 6: migration (see the plan).
+   Note: **don't run `cargo fmt` in `desktop/src-tauri`.** The existing code there isn't rustfmt-formatted (not even
+   with `--config-path ../../rust/rustfmt.toml`), so it rewraps hundreds of unrelated lines. Format new code by hand.
+7. **Phase 5, in progress (2026-11-29):** `.github/workflows/desktop-release.yml` and `scripts/desktop-feed.py`, see
+   §4b. Decided: beta pre-releases only (`desktop-v0.4.0-beta.N`, beta feed only), ad-hoc signed on macOS like the
+   Swift app, unsigned on Windows, no Apple Developer ID yet. **Next:** set up the updater key (§4b), run a test
+   build, install each platform's build by hand, then publish 0.4.0-beta.1 and check an update from beta.1 to beta.2.
+   Then Phase 6: migration (see the plan).
 
 ## 7. Conventions to keep
 - **Behaviour parity with Swift:** user-facing messages are copied verbatim, and release safety rules never change. These are: one commit per release, approval bound to the preview fingerprint, release-ID marker plus log lookup instead of retries, backup before revert, and SHA-256 verification.

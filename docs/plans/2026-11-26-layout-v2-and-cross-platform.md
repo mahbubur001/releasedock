@@ -109,12 +109,12 @@ Low effort, immediately useful, and specified once so they port easily:
 - ⬜ Activity and Releases backed by a **per-plugin-path log cache** (never the whole shared repository).
 - ⬜ Accessibility: keyboard navigation, text status labels besides colour, and the macOS cursor convention.
 
-### Phase 5: Packaging and release ⬜
-- ⬜ GitHub Actions matrix builds `.app`/`.dmg` (macOS, universal), `.msi`/NSIS (Windows) and AppImage/`.deb` (Linux), each signed for the updater.
+### Phase 5: Packaging and release 🔶
+- 🔶 GitHub Actions matrix builds `.app`/`.dmg` (macOS, universal), NSIS (Windows) and AppImage/`.deb` (Linux), each signed for the updater: `.github/workflows/desktop-release.yml` (manual only), written 2026-11-29, not yet run. NSIS only on Windows, because MSI can't carry a `-beta.N` version. Until Phase 6, builds are beta pre-releases `desktop-v0.4.0-beta.N` on the beta feed only.
 - ⬜ Code signing:
   - macOS: Developer ID + notarization, when an account is available;
   - Windows: Authenticode, optional at first (SmartScreen warns without it).
-- ⬜ Updater manifest generated from the CHANGELOG section, as today.
+- 🔶 Updater manifest generated from the CHANGELOG section, as today: `scripts/desktop-feed.py` (`updates/desktop/`, kept apart from the Sparkle `releases.json`).
 
 ### Phase 6: Migration and parity ⬜
 - ⬜ Import the existing SQLite data (products, history, settings); Keychain items stay where they are.

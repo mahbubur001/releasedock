@@ -1,0 +1,224 @@
+# Manual release of the Tauri app (desktop/): Actions → Desktop release → Run workflow.
+# Never runs on push, pull request or a schedule. Standard GitHub-hosted runners are free for
+# public repositories.
+#
+# Builds macOS (universal .dmg + updater .app.tar.gz, ad-hoc signed like the Swift app), Windows
+# (NSIS installer, unsigned) and Linux (AppImage + .deb). Every updater archive is signed with the
+# Tauri updater key and checked against the app's public key before anything is published.
+#
+# Without "Publish", this is a test build: the installers are kept as workflow artifacts for a few
+# days and nothing else changes. With "Publish", it creates the pre-release desktop-vX.Y.Z (the
+# Swift app's v* tags and its Sparkle appcast are never touched) and commits
+# updates/desktop/latest-beta.json and updates/desktop/releases.json to main.
+#
+# One-time setup (see docs/HANDOFF.md):
+#   secret   TAURI_SIGNING_PRIVATE_KEY           contents of the updater private key file
+#   secret   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  its password
+#   variable RELEASEDOCK_UPDATER_PUBKEY          contents of the .pub file (public, built into the app)
+name: Desktop release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version, e.g. 0.4.0-beta.1 (must be newer than the last desktop release)"
+        required: true
+      notes:
+        description: "Release notes, used when CHANGELOG.md has no section for the version"
+        required: false
+        default: "See the ReleaseDock changelog for details."
+      publish:
+        description: "Publish the pre-release and update the beta feed (off = test build only)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-release
+  cancel-in-progress: false
+
+env:
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  prepare:
+    name: Check inputs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check version, tag and signing setup
+        env:
+          PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          PUBKEY: ${{ vars.RELEASEDOCK_UPDATER_PUBKEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -n "$PRIVATE_KEY" ] || { echo "::error::Repository secret TAURI_SIGNING_PRIVATE_KEY is not set"; exit 1; }
+          [ -n "$PUBKEY" ] || { echo "::error::Repository variable RELEASEDOCK_UPDATER_PUBKEY is not set"; exit 1; }
+          [[ "$VERSION" == *-beta.* ]] || { echo "::error::Desktop builds are beta pre-releases until Phase 6: use X.Y.Z-beta.N"; exit 1; }
+          python3 scripts/desktop-feed.py check-version "$VERSION"
+          TAG="desktop-v$VERSION"
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::$TAG already exists"; exit 1
+          fi
+
+  build:
+    name: Build (${{ matrix.name }})
+    needs: prepare
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - name: macOS
+            os: macos-latest
+            args: --target universal-apple-darwin --bundles app,dmg
+          - name: Windows
+            os: windows-latest
+            args: --bundles nsis
+          - name: Linux
+            # The oldest supported runner, so the AppImage runs on older glibc versions too.
+            os: ubuntu-22.04
+            args: --bundles appimage,deb
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal && rustup default stable
+          if [ "$RUNNER_OS" = macOS ]; then rustup target add aarch64-apple-darwin x86_64-apple-darwin; fi
+
+      - name: Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q build-essential pkg-config libdbus-1-dev libwebkit2gtk-4.1-dev libssl-dev \
+            libayatana-appindicator3-dev librsvg2-dev patchelf
+
+      - name: Install
+        working-directory: desktop
+        run: npm ci
+
+      - name: Build
+        working-directory: desktop
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # Built into the app (src-tauri/src/updates.rs); without it, updates are turned off.
+          RELEASEDOCK_UPDATER_PUBKEY: ${{ vars.RELEASEDOCK_UPDATER_PUBKEY }}
+          ARGS: ${{ matrix.args }}
+        run: |
+          # The CLI checks the updater signature it writes against plugins.updater.pubkey.
+          CONFIG=$(node -e 'console.log(JSON.stringify({version: process.env.VERSION,
+            bundle: {createUpdaterArtifacts: true},
+            plugins: {updater: {pubkey: process.env.RELEASEDOCK_UPDATER_PUBKEY.trim()}}}))')
+          # shellcheck disable=SC2086 # ARGS is a list of flags
+          npx tauri build --ci $ARGS --config "$CONFIG"
+
+      - name: Collect installers
+        run: |
+          OUT="$RUNNER_TEMP/out"; mkdir -p "$OUT"
+          BUNDLE=$(find desktop/src-tauri/target -type d -path '*/release/bundle' | head -1)
+          [ -n "$BUNDLE" ] || { echo "::error::No bundle folder was produced"; exit 1; }
+          take() { # take <pattern> <asset name>: copies one bundle file (and its .sig) under the asset name
+            local file; file=$(find "$BUNDLE" -type f -name "$1" | head -1)
+            [ -n "$file" ] || { echo "::error::$1 was not produced"; exit 1; }
+            cp "$file" "$OUT/$2"
+            if [ -f "$file.sig" ]; then cp "$file.sig" "$OUT/$2.sig"; fi
+          }
+          P="ReleaseDock-$VERSION"
+          case "$RUNNER_OS" in
+            macOS)
+              take '*.app.tar.gz' "$P-macos-universal.app.tar.gz"
+              take '*.dmg' "$P-macos-universal.dmg" ;;
+            Windows)
+              take '*-setup.exe' "$P-windows-x64-setup.exe" ;;
+            Linux)
+              take '*.AppImage' "$P-linux-x86_64.AppImage"
+              take '*.deb' "$P-linux-amd64.deb" ;;
+          esac
+          ls -l "$OUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ReleaseDock-${{ inputs.version }}-${{ matrix.name }}
+          path: ${{ runner.temp }}/out/*
+          retention-days: 7
+          if-no-files-found: error
+
+  publish:
+    name: Verify and publish
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/assets
+          merge-multiple: true
+
+      - name: Verify updater signatures
+        env:
+          PUBKEY: ${{ vars.RELEASEDOCK_UPDATER_PUBKEY }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" install -q cryptography
+          A="$RUNNER_TEMP/assets"; P="ReleaseDock-$VERSION"
+          "$RUNNER_TEMP/venv/bin/python" scripts/desktop-feed.py verify "$PUBKEY" \
+            "$A/$P-macos-universal.app.tar.gz" "$A/$P-windows-x64-setup.exe" "$A/$P-linux-x86_64.AppImage"
+
+      - name: Publish pre-release and beta feed
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBKEY: ${{ vars.RELEASEDOCK_UPDATER_PUBKEY }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          TAG="desktop-v$VERSION"
+          A="$RUNNER_TEMP/assets"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 scripts/desktop-feed.py notes "$VERSION" "$NOTES" > "$RUNNER_TEMP/notes.md"
+
+          git tag -a "$TAG" -m "ReleaseDock $VERSION (desktop)"
+          git push -q origin "$TAG"
+          # Installers and updater archives; the .sig files live in the feed, not the release.
+          find "$A" -type f ! -name '*.sig' -print0 | xargs -0 gh release create "$TAG" --verify-tag --prerelease \
+            --title "ReleaseDock $VERSION (desktop beta)" --notes-file "$RUNNER_TEMP/notes.md"
+
+          # The feed is written last, so it never points at assets that are not there yet.
+          "$RUNNER_TEMP/venv/bin/python" scripts/desktop-feed.py publish --version "$VERSION" --channel beta \
+            --assets "$A" --pubkey "$PUBKEY" --notes "$NOTES" --repo "$GITHUB_REPOSITORY"
+          git add updates/desktop
+          git commit -q -m "Update desktop feed: ReleaseDock $VERSION"
+          for attempt in 1 2 3; do
+            git pull -q --rebase origin main && git push -q origin HEAD:main && break
+            [ "$attempt" = 3 ] && { echo "::error::Could not push the feed commit"; exit 1; }
+          done
+          echo "Published https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Test build summary
+        if: ${{ !inputs.publish }}
+        run: |
+          echo "Test build only: installers are in this run's artifacts; nothing was published." >> "$GITHUB_STEP_SUMMARY"

@@ -42,6 +42,9 @@
       "icons/icon.ico"
     ],
     "category": "DeveloperTool",
+    "macOS": {
+      "signingIdentity": "-"
+    },
     "shortDescription": "Publish WordPress.org plugins and themes",
     "copyright": "© 2026 Mahbubur Rahman"
   },

@@ -4,8 +4,9 @@
 //!
 //! The feed is `updates/desktop/latest.json` (Stable) or `latest-beta.json` (Beta) in this
 //! repository, read from raw.githubusercontent.com like the Swift appcast, so there are no
-//! GitHub API calls or rate limits. Updates are signed with the Tauri updater's key; a build
-//! without a public key (`RELEASEDOCK_UPDATER_PUBKEY` at build time) has updates turned off.
+//! GitHub API calls or rate limits. Notes come from `updates/desktop/releases.json`. Updates are
+//! signed with the Tauri updater's key; a build without a public key
+//! (`RELEASEDOCK_UPDATER_PUBKEY` at build time) has updates turned off.
 
 use crate::settings::AppSettings;
 use crate::state::AppState;
@@ -55,7 +56,12 @@ fn history_url() -> String {
         .flatten()
         .unwrap_or_else(|| FEED_BASE.to_owned());
     let base = if base.ends_with('/') { base } else { format!("{base}/") };
-    format!("{base}releases.json")
+    // Not the shared `updates/releases.json`: that one feeds the Swift app's Sparkle appcast.
+    if base.starts_with(FEED_BASE) {
+        format!("{base}desktop/releases.json")
+    } else {
+        format!("{base}releases.json")
+    }
 }
 
 /// Preferences only this app has, kept apart from the shared `app.settings` so the Swift app
@@ -445,7 +451,7 @@ pub fn set_update_prefs(app: AppHandle, patch: PrefsPatch) -> Result<UpdateStatu
     Ok(status)
 }
 
-/// One version's notes from `updates/releases.json` (shared with the Swift app).
+/// One version's notes from `updates/desktop/releases.json` (same entry format as the Swift app's).
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct ReleaseNotes {
     pub version: String,
@@ -568,6 +574,13 @@ mod tests {
         assert_eq!(feed_url("stable"), format!("{FEED_BASE}desktop/latest.json"));
         assert_eq!(feed_url("beta"), format!("{FEED_BASE}desktop/latest-beta.json"));
         assert!(feed_url("stable").starts_with("https://"));
+    }
+
+    /// Desktop history lives apart from `updates/releases.json`, which the Swift release
+    /// script turns into the Sparkle appcast: desktop entries there would reach Swift users.
+    #[test]
+    fn history_is_the_desktop_file() {
+        assert_eq!(history_url(), format!("{FEED_BASE}desktop/releases.json"));
     }
 
     #[test]
