@@ -137,7 +137,8 @@ impl RepositorySetupService {
             return Ok(product_type.default_repository_url(trimmed));
         }
         let invalid = || RepositorySetupError::InvalidUrl(trimmed.to_owned());
-        let mut url = Url::parse(trimmed).map_err(|_| invalid())?;
+        let secure = rd_model::https_wordpress_url(trimmed);
+        let mut url = Url::parse(secure.as_deref().unwrap_or(trimmed)).map_err(|_| invalid())?;
         if !["https", "file"].contains(&url.scheme()) || !url.username().is_empty() || url.password().is_some() {
             return Err(invalid());
         }
@@ -344,7 +345,9 @@ impl RepositorySetupService {
         if Url::parse(&info.url).is_err() {
             return Err(RepositorySetupError::InvalidUrl(info.url.clone()));
         }
-        let url = info.url.clone();
+        // A checkout over plain http from WordPress.org is described (and saved) as https;
+        // adding the product relocates the working copy to match.
+        let url = rd_model::https_wordpress_url(&info.url).unwrap_or_else(|| info.url.clone());
         let last = last_path_component(&url);
         if matches!(last.as_str(), "trunk" | "tags" | "assets") {
             return Err(RepositorySetupError::NotProductRoot {

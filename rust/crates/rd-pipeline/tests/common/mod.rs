@@ -586,6 +586,9 @@ impl SvnServicing for FaultInjectingSvn {
     async fn cleanup(&self, path: &Path) -> Result<(), SvnError> {
         self.base.cleanup(path).await
     }
+    async fn relocate(&self, path: &Path, to_url: &str) -> Result<(), SvnError> {
+        self.base.relocate(path, to_url).await
+    }
     async fn resolve(&self, paths: &[PathBuf], accept: SvnConflictChoice) -> Result<(), SvnError> {
         self.base.resolve(paths, accept).await
     }

@@ -4,6 +4,9 @@ All notable changes to ReleaseDock are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+### Changed
+- WordPress.org SVN URLs always use **https**. A typed `http://plugins.svn.wordpress.org/…` (or `themes.`) URL is converted instead of refused; adopting a working copy checked out over http, or a product saved with an http URL, switches it to https and relocates the working copy (`svn relocate`), so the SVN password is never sent unencrypted. A release relocates such a working copy too, instead of stopping on a URL mismatch. Other servers are left as they are.
+
 ## [0.4.0-beta.6] - 2026-11-29
 
 ### Added

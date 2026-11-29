@@ -108,6 +108,29 @@ pub async fn verify_remote_tree(
 }
 
 /// Returns a mismatch description if `path` is a working copy of a different URL.
+/// The URL to relocate a working copy to: its `http` WordPress.org URL is the `https` product URL.
+pub fn https_relocation(working_copy_url: &str, expected: &str) -> Option<String> {
+    let normalize = |s: &str| s.strip_suffix('/').unwrap_or(s).to_owned();
+    let secure = rd_model::https_wordpress_url(working_copy_url)?;
+    (normalize(&secure) == normalize(expected)).then(|| normalize(&secure))
+}
+
+/// Moves a working copy checked out over plain `http` from WordPress.org to `https` (`svn relocate`),
+/// so the SVN password is never sent unencrypted. Returns whether it relocated.
+pub async fn secure_working_copy(path: &Path, expected: &str, svn: &dyn SvnServicing) -> Result<bool, ReleaseError> {
+    if !file_exists(&path.join(".svn")) {
+        return Ok(false);
+    }
+    let info = svn.info(&path.to_string_lossy()).await?;
+    match https_relocation(&info.url, expected) {
+        Some(to) => {
+            svn.relocate(path, &to).await?;
+            Ok(true)
+        }
+        None => Ok(false),
+    }
+}
+
 pub async fn working_copy_mismatch(
     path: &Path,
     expected: &str,
@@ -315,5 +338,28 @@ pub mod file_mirror {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod https_tests {
+    use super::https_relocation;
+
+    #[test]
+    fn only_the_http_form_of_the_product_url_is_relocated() {
+        let product = "https://plugins.svn.wordpress.org/classified-listing";
+        assert_eq!(
+            https_relocation("http://plugins.svn.wordpress.org/classified-listing", product).as_deref(),
+            Some(product)
+        );
+        assert_eq!(
+            https_relocation("http://plugins.svn.wordpress.org/classified-listing/", product).as_deref(),
+            Some(product)
+        );
+        assert_eq!(
+            https_relocation("http://plugins.svn.wordpress.org/other-plugin", product),
+            None
+        );
+        assert_eq!(https_relocation(product, product), None);
     }
 }

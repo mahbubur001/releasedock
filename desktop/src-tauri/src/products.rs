@@ -518,6 +518,10 @@ pub async fn add_product(
         } => {
             let description: RepositoryDescription = repository.into();
             let product_type = description.product_type.unwrap_or(product_type);
+            // A checkout over plain http from WordPress.org moves to https with the product.
+            rd_pipeline::working_copy::secure_working_copy(Path::new(&path), &description.url, state.svn.as_ref())
+                .await
+                .map_err(|e| e.to_string())?;
             (description, product_type, PathBuf::from(path))
         }
     };
@@ -816,4 +820,25 @@ pub fn has_stored_password(state: State<'_, AppState>, product_id: String) -> Co
         return Ok(false);
     };
     Ok(matches!(state.keychain.password(&KeychainItem::svn(&host, username)), Ok(Some(_))))
+}
+
+/// On launch: products saved with an `http` WordPress.org URL (for example by an older app) switch
+/// to `https`, and their working copies are relocated, so the SVN password never goes out unencrypted.
+pub async fn secure_wordpress_urls(store: std::sync::Arc<rd_store::Store>, svn: std::sync::Arc<rd_svn::SvnService>) {
+    let Ok(products) = store.all_products() else { return };
+    for mut product in products {
+        let Some(secure) = rd_model::https_wordpress_url(&product.svn_repository_url) else { continue };
+        let secure = secure.trim_end_matches('/').to_owned();
+        product.svn_repository_url = secure.clone();
+        if let Err(error) = store.save_product(&product) {
+            eprintln!("ReleaseDock: Could not switch {} to https: {error}", product.name);
+            continue;
+        }
+        if let Err(error) =
+            rd_pipeline::working_copy::secure_working_copy(&product.working_copy_dir(), &secure, svn.as_ref()).await
+        {
+            // The release check relocates it later; until then the mismatch blocks releases.
+            eprintln!("ReleaseDock: Could not relocate {} to https: {error}", product.name);
+        }
+    }
 }

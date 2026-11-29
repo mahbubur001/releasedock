@@ -29,7 +29,12 @@ fn url_normalization() {
         url("https://plugins.svn.wordpress.org/x/", ProductType::Plugin).unwrap(),
         "https://plugins.svn.wordpress.org/x"
     );
-    assert!(url("http://plugins.svn.wordpress.org/x", ProductType::Plugin).is_err());
+    // WordPress.org also answers on plain http; ReleaseDock always uses https there.
+    assert_eq!(
+        url("http://plugins.svn.wordpress.org/x", ProductType::Plugin).unwrap(),
+        "https://plugins.svn.wordpress.org/x"
+    );
+    assert!(url("http://svn.example.com/x", ProductType::Plugin).is_err());
     assert!(url("https://u:p@plugins.svn.wordpress.org/x", ProductType::Plugin).is_err());
     // Rust-only: a host without a path and the error message.
     assert!(url("https://plugins.svn.wordpress.org/", ProductType::Plugin).is_err());

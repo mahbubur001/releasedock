@@ -41,6 +41,8 @@ pub trait SvnServicing: Send + Sync {
     async fn copy(&self, source: &Path, destination: &Path) -> Result<(), SvnError>;
     async fn revert(&self, path: &Path) -> Result<(), SvnError>;
     async fn cleanup(&self, path: &Path) -> Result<(), SvnError>;
+    /// `svn relocate`: points the working copy at the same repository under a new URL.
+    async fn relocate(&self, path: &Path, to_url: &str) -> Result<(), SvnError>;
     /// Marks conflicts as resolved with the given choice.
     async fn resolve(&self, paths: &[PathBuf], accept: SvnConflictChoice) -> Result<(), SvnError>;
     async fn set_property(&self, name: &str, value: &str, paths: &[PathBuf]) -> Result<(), SvnError>;
@@ -639,6 +641,12 @@ impl SvnServicing for SvnService {
 
     async fn cleanup(&self, path: &Path) -> Result<(), SvnError> {
         self.svn(vec!["cleanup".into(), Self::path_target(path)]).await?;
+        Ok(())
+    }
+
+    async fn relocate(&self, path: &Path, to_url: &str) -> Result<(), SvnError> {
+        self.svn(vec!["relocate".into(), Self::target(to_url), Self::path_target(path)])
+            .await?;
         Ok(())
     }
 

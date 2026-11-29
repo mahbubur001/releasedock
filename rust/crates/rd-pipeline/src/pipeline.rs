@@ -823,6 +823,7 @@ impl ReleasePipelineService {
         let local: Result<()> = async {
             snapshot.working_copy_exists = file_exists(&wc.join(".svn"));
             if file_exists(&wc) {
+                working_copy::secure_working_copy(&wc, &product.svn_repository_url, self.svn()).await?;
                 snapshot.working_copy_url_mismatch =
                     working_copy::working_copy_mismatch(&wc, &product.svn_repository_url, self.svn()).await?;
             }

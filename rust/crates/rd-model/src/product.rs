@@ -4,6 +4,22 @@ use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
+/// WordPress.org's SVN servers also answer on plain http, which would send the SVN password
+/// unencrypted. Returns the `https` form of an `http` WordPress.org URL; None for any other URL
+/// (other servers may not offer https, so they are left alone).
+pub fn https_wordpress_url(url: &str) -> Option<String> {
+    let rest = url
+        .get(..7)
+        .filter(|s| s.eq_ignore_ascii_case("http://"))
+        .map(|_| &url[7..])?;
+    let host_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let host = &rest[..host_end];
+    ["plugins.svn.wordpress.org", "themes.svn.wordpress.org"]
+        .iter()
+        .any(|h| host.eq_ignore_ascii_case(h))
+        .then(|| format!("https://{}{}", host.to_ascii_lowercase(), &rest[host_end..]))
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ProductType {
@@ -219,5 +235,26 @@ impl Product {
     /// Automatic publishing is only possible when both the mode and the explicit opt-in are set.
     pub fn is_automatic_publishing_authorized(&self) -> bool {
         self.release_mode == ReleaseMode::Automatic && self.automation_enabled
+    }
+}
+
+#[cfg(test)]
+mod https_tests {
+    use super::https_wordpress_url;
+
+    #[test]
+    fn wordpress_org_http_urls_become_https() {
+        assert_eq!(
+            https_wordpress_url("http://plugins.svn.wordpress.org/classified-listing").as_deref(),
+            Some("https://plugins.svn.wordpress.org/classified-listing")
+        );
+        assert_eq!(
+            https_wordpress_url("HTTP://Themes.SVN.WordPress.org/twentyten/").as_deref(),
+            Some("https://themes.svn.wordpress.org/twentyten/")
+        );
+        assert_eq!(https_wordpress_url("https://plugins.svn.wordpress.org/x"), None);
+        assert_eq!(https_wordpress_url("http://svn.example.com/x"), None);
+        assert_eq!(https_wordpress_url("http://plugins.svn.wordpress.org.evil.com/x"), None);
+        assert_eq!(https_wordpress_url("file:///tmp/repo"), None);
     }
 }

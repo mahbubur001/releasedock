@@ -33,6 +33,11 @@ pub fn run() {
                 release::monitor_directory(app.handle().clone(), pipeline);
             }
             notifications::request_on_launch(state.notifications.clone());
+            if let Ok(store) = state.store.clone() {
+                // Upgrade http WordPress.org URLs to https (and relocate their working copies).
+                let svn = state.svn.clone();
+                tauri::async_runtime::spawn(async move { products::secure_wordpress_urls(store, svn).await });
+            }
             app.manage(state);
             app.manage(restore_bump::BumpPlans::default());
             app.manage(OpenedPackages::default());
