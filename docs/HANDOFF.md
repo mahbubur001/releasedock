@@ -1,6 +1,6 @@
 # Handoff: where the work stands and how to continue
 
-Last updated: 2026-11-26 (end of day). Read this first on a new computer. It is written so that
+Last updated: 2026-11-29 (beta.7 published, beta.8 work committed). Read this first on a new computer. It is written so that
 work can resume at exactly this point, with the same files and the same design.
 
 ## 1. Where things stand
@@ -9,7 +9,7 @@ work can resume at exactly this point, with the same files and the same design.
 |---|---|
 | **Swift macOS app** (`App/`, `Packages/ReleaseDockKit`) | Shipping. Latest release **0.3.0 (build 9)**, 2026-11-26. Stays the production app on Mac until the Tauri app reaches parity. |
 | **Rust core** (`rust/`) | **Done** (Phase 3). 11 crates, about 375 tests, CI green on macOS, Windows and Linux (`.github/workflows/rust.yml`). Reads and writes the Swift app's database and files unchanged. |
-| **Tauri app** (`desktop/`) | **Phase 4, in progress.** Shell, Overview, product page, History and **New Release (prepare → review → publish → verify)** work on real data. **Parity (2026-11-29):** every item in `docs/PARITY.md` is built except the sidebar toggle. Still to do before Phase 6: check by hand the paths automated UI driving could not reach (see §6). |
+| **Tauri app** (`desktop/`) | **Public beta.** `desktop-v0.4.0-beta.1` … `beta.7` published 2026-11-29 (pre-releases, beta feed). Parity with the Swift app is built (`docs/PARITY.md`), plus the first research gaps. Updates are signed with the Tauri updater key (secrets set). Next: hand checks, Windows/Linux trial, then Phase 6 (§6). |
 | **Design** | Layout v2 approved: `design-preview/layout-v2.html` (open it in a browser). Its CSS is ported into `desktop/src/styles/app.css`. |
 | **Plan** | `docs/plans/2026-11-26-layout-v2-and-cross-platform.md`. Phases 1–3 are done; Phase 4 is in progress. |
 | **Research** | `docs/research/SVN_CLIENTS_RESEARCH.md` (Versions and SmartSVN study, P1–P3 feature list). |
@@ -131,38 +131,39 @@ The public key is a repository **variable**, not a secret: it is built into the 
 
 ## 5. Exactly where work stopped
 
-**Last finished step:** New Release in the Tauri app. In the commit "New Release in the Tauri app…", a sample plugin was prepared, reviewed, published to a local repository and verified.
+**2026-11-29: seven betas published**, each with `gh workflow run desktop-release.yml … -f publish=true` (§4b):
 
-**In progress (committed, not yet verified):**
-- **Product tabs:** `desktop/src/screens/ProductTabs.tsx`, with backend `desktop/src-tauri/src/product_tabs.rs`.
-  - **Activity:** svn log for the product only, grouped by day, with A/M/D chips. To support the chips, `rd-svn` now parses each path's action (`changed_path_actions`).
-  - **Releases:** `tags/`, newest first by PHP `version_compare`, with the Stable tag from `trunk/readme.txt`.
-  - **Files:** working-copy state, with Update, Revert (backed up first) and conflict resolution.
-- **Transcript drawer:** `desktop/src/components/Transcript.tsx`.
-- **Error boundary:** `desktop/src/components/ErrorBoundary.tsx`, so a crashing screen shows its error instead of a blank window.
-- `WorkingCopyState` and `WorkingCopyChange` in `rd-records` are now `Serialize`.
+| Beta | What it brought |
+|---|---|
+| beta.1 | First public build: full parity list, Open With / Dock drop of a ZIP |
+| beta.2 | Working Copy section on the product page with a WordPress.org check; fix: Add Product's `product_type` (serde `rename_all_fields`) |
+| beta.3 | Beta builds always follow the beta feed (the shared `updateChannel` is usually Stable); Check Now shows its result |
+| beta.4 | Credentials row: Change… and Remove Saved Password…; a shared keychain item is kept while other products use it |
+| beta.5 | Review shows `/assets` images side by side; unread Activity + notification for outside commits; incoming changes; sidebar marks |
+| beta.6 | WordPress.org banner on the product page |
+| beta.7 | `http://` WordPress.org SVN URLs become `https://`, working copies relocated (`svn relocate`) |
 
-**Blank window: fixed 2026-11-27.** The code was fine; the page never loaded. With `host: false`, Vite bound
-only to `[::1]:1430` (what `localhost` resolved to), while the webview could reach `localhost` over IPv4 and got
-nothing. Vite now binds `127.0.0.1` and `devUrl` is `http://127.0.0.1:1430`. On the second computer Homebrew's
-Node was also broken (built against an older simdjson); `brew upgrade node` fixed it.
-UI errors now reach the app log: look for `ReleaseDock UI error:` lines on stderr. Each launch sends one
-"UI started" line, so a blank window with no such line means the page didn't load.
+**Committed, not yet released (beta.8):** Releases tab Compare with trunk / previous + Trac links, Free Space
+(`svn cleanup --vacuum-pristines`), ⌘R / ⌥⌘U, syntax-coloured review diff. Not built: Test Login (no read-only way
+to test a WordPress.org SVN password; see `docs/PARITY.md`).
 
-**Verified 2026-11-27 with the e2e setup:** Activity (day groups, A chips, tag badge), Transcript drawer (empty
-state), Releases (1.0.0 Stable, r1), Files (the "Not checked out yet" state). **Still to verify by hand:** Check Out,
-Update, Revert and conflict resolution in Files; the Transcript after svn commands have run; and all tabs on a copy of
-real data.
+**Release routine that worked:** add a `## [0.4.0-beta.N] - date` section to `CHANGELOG.md` (move `[Unreleased]`
+into it), push, run the workflow with `publish=true`, wait for completion, then `git pull --rebase` (the workflow
+commits `updates/desktop/latest-beta.json`; a push made while it runs is rejected until you rebase).
 
-**Small known glitch:** the toolbar sometimes read "Refreshed 5 minutes ago" right after a refresh. The `ago()` helper is correct (checked in Node), so the cause is elsewhere and still unknown.
+**Testing approach:** `desktop/scripts/make-e2e.sh <dir>` (add `RD_E2E_ASSETS=1` for an assets folder) plus the
+`RELEASEDOCK_UI_TEST_*` hooks; screenshots by window id (`CGWindowListCopyWindowInfo` filtered by the dev app's
+pid). Automated clicking and typing in the app was blocked by the permission classifier, so click paths are
+verified by hand (list in §6).
 
 ## 6. Next steps (Phase 4, in order)
-**Current order (2026-11-29):** `docs/PARITY.md` is cleared (only the sidebar toggle is left). Previews used:
-`recovery.html`, `new-release-safety.html`, `history-detail.html`. Checked on screen with sandbox data: Review, the
-publish sheet text, Done, History list and detail, Overview cards and badges, the empty state, the product page, the
-app menu. **Check by hand before Phase 6** (automated clicking was not permitted here): the publish sheet confirming
-only on its button, Clean Up on a locked working copy (covered by an rd-pipeline test), the conflict sheet, Delete
-Product, the right-click menu, ⌘N/⌘1–⌘4, Open With / Dock drop of a ZIP, and real-data migration on the other Mac.
+**Current order (2026-11-29):**
+1. **Hand checks** (needs the user): the publish sheet confirms only on its button (Escape / outside click cancel);
+   one real release with the beta on a harmless readme update; Remove Saved Password…, Mark All Read, Show incoming
+   changes, Compare versions, Free Space, Delete Product, the right-click menu, shortcuts, Open With a ZIP.
+2. **Windows and Linux trial** of the latest beta: svn detection, the credential store, paths.
+3. **Phase 6 preparation:** `docs/plans/2026-11-29-phase-6-switch-over.md` lists the decisions and blockers
+   (bundle identifier, Sparkle signature, keychain access) before Mac users are moved.
 The history of what was built so far:
 
 1. Finish verifying the product tabs (§5): the Files actions, and all tabs on a copy of real data (read-only svn log against WordPress.org is fine).
