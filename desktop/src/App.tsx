@@ -45,6 +45,8 @@ export default function App() {
   /** A release to continue in New Release (Swift `AppModel.open(release)`). */
   const [resumeId, setResumeId] = useState<string>();
   const [confirmDelete, setConfirmDelete] = useState<Product>();
+  /** A release to select when History opens (Swift `historySelection`). */
+  const [historyFocus, setHistoryFocus] = useState<string>();
   /** Swift `pendingSource`: a package handed to New Release from Overview (or a drop). */
   const [pendingSource, setPendingSource] = useState<string>();
   const startRelease = useCallback((path?: string, productId?: string) => {
@@ -123,7 +125,7 @@ export default function App() {
 
   return (
     <div className={`window platform-${info?.platform ?? "unknown"}`}>
-      <Sidebar products={products} selection={selection} onSelect={(s) => { setSelection(s); setTab("overview"); }} svn={svn} info={info} onAddProduct={() => setSheet({ kind: "add" })}
+      <Sidebar products={products} selection={selection} onSelect={(s) => { setSelection(s); setTab("overview"); setHistoryFocus(undefined); }} svn={svn} info={info} onAddProduct={() => setSheet({ kind: "add" })}
         releases={releases} onEditProduct={(id) => setSheet({ kind: "edit", productId: id })} onDeleteProduct={setConfirmDelete} />
       <section className="main">
         <Toolbar title={title} subtitle={fresh}>
@@ -141,7 +143,7 @@ export default function App() {
           {error && <div className="pad"><div className="card"><b>Couldn't read ReleaseDock's data.</b><p className="muted selectable">{error}</p></div></div>}
           {!error && selection.kind === "overview" && <Overview products={products} releases={releases} onOpenProduct={(id) => setSelection({ kind: "product", id })} onOpenRelease={openRelease} svn={svn} onCheckSvn={() => api.svnStatus().then(setSvn)}
             onStartRelease={startRelease} onAddProduct={() => setSheet({ kind: "add" })} />}
-          {!error && selection.kind === "history" && <History releases={releases} products={products} onChanged={reload} onOpenRelease={openRelease} />}
+          {!error && selection.kind === "history" && <History releases={releases} products={products} onChanged={reload} onOpenRelease={openRelease} focus={historyFocus} />}
           {/* Always mounted: a prepared release survives switching sections (Swift keeps it in AppModel). */}
           {!error && products.length === 0 && selection.kind === "newRelease" && (
             <div className="pad"><div className="card empty-card">
@@ -161,7 +163,8 @@ export default function App() {
           {!error && product && tab === "overview" && <ProductView product={product} releases={releases.filter((r) => r.productId === product.id)} tab={tab}
             onEdit={() => setSheet({ kind: "edit", productId: product.id })}
             onBump={(folder) => setBump({ product, folder })}
-            onRestore={() => setRestoreFor(product)} onDelete={() => setConfirmDelete(product)} />}
+            onRestore={() => setRestoreFor(product)} onDelete={() => setConfirmDelete(product)}
+            onOpenHistory={(id) => { setHistoryFocus(id); setSelection({ kind: "history" }); }} />}
           {!error && product && tab === "activity" && <ActivityTab key={product.id} product={product} />}
           {!error && product && tab === "releases" && <ReleasesTab key={product.id} product={product} />}
           {!error && product && tab === "files" && <FilesTab key={product.id} product={product} onChanged={reload} onEdit={() => setSheet({ kind: "edit", productId: product.id })} />}

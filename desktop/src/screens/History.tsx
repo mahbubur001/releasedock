@@ -12,15 +12,18 @@ interface Props {
   onChanged: () => void;
   /** Continues an unfinished release in New Release (Swift “Continue in New Release”). */
   onOpenRelease: (id: string) => void;
+  /** Selects this release when History opens. */
+  focus?: string;
 }
 
 const TERMINAL = ["completed", "failed", "cancelled"];
 
 /** Every release attempt, newest first, with the same sections New Release shows (design-preview/history-detail.html). */
-export function History({ releases, products, onChanged, onOpenRelease }: Props) {
+export function History({ releases, products, onChanged, onOpenRelease, focus }: Props) {
   const [productFilter, setProductFilter] = useState<string>();
   const [search, setSearch] = useState("");
-  const [selectedId, setSelectedId] = useState<string>();
+  const [selectedId, setSelectedId] = useState<string | undefined>(focus);
+  useEffect(() => { if (focus) { setSelectedId(focus); setSearch(""); setProductFilter(undefined); } }, [focus]);
 
   // Swift: product name, version or state, case-insensitive.
   const shown = useMemo(() => {

@@ -723,3 +723,15 @@ pub fn delete_product(state: State<'_, AppState>, product_id: String) -> Command
     }
     service(&state)?.delete(id).map_err(|e| e.to_string())
 }
+
+/// Swift `hasStoredPassword`: the product's SVN password is in the system credential store.
+#[tauri::command]
+pub fn has_stored_password(state: State<'_, AppState>, product_id: String) -> CommandResult<bool> {
+    let id = Id::parse(&product_id).ok_or("Invalid product id")?;
+    let store = state.store.as_ref().map_err(Clone::clone)?;
+    let Some(product) = store.product(id).map_err(|e| e.to_string())? else { return Ok(false) };
+    let (Some(username), Some(host)) = (product.svn_username.as_deref(), url_host(&product.svn_repository_url)) else {
+        return Ok(false);
+    };
+    Ok(matches!(state.keychain.password(&KeychainItem::svn(&host, username)), Ok(Some(_))))
+}

@@ -22,6 +22,9 @@ export interface Product {
   automationEnabled: boolean;
   /** The last commit message template used for this product (Swift `rememberCommitTemplate`). */
   commitMessageTemplate?: string;
+  buildCommand?: string;
+  githubRepositoryURL?: string;
+  githubRelease?: { enabled: boolean; tagPrefix: string };
 }
 
 export interface ReleaseRow {
@@ -64,6 +67,7 @@ export interface SvnStatus {
 export const api = {
   /** Shows a file in Finder / Explorer / the file manager. */
   reveal: (path: string) => invoke<void>("reveal_path", { path }),
+  openFolder: (path: string) => invoke<void>("open_folder", { path }),
   appInfo: () => invoke<AppInfo>("app_info"),
   products: () => invoke<Product[]>("products"),
   productIcon: (productId: string) => invoke<string | null>("product_icon", { productId }),
@@ -379,6 +383,7 @@ export type AddSource =
 export const productsApi = {
   /** Swift “Delete Product and History”: the working copy and manifests on disk are kept. */
   delete: (productId: string) => invoke<void>("delete_product", { productId }),
+  hasStoredPassword: (productId: string) => invoke<boolean>("has_stored_password", { productId }),
   draft: (productId?: string) => invoke<ProductDraft>("product_draft", { productId }),
   fillDefaults: (draft: ProductDraft) => invoke<ProductDraft>("fill_product_defaults", { draft }),
   detect: (draft: ProductDraft, folder: string) => invoke<ProductDraft>("detect_product", { draft, folder }),

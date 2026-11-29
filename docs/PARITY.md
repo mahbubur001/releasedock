@@ -44,8 +44,8 @@ Status: ✅ present · 🔶 partial · ❌ missing. Swift paths are under `App/S
     section; the sidebar lists them.)
 17. ✅ ⌘N New Release, ⌘1–⌘4, and “Check for Updates…” in the macOS app menu.
 18. ❌ Open With and dropping a package on the Dock icon (document types in Info.plist).
-19. 🔶 Product page: Show in Finder, Copy SVN URL, “Saved in Keychain” status, Build / Assets / GitHub rows,
-    history rows you can click, and Restore disabled while a release runs.
+19. ✅ Product page: Swift's Repository and Release rows (Copy SVN URL, Show in Finder, “Saved in Keychain”, Build /
+    Assets / GitHub), history rows that open History, and Restore disabled while a release runs.
 20. ✅ Sidebar badges for releases waiting for approval (New Release) and for recoveries (History).
 21. ✅ New Release with no products shows “Add Product…”; the “A release is in progress” alert guards a running
     release.

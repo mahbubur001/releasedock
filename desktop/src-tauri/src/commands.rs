@@ -232,3 +232,13 @@ pub fn reveal_path(app: tauri::AppHandle, path: String) -> CommandResult<()> {
     }
     app.opener().reveal_item_in_dir(&path).map_err(|e| e.to_string())
 }
+
+/// Opens a folder in the system file manager (Swift `NSWorkspace.open`, “Show in Finder”).
+#[tauri::command]
+pub fn open_folder(app: tauri::AppHandle, path: String) -> CommandResult<()> {
+    use tauri_plugin_opener::OpenerExt;
+    if !std::path::Path::new(&path).is_dir() {
+        return Err(format!("{path} no longer exists."));
+    }
+    app.opener().open_path(&path, None::<&str>).map_err(|e| e.to_string())
+}

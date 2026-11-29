@@ -73,6 +73,8 @@ pub fn run() {
             product_tabs::clean_up_working_copy,
             commands::reveal_path,
             products::delete_product,
+            products::has_stored_password,
+            commands::open_folder,
             product_tabs::resolve_conflicts,
             product_tabs::transcript,
             products::product_draft,

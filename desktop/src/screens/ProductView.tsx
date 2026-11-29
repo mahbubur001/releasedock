@@ -1,9 +1,26 @@
-import { useState } from "react";
-import { Product, ReleaseRow, swiftDate } from "../api";
+import { useEffect, useState } from "react";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { api, Product, productsApi, ReleaseRow, swiftDate } from "../api";
 import { ProductIcon } from "../components/ProductIcon";
 import { ago, stateLabel, stateTone } from "./format";
 
 type Tab = "overview" | "activity" | "releases" | "files";
+
+const IS_MAC = typeof navigator !== "undefined" && /Mac/.test(navigator.platform || navigator.userAgent);
+const SHOW_IN = IS_MAC ? "Show in Finder" : /Win/.test(navigator.platform) ? "Show in Explorer" : "Show in Files";
+const RUNNING = ["detected", "inspected", "validated", "staged", "publishing", "verifying"];
+const modeName: Record<string, string> = { assisted: "Assisted", dryRun: "Dry Run", automatic: "Automatic" };
+
+/** `/Users/me/x` → `~/x`, as Swift's `abbreviatingWithTildeInPath`. */
+function tilde(path: string): string {
+  const home = /^\/Users\/[^/]+/.exec(path)?.[0];
+  return home ? "~" + path.slice(home.length) : path;
+}
+
+/** `https://github.com/radiustheme/booking` → `radiustheme/booking`. */
+function githubPath(url: string): string {
+  try { return new URL(url).pathname.replace(/^\/+|\/+$/g, ""); } catch { return url; }
+}
 
 export function ProductTabs({ tab, onChange }: { tab: Tab; onChange: (tab: Tab) => void }) {
   const tabs: [Tab, string][] = [["overview", "Overview"], ["activity", "Activity"], ["releases", "Releases"], ["files", "Files"]];
@@ -20,7 +37,7 @@ export function useProductTab() {
   return useState<Tab>("overview");
 }
 
-export function ProductView({ product, releases, tab, onEdit, onBump, onRestore, onDelete }: {
+export function ProductView({ product, releases, tab, onEdit, onBump, onRestore, onDelete, onOpenHistory }: {
   product: Product;
   releases: ReleaseRow[];
   tab: Tab;
@@ -28,7 +45,13 @@ export function ProductView({ product, releases, tab, onEdit, onBump, onRestore,
   onBump?: (folder: string) => void;
   onRestore?: () => void;
   onDelete?: () => void;
+  /** Opens History with this release selected. */
+  onOpenHistory?: (releaseId: string) => void;
 }) {
+  const [stored, setStored] = useState<boolean>();
+  useEffect(() => { productsApi.hasStoredPassword(product.id).then(setStored, () => setStored(undefined)); }, [product.id, product.svnUsername]);
+  // Swift disables Restore while New Release is running a step.
+  const releaseRunning = releases.some((r) => RUNNING.includes(r.state));
   if (tab !== "overview") {
     return (
       <div className="states" style={{ gridTemplateColumns: "1fr" }}>
@@ -58,13 +81,13 @@ export function ProductView({ product, releases, tab, onEdit, onBump, onRestore,
           </div>
         </div>
       </div>
-      <div className="grid2" style={{ marginTop: 14 }}>
-        <div>
+      <div className="product-stack">
+        <div className="product-history">
           <div className="h-sec">History</div>
           <div className="card mini-feed">
             {releases.length === 0 && <div className="muted">No releases yet.</div>}
             {releases.slice(0, 6).map((r) => (
-              <div className="row" key={r.id}>
+              <div className="row clickable" key={r.id} onClick={() => onOpenHistory?.(r.id)}>
                 <span className="r">{r.version ?? "—"}</span>
                 <div style={{ flex: 1 }}>
                   <span className={`tag ${stateTone(r.state)}`}>{stateLabel[r.state] ?? r.state}</span>
@@ -75,40 +98,61 @@ export function ProductView({ product, releases, tab, onEdit, onBump, onRestore,
           </div>
         </div>
         <div>
-          <div className="h-sec">Repository<span style={{ float: "right", display: "flex", gap: 6 }}>
+          <div className="h-sec">Repository<span style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
             {onEdit && <button className="btn sm" onClick={onEdit}>Edit…</button>}
             {onDelete && <button className="btn sm danger" onClick={onDelete}>Delete Product…</button>}</span></div>
           <div className="card">
-            <dl className="kv selectable">
-              <dt>SVN</dt><dd className="mono">{product.svnRepositoryURL.replace("https://", "")}</dd>
-              <dt>Working copy</dt><dd className="mono">{product.workingCopyPath}</dd>
+            <dl className="kv">
+              <dt>SVN URL</dt>
+              <dd><span className="mono selectable ell">{product.svnRepositoryURL}</span>
+                <button className="btn sm" style={{ marginLeft: "auto", flex: "none" }} title="Copy" onClick={() => navigator.clipboard.writeText(product.svnRepositoryURL)}>Copy</button></dd>
+              <dt>Working copy</dt>
+              <dd><span className="mono selectable ell">{tilde(product.workingCopyPath)}</span>
+                <button className="btn sm" style={{ marginLeft: "auto", flex: "none" }} onClick={() => api.openFolder(product.workingCopyPath).catch(() => {})}>{SHOW_IN}</button></dd>
               <dt>Development folder</dt>
               <dd>
                 {product.localDevelopmentPath ? (
                   <>
-                    <span className="mono" style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{product.localDevelopmentPath}</span>
+                    <span className="mono selectable ell">{tilde(product.localDevelopmentPath)}</span>
                     {onBump && <button className="btn sm" style={{ marginLeft: "auto", flex: "none" }} onClick={() => onBump(product.localDevelopmentPath!)}>Bump Version…</button>}
                   </>
                 ) : <span className="faint">Not set</span>}
               </dd>
-              <dt>Mode</dt><dd>{product.releaseMode === "dryRun" ? "Dry run" : product.releaseMode === "automatic" ? "Automatic" : "Assisted"}</dd>
-              <dt>Account</dt><dd>{product.svnUsername ?? <span className="faint">Not set</span>}</dd>
+              <dt>Credentials</dt>
+              <dd>{product.svnUsername ?? "No username"}{stored === true
+                ? <span style={{ color: "var(--green)", marginLeft: 6 }}>⚿ Saved in {IS_MAC ? "Keychain" : "credential store"}</span>
+                : stored === false ? <span className="muted" style={{ marginLeft: 6 }}>· password not stored</span> : null}</dd>
             </dl>
           </div>
-          {product.currentVersion && onRestore && (
-            <>
-              <div className="h-sec" style={{ marginTop: 14 }}>Release</div>
-              <div className="card">
-                <dl className="kv">
+          <div className="h-sec" style={{ marginTop: 14 }}>Release</div>
+          <div className="card">
+            <dl className="kv">
+              <dt>Mode</dt>
+              <dd>{modeName[product.releaseMode] ?? product.releaseMode}{product.releaseMode === "automatic" ? (product.automationEnabled ? " · allowed" : " · not allowed yet") : ""}</dd>
+              {product.currentVersion && onRestore && (
+                <>
                   <dt>Restore</dt>
                   <dd>
                     <span className="muted" style={{ flex: 1 }}>Problem in {product.currentVersion}? Ship an older version's code again as a new version.</span>
-                    <button className="btn sm" style={{ flex: "none" }} onClick={onRestore}>Restore Older Version…</button>
+                    <button className="btn sm" style={{ flex: "none" }} disabled={releaseRunning} onClick={onRestore}>Restore Older Version…</button>
                   </dd>
-                </dl>
-              </div>
-            </>
-          )}
+                </>
+              )}
+              <dt>Build command</dt>
+              <dd>{product.buildCommand?.trim() ? <span className="mono selectable">{product.buildCommand.trim()}</span> : <span className="faint">None — folders are released as they are</span>}</dd>
+              {product.type === "plugin" && (
+                <>
+                  <dt>Assets folder</dt>
+                  <dd>{product.assetsPath ? <span className="mono selectable ell">{tilde(product.assetsPath)}</span> : <span className="faint">Not synced</span>}</dd>
+                </>
+              )}
+              <dt>GitHub</dt>
+              <dd>{product.githubRepositoryURL
+                ? <><button className="link web" onClick={() => openUrl(product.githubRepositoryURL!)}>{githubPath(product.githubRepositoryURL)} ↗</button>
+                    {product.githubRelease?.enabled && <span className="tag green" style={{ marginLeft: "auto" }}>Releases {product.githubRelease.tagPrefix}&lt;version&gt;</span>}</>
+                : <span className="faint">Not connected</span>}</dd>
+            </dl>
+          </div>
         </div>
       </div>
     </div>
