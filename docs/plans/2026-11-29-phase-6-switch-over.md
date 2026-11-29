@@ -1,7 +1,8 @@
 # Phase 6: moving Mac users from the Swift app to the Tauri app
 
-Status 2026-11-29: **option A chosen; workflow ready, Swift notice in preview.** Nothing here has been published. Every public step needs the
-user's explicit go-ahead.
+Status 2026-11-29: **done (option A).** Stable `desktop-v0.4.0` published (Latest release; `latest.json` and
+`latest-beta.json` both 0.4.0). Swift 0.3.1 (build 10) published through Sparkle with the new-app notice.
+Next: after a few weeks, stop Swift updates (step 4).
 
 ## What "switch-over" means
 

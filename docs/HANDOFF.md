@@ -7,9 +7,9 @@ work can resume at exactly this point, with the same files and the same design.
 
 | Area | State |
 |---|---|
-| **Swift macOS app** (`App/`, `Packages/ReleaseDockKit`) | Shipping. Latest release **0.3.0 (build 9)**, 2026-11-26. Stays the production app on Mac until the Tauri app reaches parity. |
+| **Swift macOS app** (`App/`, `Packages/ReleaseDockKit`) | **Retiring.** Last release **0.3.1 (build 10)**, 2026-11-29: shows a notice pointing users to the new app (Phase 6, option A). Its releases no longer take the repository's Latest release. Building it needs Xcode. |
 | **Rust core** (`rust/`) | **Done** (Phase 3). 11 crates, about 375 tests, CI green on macOS, Windows and Linux (`.github/workflows/rust.yml`). Reads and writes the Swift app's database and files unchanged. |
-| **Tauri app** (`desktop/`) | **Public beta.** `desktop-v0.4.0-beta.1` … `beta.7` published 2026-11-29 (pre-releases, beta feed). Parity with the Swift app is built (`docs/PARITY.md`), plus the first research gaps. Updates are signed with the Tauri updater key (secrets set). Next: hand checks, Windows/Linux trial, then Phase 6 (§6). |
+| **Tauri app** (`desktop/`) | **Stable 0.4.0** published 2026-11-29 (`desktop-v0.4.0`, the repository's Latest release), after beta.1–9. Release it with `desktop-release.yml`: `X.Y.Z-beta.N` for a beta, `X.Y.Z` (needs a CHANGELOG section) for stable. |
 | **Design** | Layout v2 approved: `design-preview/layout-v2.html` (open it in a browser). Its CSS is ported into `desktop/src/styles/app.css`. |
 | **Plan** | `docs/plans/2026-11-26-layout-v2-and-cross-platform.md`. Phases 1–3 are done; Phase 4 is in progress. |
 | **Research** | `docs/research/SVN_CLIENTS_RESEARCH.md` (Versions and SmartSVN study, P1–P3 feature list). |
