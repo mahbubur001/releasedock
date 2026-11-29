@@ -48,19 +48,31 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     if: github.ref == 'refs/heads/main'
+    outputs:
+      signed: ${{ steps.check.outputs.signed }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
       - name: Check version, tag and signing setup
+        id: check
         env:
+          PUBLISH: ${{ inputs.publish }}
           PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           PUBKEY: ${{ vars.RELEASEDOCK_UPDATER_PUBKEY }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          [ -n "$PRIVATE_KEY" ] || { echo "::error::Repository secret TAURI_SIGNING_PRIVATE_KEY is not set"; exit 1; }
-          [ -n "$PUBKEY" ] || { echo "::error::Repository variable RELEASEDOCK_UPDATER_PUBKEY is not set"; exit 1; }
+          if [ -n "$PRIVATE_KEY" ] && [ -n "$PUBKEY" ]; then
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          elif [ "$PUBLISH" = "true" ]; then
+            echo "::error::Set the secret TAURI_SIGNING_PRIVATE_KEY and the variable RELEASEDOCK_UPDATER_PUBKEY before publishing (docs/HANDOFF.md §4b)"
+            exit 1
+          else
+            # A test build can still prove that every platform builds; it has no updater archives.
+            echo "::warning::No updater key is set up: this test build is unsigned and has updates turned off"
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
           [[ "$VERSION" == *-beta.* ]] || { echo "::error::Desktop builds are beta pre-releases until Phase 6: use X.Y.Z-beta.N"; exit 1; }
           python3 scripts/desktop-feed.py check-version "$VERSION"
           TAG="desktop-v$VERSION"
@@ -123,15 +135,20 @@ jobs:
           # Built into the app (src-tauri/src/updates.rs); without it, updates are turned off.
           RELEASEDOCK_UPDATER_PUBKEY: ${{ vars.RELEASEDOCK_UPDATER_PUBKEY }}
           ARGS: ${{ matrix.args }}
+          SIGNED: ${{ needs.prepare.outputs.signed }}
         run: |
           # The CLI checks the updater signature it writes against plugins.updater.pubkey.
-          CONFIG=$(node -e 'console.log(JSON.stringify({version: process.env.VERSION,
-            bundle: {createUpdaterArtifacts: true},
-            plugins: {updater: {pubkey: process.env.RELEASEDOCK_UPDATER_PUBKEY.trim()}}}))')
+          CONFIG=$(node -e 'const signed = process.env.SIGNED === "true";
+            console.log(JSON.stringify(signed ? {version: process.env.VERSION,
+              bundle: {createUpdaterArtifacts: true},
+              plugins: {updater: {pubkey: process.env.RELEASEDOCK_UPDATER_PUBKEY.trim()}}}
+              : {version: process.env.VERSION}))')
           # shellcheck disable=SC2086 # ARGS is a list of flags
           npx tauri build --ci $ARGS --config "$CONFIG"
 
       - name: Collect installers
+        env:
+          SIGNED: ${{ needs.prepare.outputs.signed }}
         run: |
           OUT="$RUNNER_TEMP/out"; mkdir -p "$OUT"
           BUNDLE=$(find desktop/src-tauri/target -type d -path '*/release/bundle' | head -1)
@@ -145,7 +162,8 @@ jobs:
           P="ReleaseDock-$VERSION"
           case "$RUNNER_OS" in
             macOS)
-              take '*.app.tar.gz' "$P-macos-universal.app.tar.gz"
+              # Without updater artifacts (unsigned test build) there is no .app.tar.gz.
+              if [ "$SIGNED" = "true" ]; then take '*.app.tar.gz' "$P-macos-universal.app.tar.gz"; fi
               take '*.dmg' "$P-macos-universal.dmg" ;;
             Windows)
               take '*-setup.exe' "$P-windows-x64-setup.exe" ;;
@@ -164,7 +182,8 @@ jobs:
 
   publish:
     name: Verify and publish
-    needs: build
+    needs: [prepare, build]
+    if: needs.prepare.outputs.signed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
