@@ -4,6 +4,8 @@ All notable changes to ReleaseDock are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+## [0.4.0-beta.6] - 2026-11-29
+
 ### Added
 - The product page shows the product's WordPress.org banner at the top, with the icon over its lower edge like the plugin's directory page. It comes from the assets folder or the working copy's `assets/` (no network); without a banner the header is unchanged.
 
