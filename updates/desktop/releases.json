@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.4.0-beta.3",
+    "channel": "beta",
+    "notes": "See the ReleaseDock changelog for details.",
+    "date": "Sun, 29 Nov 2026 07:23:18 GMT",
+    "html": "<h3>Fixed</h3><ul><li>Check for Updates found nothing when the update channel (shared with the Mac app) was Stable: a beta build now always follows the beta feed.</li><li>Check Now in Settings now shows the result (up to date, the new version, or what went wrong) in the Software Update window.</li></ul>"
+  },
+  {
     "version": "0.4.0-beta.2",
     "channel": "beta",
     "notes": "See the ReleaseDock changelog for details.",
