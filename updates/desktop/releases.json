@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.4.0-beta.6",
+    "channel": "beta",
+    "notes": "See the ReleaseDock changelog for details.",
+    "date": "Sun, 29 Nov 2026 09:10:51 GMT",
+    "html": "<h3>Added</h3><ul><li>The product page shows the product's WordPress.org banner at the top, with the icon over its lower edge like the plugin's directory page. It comes from the assets folder or the working copy's <code>assets/</code> (no network); without a banner the header is unchanged.</li></ul>"
+  },
+  {
     "version": "0.4.0-beta.5",
     "channel": "beta",
     "notes": "See the ReleaseDock changelog for details.",
