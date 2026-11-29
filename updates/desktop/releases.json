@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.4.0-beta.5",
+    "channel": "beta",
+    "notes": "See the ReleaseDock changelog for details.",
+    "date": "Sun, 29 Nov 2026 08:48:00 GMT",
+    "html": "<h3>Added</h3><ul><li><b>Assets side by side in Review:</b> every changed banner, icon and screenshot in <code>/assets</code> is shown as it is live on WordPress.org now and as this release commits it, with pixel and file size. When the file name promises a size (<code>banner-772x250.png</code>) and the image differs, Review says so.</li><li><b>New commits made outside ReleaseDock:</b> Activity marks commits you haven't seen with a blue dot, with <b>Mark All Read</b>. ReleaseDock checks on launch and every 30 minutes and sends a notification once per new commit (for example from a co-maintainer or the plugin review team), so you see them before releasing.</li><li><b>Show incoming changes:</b> when WordPress.org is ahead, the Working Copy section lists the files Update would change, and marks those you've changed too.</li><li><b>Sidebar status:</b> each product shows \u270e local changes, \u25cf new commits, \u2193 server ahead, and a red ! when WordPress.org can't be reached, each with a tooltip.</li></ul>"
+  },
+  {
     "version": "0.4.0-beta.4",
     "channel": "beta",
     "notes": "See the ReleaseDock changelog for details.",
