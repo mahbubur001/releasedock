@@ -24,8 +24,8 @@ Status: ✅ present · 🔶 partial · ❌ missing. Swift paths are under `App/S
 8. ✅ **Checks before starting** (svn installed, a valid template) and the Overview banners “Subversion isn't
    installed” / “Subversion needs an update”.
 9. ✅ **Credentials.** Asked during prepare and publish, Swift's sheet text, and the verbatim rejection message.
-10. ❌ **History detail.** Status card, Timeline, Package section (source, SHA-256, files, git commit), the
-    release's transcript with Copy, and Show Manifest (`ReleaseHistoryView.swift:137-300`).
+10. ✅ **History detail** (`design-preview/history-detail.html`): list and detail, the Review sections, status card,
+    Package, Timeline, the release's transcript with Copy, Show Manifest.
 11. ✅ **Conflict resolution file by file**, Use Server / Keep Mine for All; the sheet opens after an Update that
     leaves conflicts.
 
@@ -35,7 +35,7 @@ Status: ✅ present · 🔶 partial · ❌ missing. Swift paths are under `App/S
     GitHub release row with Create / Try Again, and Open Release Confirmation. (View in History is built.)
 13. 🔶 Commit message remembered per product ✅; recent templates for the product ❌.
 14. ❌ Delete Product (no backend command either), and the Edit… / Delete… right-click menu.
-15. ❌ History search and filter chips for each product.
+15. ✅ History search (“Version or state”) and a filter chip for each product, with arrow-key selection.
 16. ❌ Overview: drop area and Choose Folder… / Choose ZIP…, a New Release… button on product cards, the empty state
     “Add your first product”, and Show All links. 🔶 The “Released this week” count uses `createdAt`, not the
     completion date.

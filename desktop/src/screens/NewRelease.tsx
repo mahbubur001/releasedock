@@ -490,22 +490,9 @@ interface ReviewProps {
 /** Everything Swift shows before approval (design-preview/new-release-safety.html, A). */
 function Review({ record, product, canGoBack, onBack, onCheckAgain, onCancel, onPublish, onPublishAutomatically }: ReviewProps) {
   const [details, setDetails] = useState<ReviewDetails>();
-  const [showPassed, setShowPassed] = useState(false);
   useEffect(() => { releases.review(record.id).then(setDetails, () => setDetails(undefined)); }, [record.id, record.state]);
 
-  const report = record.validation;
-  const results = report?.results ?? [];
-  const problems = results.filter((r) => r.status === "failed" || r.status === "warning");
-  const passed = results.filter((r) => r.status === "passed");
-  const warnings = results.filter((r) => r.status === "warning");
-  const blocking = results.filter((r) => r.status === "failed");
-  const checks = new Set(results.map((r) => r.check));
-  const failedChecks = new Set(blocking.map((r) => r.check));
-  const changes = displayedChanges(record.preview?.changes ?? []);
-  const copies = changes.filter((c) => c.isCopy);
-  const sections = useMemo(() => diffSections(record.preview?.diffExcerpt ?? ""), [record.preview?.diffExcerpt]);
-  const files = record.inspection?.includedEntries.filter((e) => e.kind === "file") ?? [];
-  const excluded = record.inspection?.issues.filter((i) => i.excluded) ?? [];
+  const blocking = (record.validation?.results ?? []).filter((r) => r.status === "failed");
   const readme = record.releaseKind === "readmeUpdate";
   const dryRun = record.mode === "dryRun";
   const automatic = (record.mode === "automatic" || product?.releaseMode === "automatic") && details?.automationReasons.length === 0;
@@ -522,6 +509,47 @@ function Review({ record, product, canGoBack, onBack, onCheckAgain, onCancel, on
         </div>
       </div>
 
+      <ReleaseSections record={record} details={details} approval />
+
+      <div className="h-sec">Commit message</div>
+      <div className="card"><pre className="mono selectable commit-msg">{record.preview?.commitMessage}</pre></div>
+
+      <ActionBar note={dryRun ? "Dry run: nothing will be committed." : "Approving publishes exactly this preview. If the working copy changes, you'll approve again."} symbol="✓">
+        {canGoBack && <button className="btn" onClick={onBack}>‹ Back</button>}
+        {canGoBack && <button className="btn" onClick={onCheckAgain}>↻ Check Again</button>}
+        {!canGoBack && <button className="btn danger" onClick={onCancel}>Cancel Release</button>}
+        {canGoBack && !dryRun && <button className="btn danger" onClick={onCancel}>Cancel Release</button>}
+        {!dryRun && (automatic
+          ? <button className="btn blue" disabled={blocking.length > 0} onClick={onPublishAutomatically}>Publish Automatically</button>
+          : <button className="btn blue" disabled={blocking.length > 0} title={details?.automationReasons.join("\n")} onClick={onPublish}>
+              {readme ? "Update Readme…" : `Publish ${record.version ?? ""}…`}<kbd>⌘↩</kbd></button>)}
+      </ActionBar>
+      {!dryRun && <PublishShortcut enabled={!automatic && blocking.length === 0} onPublish={onPublish} />}
+    </>
+  );
+}
+
+/**
+ * The sections Swift shows for a release, in New Release's Review and in History's detail:
+ * tiles, What's new, Build, Checks, Changes and Excluded (`ReleaseDetailViews.swift`).
+ */
+export function ReleaseSections({ record, details, approval }: { record: ReleaseRecord; details?: ReviewDetails; approval?: boolean }) {
+  const [showPassed, setShowPassed] = useState(false);
+  const report = record.validation;
+  const results = report?.results ?? [];
+  const problems = results.filter((r) => r.status === "failed" || r.status === "warning");
+  const passed = results.filter((r) => r.status === "passed");
+  const warnings = results.filter((r) => r.status === "warning");
+  const blocking = results.filter((r) => r.status === "failed");
+  const checks = new Set(results.map((r) => r.check));
+  const failedChecks = new Set(blocking.map((r) => r.check));
+  const changes = displayedChanges(record.preview?.changes ?? []);
+  const copies = changes.filter((c) => c.isCopy);
+  const sections = useMemo(() => diffSections(record.preview?.diffExcerpt ?? ""), [record.preview?.diffExcerpt]);
+  const files = record.inspection?.includedEntries.filter((e) => e.kind === "file") ?? [];
+  const excluded = record.inspection?.issues.filter((i) => i.excluded) ?? [];
+  return (
+    <>
       <div className="tiles">
         {report && (
           <div className="card tile"><span className={`sym ${blocking.length ? "red" : "green"}`}>✓</span><div>
@@ -577,7 +605,7 @@ function Review({ record, product, canGoBack, onBack, onCheckAgain, onCancel, on
 
       {record.preview && (
         <>
-          <div className="h-sec">Changes to commit <span className="more" style={{ color: "var(--label-2)" }}>Your approval covers exactly this preview</span></div>
+          <div className="h-sec">{approval ? "Changes to commit" : "Changes"}{approval && <span className="more" style={{ color: "var(--label-2)" }}>Your approval covers exactly this preview</span>}</div>
           {changes.map((c) => <DiffBox key={c.path} change={c} lines={c.isDirectory || c.isCopy ? undefined : sectionFor(sections, c.path)} />)}
           {record.preview.diffTruncated && <p className="hint">The diff was shortened for display; the commit contains every change.</p>}
         </>
@@ -593,22 +621,12 @@ function Review({ record, product, canGoBack, onBack, onCheckAgain, onCancel, on
         </>
       )}
 
-      <div className="h-sec">Commit message</div>
-      <div className="card"><pre className="mono selectable commit-msg">{record.preview?.commitMessage}</pre></div>
-
-      <ActionBar note={dryRun ? "Dry run: nothing will be committed." : "Approving publishes exactly this preview. If the working copy changes, you'll approve again."} symbol="✓">
-        {canGoBack && <button className="btn" onClick={onBack}>‹ Back</button>}
-        {canGoBack && <button className="btn" onClick={onCheckAgain}>↻ Check Again</button>}
-        {!canGoBack && <button className="btn danger" onClick={onCancel}>Cancel Release</button>}
-        {canGoBack && !dryRun && <button className="btn danger" onClick={onCancel}>Cancel Release</button>}
-        {!dryRun && (automatic
-          ? <button className="btn blue" disabled={blocking.length > 0} onClick={onPublishAutomatically}>Publish Automatically</button>
-          : <button className="btn blue" disabled={blocking.length > 0} title={details?.automationReasons.join("\n")} onClick={onPublish}>
-              {readme ? "Update Readme…" : `Publish ${record.version ?? ""}…`}<kbd>⌘↩</kbd></button>)}
-      </ActionBar>
-      {!dryRun && <PublishShortcut enabled={!automatic && blocking.length === 0} onPublish={onPublish} />}
     </>
   );
+}
+
+export function formatSize(bytes: number): string {
+  return formatBytes(bytes);
 }
 
 /** ⌘↩ (Ctrl+Enter elsewhere) opens the publish confirmation, as in Swift. */

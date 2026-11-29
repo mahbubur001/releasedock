@@ -300,3 +300,34 @@ details.card summary { cursor: default; font-weight: 600; }
 .segmented { display: inline-flex; padding: 2px; border-radius: 7px; background: var(--fill-2); flex: none; }
 .segmented button { border: 0; background: transparent; color: var(--label); font: 12px -apple-system, system-ui, sans-serif; padding: 3px 10px; border-radius: 5px; }
 .segmented button.on { background: var(--group); box-shadow: var(--card-ring); }
+
+/* History: list and detail (design-preview/history-detail.html). */
+.history { display: grid; grid-template-columns: 300px 1fr; height: 100%; min-height: 0; }
+.history-list { display: flex; flex-direction: column; min-height: 0; border-right: .5px solid var(--separator); }
+.history-filter { display: flex; flex-direction: column; gap: 10px; padding: 12px; }
+.history-filter .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.chip { flex: none; border: 0; border-radius: 999px; padding: 4px 10px; font: 500 11px -apple-system, system-ui, sans-serif; background: var(--fill-2); color: var(--label); white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.chip.on { background: var(--blue); color: #fff; }
+.history-rows { flex: 1; overflow: auto; padding: 0 8px 8px; outline: none; }
+.history-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 8px; border: 0; border-radius: 7px; background: transparent; color: inherit; text-align: left; }
+.history-row + .history-row { margin-top: 2px; }
+.history-row.on { background: var(--fill-2); }
+.history-row > div:nth-child(2) { flex: 1; min-width: 0; }
+.history-row b { display: block; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.history-row small { display: block; color: var(--label-2); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.history-row .end { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex: none; }
+.history-row .end small { font-variant-numeric: tabular-nums; }
+.history-detail { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.history-head { display: flex; align-items: center; gap: 12px; padding: 14px 24px; border-bottom: .5px solid var(--separator); }
+.history-head h2 { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.history-head .meta { display: flex; align-items: center; gap: 6px; font-size: 11.5px; margin-top: 2px; }
+.history-head .spacer { flex: 1; }
+.history-head .btn { flex: none; white-space: nowrap; }
+.history-body { flex: 1; overflow: auto; padding: 20px 24px; max-width: 900px; }
+.history .glyph { width: 26px; height: 26px; border-radius: 6px; background: var(--blue); flex: none; }
+.history .glyph.big { width: 36px; height: 36px; border-radius: 8px; }
+.rows.kv .k { width: 110px; flex: none; }
+.rows.kv .v { flex: 1; color: var(--label-2); min-width: 0; overflow-wrap: anywhere; }
+.rows .r .time { width: 80px; flex: none; color: var(--label-2); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.transcript-list { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 11.5px; line-height: 1.6; overflow-x: auto; }
+.empty-state { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 40px 16px; text-align: center; }

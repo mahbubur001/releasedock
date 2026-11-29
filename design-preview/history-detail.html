@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReleaseDock — History Detail Preview</title>
+<!-- Uses the Tauri app's own styles, so this is exactly what would be built. -->
+<link rel="stylesheet" href="../desktop/src/styles/app.css">
+<link rel="stylesheet" href="../desktop/src/styles/extra.css">
+<style>
+  body { background: var(--content); color: var(--label); font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; padding: 24px; }
+  .pv { max-width: 1100px; margin: 0 auto 36px; }
+  .pv > h1 { font-size: 13px; font-weight: 600; color: var(--label-2); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
+  .pv > p.note { color: var(--label-2); margin-bottom: 12px; max-width: 75ch; line-height: 1.45; }
+  .frame { border-radius: 10px; box-shadow: var(--card-ring); background: var(--content); overflow: hidden; height: 720px; }
+</style>
+</head>
+<body>
+
+<section class="pv">
+  <h1>History: list and detail</h1>
+  <p class="note">Swift's History (<code>ReleaseHistoryView.swift</code>): search “Version or state”, a chip per product, rows with
+    the state and revision; the detail repeats the Review sections, then Package, Timeline and the release's transcript.
+    Recovery actions and Continue in New Release sit in the detail header; Show Manifest reveals the manifest file.</p>
+  <div class="frame">
+    <div class="history">
+      <aside class="history-list">
+        <div class="history-filter">
+          <input class="field" placeholder="Version or state">
+          <div class="chips"><button class="chip on">All</button><button class="chip">Radius Booking</button><button class="chip">Classima</button></div>
+        </div>
+        <div class="history-rows">
+          <button class="history-row on"><span class="glyph"></span><div><b>Radius Booking 2.4.0</b><small>from 2.3.1 · 2 hours ago</small></div><div class="end"><span class="tag green">Completed</span><small>r3190211</small></div></button>
+          <button class="history-row"><span class="glyph"></span><div><b>Radius Booking 2.3.1</b><small>Readme update · yesterday</small></div><div class="end"><span class="tag green">Completed</span><small>r3188004</small></div></button>
+          <button class="history-row"><span class="glyph"></span><div><b>Classima 1.9.0</b><small>Dry run · 3 days ago</small></div><div class="end"><span class="tag green">Completed</span></div></button>
+          <button class="history-row"><span class="glyph"></span><div><b>Classima 1.8.2</b><small>from 1.8.1 · last week</small></div><div class="end"><span class="tag orange">Recovery required</span></div></button>
+          <button class="history-row"><span class="glyph"></span><div><b>Radius Booking 2.3.0</b><small>from 2.2.4 · last week</small></div><div class="end"><span class="tag red">Failed</span></div></button>
+        </div>
+      </aside>
+      <main class="history-detail">
+        <header class="history-head">
+          <span class="glyph big"></span>
+          <div><h2>Radius Booking 2.4.0</h2><div class="meta"><span class="tag green">Completed</span><span class="muted">Assisted · 29 Nov 2026, 10:42</span></div></div>
+          <span class="spacer"></span>
+          <button class="btn">Show Manifest</button>
+        </header>
+        <div class="history-body">
+          <div class="card status-card" style="margin-top:0"><span class="sym green">✓</span><div><h3>Published in r3190211</h3><p class="muted">Every committed file matches the release (SHA-256).</p></div></div>
+          <div class="tiles">
+            <div class="card tile"><span class="sym green">✓</span><div><b>20 of 20 checks passed</b><small>20 results passed</small></div></div>
+            <div class="card tile"><span class="sym blue">▣</span><div><b>214 files · 3.1 MB</b><small>4 excluded automatically</small></div></div>
+            <div class="card tile"><span class="sym orange">⇄</span><div><b>9 SVN change(s)</b><small>trunk + tags/2.4.0</small></div></div>
+          </div>
+          <div class="h-sec">What's new in 2.4.0</div>
+          <div class="card"><pre class="mono whats-new">* New: Recurring bookings.
+* Fix: Time zone on confirmation emails.</pre></div>
+          <div class="h-sec">Checks</div>
+          <div class="card rows"><button class="r passed-toggle"><span class="chev">›</span><b class="muted">20 passed</b><span class="right">All required checks passed</span></button></div>
+          <div class="h-sec">Changes</div>
+          <div class="card rows"><div class="r"><span class="st A"><i>A</i></span><span class="mono">tags/2.4.0/</span><span class="right">copy of trunk</span></div><div class="r"><span class="st M"><i>M</i></span><span class="mono">trunk/readme.txt</span><span class="right">+6 −1</span></div><div class="r"><span class="st M"><i>M</i></span><span class="mono">trunk/radius-booking.php</span><span class="right">+2 −2</span></div></div>
+          <div class="h-sec">Package</div>
+          <div class="card rows kv">
+            <div class="r"><span class="k">Source</span><span class="v mono">~/Downloads/radius-booking-2.4.0.zip</span></div>
+            <div class="r"><span class="k">SHA-256</span><span class="v mono">9f2c41e0b7…d83a</span></div>
+            <div class="r"><span class="k">Files</span><span class="v">214 included, 4 excluded, 3.1 MB</span></div>
+            <div class="r"><span class="k">Detected</span><span class="v">Plugin “Radius Booking” in radius-booking.php</span></div>
+            <div class="r"><span class="k">Git commit</span><span class="v mono">a41c9e2</span></div>
+          </div>
+          <div class="h-sec">Timeline</div>
+          <div class="card rows">
+            <div class="r"><span class="time">10:41:02</span><span class="tag gray">Created</span><span class="muted">Package selected</span></div>
+            <div class="r"><span class="time">10:41:19</span><span class="tag blue">Previewed</span><span class="muted">Preview: 0 added, 8 modified, 0 deleted</span></div>
+            <div class="r"><span class="time">10:42:07</span><span class="tag blue">Approved</span><span class="muted">Approved by the user</span></div>
+            <div class="r"><span class="time">10:42:31</span><span class="tag green">Completed</span><span class="muted">Verified; revision 3190211</span></div>
+          </div>
+          <div class="h-sec">Transcript <button class="btn sm" style="float:right">Copy</button></div>
+          <div class="card"><pre class="mono faint">$ svn update ~/ReleaseDock/radius-booking --non-interactive
+  exit 0 · 1.2 s
+$ svn commit -F message.txt …
+  exit 0 · 18.4 s</pre></div>
+        </div>
+      </main>
+    </div>
+  </div>
+</section>
+
+<section class="pv">
+  <h1>Detail header for other states</h1>
+  <p class="note">Recovery required: Abandon and Publish Again… (only when verified not committed), Inspect Repository.
+    Unfinished: Continue in New Release. Failed and cancelled show Swift's status card above the sections.</p>
+  <div class="card history-head" style="border-radius:10px"><span class="glyph big"></span><div><h2>Classima 1.8.2</h2><div class="meta"><span class="tag orange">Recovery required</span><span class="muted">Assisted · 22 Nov 2026, 16:05</span></div></div><span class="spacer"></span><button class="btn danger">Abandon</button><button class="btn">Publish Again…</button><button class="btn blue">Inspect Repository</button></div>
+  <div class="card status-card"><span class="sym orange">↻</span><div><h3>Verified: the commit is not in the repository</h3><p class="muted">Nothing reached WordPress.org. Publish again after reviewing, or abandon the release.</p></div></div>
+  <div class="card status-card"><span class="sym red">!</span><div><h3>Stopped</h3><p class="muted">Nothing was committed.</p><div class="mono faint err-line">2 required check(s) failed. Resolve them before publishing.</div></div></div>
+</section>
+
+</body>
+</html>

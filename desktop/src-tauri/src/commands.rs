@@ -55,6 +55,7 @@ pub struct ReleaseRow {
     /// Milliseconds since 1970, for JavaScript `Date`.
     created_at: f64,
     updated_at: f64,
+    restores_version: Option<String>,
     /// For Overview's waiting cards (Swift `ResumeCard`).
     preview_changes: Option<usize>,
     checks_passed: Option<usize>,
@@ -86,6 +87,7 @@ pub fn releases(state: State<'_, AppState>, product_id: Option<String>) -> Comma
             verified_not_committed: r.verified_not_committed,
             created_at: r.created_at.unix_seconds() * 1000.0,
             updated_at: r.updated_at.unix_seconds() * 1000.0,
+            restores_version: r.restores_version.clone(),
             preview_changes: r.preview.as_ref().map(|p| p.changes.len()),
             checks_passed: r
                 .validation
@@ -213,4 +215,14 @@ pub fn ui_test_view() -> Option<UiTestView> {
 #[tauri::command]
 pub fn log_ui_error(message: String) {
     eprintln!("ReleaseDock UI error: {message}");
+}
+
+/// Shows a file in the system file manager (Swift `activateFileViewerSelecting`).
+#[tauri::command]
+pub fn reveal_path(app: tauri::AppHandle, path: String) -> CommandResult<()> {
+    use tauri_plugin_opener::OpenerExt;
+    if !std::path::Path::new(&path).exists() {
+        return Err(format!("{path} no longer exists."));
+    }
+    app.opener().reveal_item_in_dir(&path).map_err(|e| e.to_string())
 }

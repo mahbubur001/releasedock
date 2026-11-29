@@ -39,6 +39,7 @@ export interface ReleaseRow {
   /** Milliseconds since 1970. */
   createdAt: number;
   updatedAt: number;
+  restoresVersion?: string;
   previewChanges?: number;
   checksPassed?: number;
   warnings?: number;
@@ -58,6 +59,8 @@ export interface SvnStatus {
 }
 
 export const api = {
+  /** Shows a file in Finder / Explorer / the file manager. */
+  reveal: (path: string) => invoke<void>("reveal_path", { path }),
   appInfo: () => invoke<AppInfo>("app_info"),
   products: () => invoke<Product[]>("products"),
   productIcon: (productId: string) => invoke<string | null>("product_icon", { productId }),
@@ -111,6 +114,8 @@ export interface ReleaseRecord {
   releaseKind?: ReleaseKind;
   restoresVersion?: string;
   inspection?: {
+    sourceKind: "zip" | "folder" | string;
+    sha256: string;
     includedEntries: { path: string; kind: "file" | "directory" | string; size: number }[];
     totalUncompressedSize: number;
     issues: { path?: string; message: string; excluded: boolean }[];
@@ -126,6 +131,12 @@ export interface ReleaseRecord {
   guidance: string[];
   committedRevision?: number;
   verifiedNotCommitted: boolean;
+  /** Seconds since 2001 (Swift `Date`); see `swiftDate`. */
+  createdAt: number;
+  transitions: { from?: string; to: string; at: number; note?: string }[];
+  manifestPath?: string;
+  gitCommit?: string;
+  detected?: { type: "plugin" | "theme"; name?: string; mainFile?: string };
   validation?: { results: ValidationResult[]; blockOnWarnings: boolean };
   preview?: { changes: PreviewChange[]; diffExcerpt: string; diffTruncated: boolean; commitMessage: string };
   verification?: {

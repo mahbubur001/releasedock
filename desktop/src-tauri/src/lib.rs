@@ -67,6 +67,7 @@ pub fn run() {
             product_tabs::update_working_copy,
             product_tabs::revert_working_copy,
             product_tabs::clean_up_working_copy,
+            commands::reveal_path,
             product_tabs::resolve_conflicts,
             product_tabs::transcript,
             products::product_draft,
