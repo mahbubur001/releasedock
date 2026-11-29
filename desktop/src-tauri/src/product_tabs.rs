@@ -169,10 +169,21 @@ pub async fn resolve_conflicts(
     product_id: String,
     paths: Vec<String>,
     keeping: ConflictResolution,
-) -> Result<WorkingCopyState> {
+) -> Result<ResolvedConflicts> {
     let id = Id::parse(&product_id).ok_or("Invalid product id")?;
     let pipeline = state.pipeline.clone().ok_or("Releases are unavailable.")?;
-    Ok(pipeline.resolve_conflicts(id, &paths, keeping).await?.0)
+    let (state, backup) = pipeline.resolve_conflicts(id, &paths, keeping).await?;
+    Ok(ResolvedConflicts { state, backup: backup.map(|p| p.display().to_string()) })
+}
+
+/// The working copy after resolving, and the backup of the local files (Swift shows it in Finder).
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResolvedConflicts {
+    #[serde(flatten)]
+    state: WorkingCopyState,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    backup: Option<String>,
 }
 
 /// svn commands ReleaseDock ran for this product (or one release), oldest first.

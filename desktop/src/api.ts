@@ -68,6 +68,7 @@ export const api = {
   /** Shows a file in Finder / Explorer / the file manager. */
   reveal: (path: string) => invoke<void>("reveal_path", { path }),
   openFolder: (path: string) => invoke<void>("open_folder", { path }),
+  quit: () => invoke<void>("quit_app"),
   appInfo: () => invoke<AppInfo>("app_info"),
   products: () => invoke<Product[]>("products"),
   productIcon: (productId: string) => invoke<string | null>("product_icon", { productId }),
@@ -281,7 +282,7 @@ export const productTabs = {
   revert: (productId: string) => invoke<string | null>("revert_working_copy", { productId }),
   cleanUp: (productId: string) => invoke<void>("clean_up_working_copy", { productId }),
   resolve: (productId: string, paths: string[], keeping: "server" | "mine") =>
-    invoke<WorkingCopyState>("resolve_conflicts", { productId, paths, keeping }),
+    invoke<WorkingCopyState & { backup?: string }>("resolve_conflicts", { productId, paths, keeping }),
   transcript: (productId: string, releaseId?: string) => invoke<TranscriptEntry[]>("transcript", { productId, releaseId }),
 };
 

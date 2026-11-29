@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ActivityEntry, errorText, Product, productTabs, svnKind, TagRow, WorkingCopyChange, WorkingCopyState } from "../api";
+import { ActivityEntry, api, errorText, Product, productTabs, svnKind, TagRow, WorkingCopyChange, WorkingCopyState } from "../api";
 
 /** Loads `load()` when `key` changes; returns [data, error, reload]. */
 function useLoad<T>(load: () => Promise<T>, key: string): [T | undefined, string | undefined, () => void] {
@@ -125,7 +125,7 @@ export function FilesTab({ product, onChanged, onEdit }: { product: Product; onC
     setBusy(label); setMessage(undefined);
     try {
       const result = await action();
-      if (typeof result === "string") setMessage(`Backed up to ${result}`);
+      if (typeof result === "string") { setMessage(`Backed up to ${result}`); api.reveal(result).catch(() => {}); }
       if (result && typeof result === "object" && "changes" in result) {
         const next = result as WorkingCopyState;
         setState((old) => ({ ...next, folderExists: old?.folderExists ?? true })); setLoadError(undefined);
@@ -261,11 +261,15 @@ function ConflictSheet({ product, conflicts, onClose, onResolved }: {
   async function resolve() {
     setWorking(true); setError(undefined);
     try {
+      let backup: string | undefined;
       for (const side of ["server", "mine"] as const) {
         const paths = conflicts.map((c) => c.path).filter((p) => choice(p) === side);
         if (paths.length === 0) continue;
-        onResolved(await productTabs.resolve(product.id, paths, side));
+        const result = await productTabs.resolve(product.id, paths, side);
+        backup = result.backup ?? backup;
+        onResolved(result);
       }
+      if (backup) api.reveal(backup).catch(() => {});
       onClose();
     } catch (e) {
       setError(errorText(e));

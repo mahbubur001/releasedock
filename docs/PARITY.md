@@ -53,9 +53,8 @@ Status: ✅ present · 🔶 partial · ❌ missing. Swift paths are under `App/S
 
 ## Cosmetic
 
-22. ✅ Overview headline variants. Still open: sidebar toggle, svn problem
-    tooltip, a Quit button on the startup error, and the backup shown in Finder after Revert. (The dry-run result is now shown as a full
-    review.)
+22. ✅ Overview headlines, the svn problem tooltip, Quit on the startup error, and the backup shown in the file
+    manager after Revert or resolving conflicts. 🔶 Not done: the sidebar toggle (layout v2 keeps the sidebar fixed).
 
 ## Already at parity
 

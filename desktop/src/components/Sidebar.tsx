@@ -61,7 +61,7 @@ export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct
         </ul>
       </div>
       <div className="side-foot">
-        <div className="svn">
+        <div className="svn" title={svn?.problem}>
           <i style={{ background: svn?.problem ? "var(--orange)" : "var(--green)" }} />
           {svn === undefined ? "Checking svn…" : svn.version ? `svn ${svn.version}` : "svn unavailable"}
         </div>

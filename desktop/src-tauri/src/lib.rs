@@ -76,6 +76,7 @@ pub fn run() {
             products::delete_product,
             products::has_stored_password,
             commands::open_folder,
+            commands::quit_app,
             product_tabs::resolve_conflicts,
             product_tabs::transcript,
             products::product_draft,

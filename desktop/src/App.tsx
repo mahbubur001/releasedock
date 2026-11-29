@@ -145,7 +145,8 @@ export default function App() {
           <button className="btn blue" title="New Release (⌘N)" disabled={products.length === 0} onClick={() => setSelection({ kind: "newRelease", productId: product?.id })}>New Release…</button>
         </Toolbar>
         <div className="content">
-          {error && <div className="pad"><div className="card"><b>Couldn't read ReleaseDock's data.</b><p className="muted selectable">{error}</p></div></div>}
+          {error && <div className="pad"><div className="card"><b>Couldn't read ReleaseDock's data.</b><p className="muted selectable">{error}</p>
+            <div className="actions" style={{ marginTop: 10 }}><button className="btn" onClick={() => api.quit()}>Quit</button></div></div></div>}
           {!error && selection.kind === "overview" && <Overview products={products} releases={releases} onOpenProduct={(id) => setSelection({ kind: "product", id })} onOpenRelease={openRelease} svn={svn} onCheckSvn={() => api.svnStatus().then(setSvn)}
             onStartRelease={startRelease} onAddProduct={() => setSheet({ kind: "add" })} />}
           {!error && selection.kind === "history" && <History releases={releases} products={products} onChanged={reload} onOpenRelease={openRelease} focus={historyFocus} />}
