@@ -145,7 +145,7 @@ export function UpdateWindow() {
           <><span className="spinner" /><span className="muted">Installing…</span><span className="spacer" /></>
         ) : (
           <>
-            <button className="link web" onClick={() => openUrl(`${REPOSITORY}/releases/tag/v${update.version}`)}>View on GitHub ↗</button>
+            <button className="link web" onClick={() => openUrl(`${REPOSITORY}/releases/tag/desktop-v${update.version}`)}>View on GitHub ↗</button>
             <span className="spacer" />
             <button className="btn lg" onClick={() => updatesApi.skip()}>Skip This Version</button>
             <button className="btn lg" onClick={() => updatesApi.later()}>Later</button>
@@ -234,7 +234,7 @@ function Version({ entry, latest }: { entry: VersionNotes; latest: boolean }) {
           <div key={i}>
             {k && <div className={`uw-kind ${k.cls}`}><i>{k.symbol}</i>{k.title.toUpperCase()}</div>}
             {section.items.map((item, j) => (
-              <div className={`uw-item ${k ? "" : "flush"}`} key={j}>{Array.from(item.childNodes).map(inline)}</div>
+              <div className={`uw-item ${k ? "" : "flush"}`} key={j}><span className="uw-text">{Array.from(item.childNodes).map(inline)}</span></div>
             ))}
           </div>
         );

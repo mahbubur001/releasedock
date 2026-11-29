@@ -4,6 +4,10 @@ All notable changes to ReleaseDock are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+### Fixed
+- Release notes in the update window: lines with bold text, code or shortcuts were broken into narrow columns; they now read as normal sentences.
+- **View on GitHub** in the update window opens the desktop release (it pointed to a tag that doesn't exist).
+
 ## [0.4.0-beta.8] - 2026-11-29
 
 ### Added
