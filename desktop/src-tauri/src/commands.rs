@@ -130,37 +130,62 @@ pub async fn svn_status(state: State<'_, AppState>) -> CommandResult<SvnStatus> 
     })
 }
 
+/// The first of `names` found in `folders` (in order), as a data URL.
+fn first_asset(folders: &[std::path::PathBuf], names: &[(&str, &str)]) -> Option<String> {
+    use base64::Engine;
+    folders.iter().find_map(|folder| {
+        names.iter().find_map(|(name, mime)| {
+            std::fs::read(folder.join(name))
+                .ok()
+                .map(|bytes| format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
+        })
+    })
+}
+
+/// Where a product's WordPress.org assets are: its assets folder, then the working copy's `assets/`.
+fn asset_folders(state: &AppState, product_id: &str) -> CommandResult<Vec<std::path::PathBuf>> {
+    let store = state.store.as_ref().map_err(Clone::clone)?;
+    let id = Id::parse(product_id).ok_or("Invalid product id")?;
+    let Some(product) = store.product(id).map_err(|e| e.to_string())? else { return Ok(Vec::new()) };
+    Ok(product
+        .assets_path
+        .iter()
+        .map(std::path::PathBuf::from)
+        .chain(std::iter::once(product.working_copy_dir().join("assets")))
+        .collect())
+}
+
+const ICON_NAMES: [(&str, &str); 7] = [
+    ("icon-256x256.png", "image/png"),
+    ("icon-128x128.png", "image/png"),
+    ("icon-256x256.jpg", "image/jpeg"),
+    ("icon-128x128.jpg", "image/jpeg"),
+    ("icon-256x256.gif", "image/gif"),
+    ("icon-128x128.gif", "image/gif"),
+    ("icon.svg", "image/svg+xml"),
+];
+
+/// The large banner first, as WordPress.org shows it on high-resolution screens.
+const BANNER_NAMES: [(&str, &str); 6] = [
+    ("banner-1544x500.png", "image/png"),
+    ("banner-1544x500.jpg", "image/jpeg"),
+    ("banner-1544x500.gif", "image/gif"),
+    ("banner-772x250.png", "image/png"),
+    ("banner-772x250.jpg", "image/jpeg"),
+    ("banner-772x250.gif", "image/gif"),
+];
+
 /// The product's WordPress.org directory icon as a data URL, from its assets folder or the
 /// working copy's SVN `assets/` folder; None when it has none.
 #[tauri::command]
 pub fn product_icon(state: State<'_, AppState>, product_id: String) -> CommandResult<Option<String>> {
-    use base64::Engine;
-    const NAMES: [(&str, &str); 7] = [
-        ("icon-256x256.png", "image/png"),
-        ("icon-128x128.png", "image/png"),
-        ("icon-256x256.jpg", "image/jpeg"),
-        ("icon-128x128.jpg", "image/jpeg"),
-        ("icon-256x256.gif", "image/gif"),
-        ("icon-128x128.gif", "image/gif"),
-        ("icon.svg", "image/svg+xml"),
-    ];
-    let store = state.store.as_ref().map_err(Clone::clone)?;
-    let id = Id::parse(&product_id).ok_or("Invalid product id")?;
-    let Some(product) = store.product(id).map_err(|e| e.to_string())? else { return Ok(None) };
-    let folders = product
-        .assets_path
-        .iter()
-        .map(std::path::PathBuf::from)
-        .chain(std::iter::once(product.working_copy_dir().join("assets")));
-    for folder in folders {
-        for (name, mime) in NAMES {
-            if let Ok(bytes) = std::fs::read(folder.join(name)) {
-                let encoded = base64::engine::general_purpose::STANDARD.encode(bytes);
-                return Ok(Some(format!("data:{mime};base64,{encoded}")));
-            }
-        }
-    }
-    Ok(None)
+    Ok(first_asset(&asset_folders(&state, &product_id)?, &ICON_NAMES))
+}
+
+/// The product's WordPress.org banner (shown at the top of the product page), from the same folders.
+#[tauri::command]
+pub fn product_banner(state: State<'_, AppState>, product_id: String) -> CommandResult<Option<String>> {
+    Ok(first_asset(&asset_folders(&state, &product_id)?, &BANNER_NAMES))
 }
 
 /// Debug builds only: `RELEASEDOCK_UI_TEST_RELEASE=<product id>|<source path>|<mode>` makes
@@ -247,4 +272,27 @@ pub fn open_folder(app: tauri::AppHandle, path: String) -> CommandResult<()> {
 #[tauri::command]
 pub fn quit_app(app: tauri::AppHandle) {
     app.exit(0);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_large_banner_wins_and_the_assets_folder_comes_first() {
+        let root = std::env::temp_dir().join(format!("rd-banner-{}", std::process::id()));
+        let (assets, wc) = (root.join("assets-src"), root.join("wc-assets"));
+        std::fs::create_dir_all(&assets).expect("folder");
+        std::fs::create_dir_all(&wc).expect("folder");
+        std::fs::write(wc.join("banner-1544x500.png"), b"wc").expect("write");
+        std::fs::write(assets.join("banner-772x250.jpg"), b"small").expect("write");
+        let folders = vec![assets.clone(), wc.clone()];
+        let found = first_asset(&folders, &BANNER_NAMES).unwrap_or_default();
+        assert!(found.starts_with("data:image/jpeg;base64,"), "{found}");
+        std::fs::write(assets.join("banner-1544x500.png"), b"large").expect("write");
+        let found = first_asset(&folders, &BANNER_NAMES).unwrap_or_default();
+        assert!(found.starts_with("data:image/png;base64,"), "{found}");
+        assert_eq!(first_asset(&[root.join("missing")], &BANNER_NAMES), None);
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

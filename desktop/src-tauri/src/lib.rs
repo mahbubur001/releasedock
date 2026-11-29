@@ -49,6 +49,7 @@ pub fn run() {
             commands::app_info,
             commands::products,
             commands::product_icon,
+            commands::product_banner,
             commands::releases,
             commands::svn_status,
             commands::ui_test_release,

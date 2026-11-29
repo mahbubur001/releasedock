@@ -52,6 +52,14 @@ export function ProductView({ product, releases, tab, onEdit, onBump, onRestore,
   server?: ServerComparison & { checkedAt: number };
   onCheckServer: () => void;
 }) {
+  // The WordPress.org banner on top of the header, as on the plugin's directory page.
+  const [banner, setBanner] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    setBanner(null);
+    api.productBanner(product.id).then((url) => live && setBanner(url), () => {});
+    return () => { live = false; };
+  }, [product]);
   const [stored, setStored] = useState<boolean>();
   const refreshStored = () => productsApi.hasStoredPassword(product.id).then(setStored, () => setStored(undefined));
   // `product` is a new object after every reload, e.g. after Edit saved a new password.
@@ -77,7 +85,8 @@ export function ProductView({ product, releases, tab, onEdit, onBump, onRestore,
   const last = product.lastSuccessfulRelease;
   return (
     <div className="pad">
-      <div className="card">
+      <div className={`card ${banner ? "has-banner" : ""}`}>
+        {banner && <div className="banner"><img src={banner} alt="" /></div>}
         <div className="hero">
           <ProductIcon id={product.id} type={product.type} size={64} />
           <div>

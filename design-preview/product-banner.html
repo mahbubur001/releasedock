@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReleaseDock — Product Banner Preview</title>
+<link rel="stylesheet" href="../desktop/src/styles/app.css">
+<link rel="stylesheet" href="../desktop/src/styles/extra.css">
+<style>
+  body { background: var(--content); color: var(--label); font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; padding: 24px; }
+  .pv { max-width: 980px; margin: 0 auto 36px; }
+  .pv > h1 { font-size: 13px; font-weight: 600; color: var(--label-2); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
+  .pv > p.note { color: var(--label-2); margin-bottom: 12px; max-width: 80ch; line-height: 1.45; }
+  .fake-banner { width: 100%; height: 100%; background: linear-gradient(120deg, #1d3fd6, #6a3fd6 60%, #d63f8c); }
+  .fake-icon { width: 64px; height: 64px; border-radius: 16px; background: #2346e0; display: grid; place-items: center; color: #fff; font-weight: 700; }
+</style>
+</head>
+<body>
+<section class="pv">
+  <h1>Product page header with the WordPress.org banner</h1>
+  <p class="note">banner-1544x500 (or banner-772x250) from the assets folder or the working copy's assets/, no network.
+    Full width, at most 180px high; the icon overlaps its lower edge like the directory page. Without a banner the header
+    stays as it is today.</p>
+  <div class="card has-banner">
+    <div class="banner"><div class="fake-banner"></div></div>
+    <div class="hero">
+      <span class="product-glyph plugin fake-icon" style="margin-top:-30px;position:relative;box-shadow:0 0 0 3px var(--card)">CL</span>
+      <div><h2>Classified Listing – AI-Powered Classified ads &amp; Business Directory</h2>
+        <div class="meta"><span>Plugin · classified-listing</span><span class="tag green">● Live 6.3.1</span></div></div>
+      <div class="big-ver"><div class="v">6.3.1</div></div>
+    </div>
+  </div>
+</section>
+</body>
+</html>

@@ -72,6 +72,8 @@ export const api = {
   appInfo: () => invoke<AppInfo>("app_info"),
   products: () => invoke<Product[]>("products"),
   productIcon: (productId: string) => invoke<string | null>("product_icon", { productId }),
+  /** banner-1544x500 or banner-772x250 from the assets folder or the working copy's assets/. */
+  productBanner: (productId: string) => invoke<string | null>("product_banner", { productId }),
   releases: (productId?: string) => invoke<ReleaseRow[]>("releases", { productId }),
   svnStatus: () => invoke<SvnStatus>("svn_status"),
   uiTestRelease: () => invoke<UiTestRelease | null>("ui_test_release"),
