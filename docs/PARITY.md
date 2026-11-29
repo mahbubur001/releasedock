@@ -37,20 +37,20 @@ Status: ✅ present · 🔶 partial · ❌ missing. Swift paths are under `App/S
 14. ✅ Delete Product (Swift's confirmation and wording; the svn password is removed too), and the Edit… / Delete…
     right-click menu on sidebar products.
 15. ✅ History search (“Version or state”) and a filter chip for each product, with arrow-key selection.
-16. ❌ Overview: drop area and Choose Folder… / Choose ZIP…, a New Release… button on product cards, the empty state
-    “Add your first product”, and Show All links. 🔶 The “Released this week” count uses `createdAt`, not the
-    completion date.
+16. ✅ Overview: drop area with Choose Folder… / Choose ZIP…, New Release… on product cards, “Add your first
+    product”, and “released this week” by completion date. (“Show All” has no target: layout v2 has no Products
+    section; the sidebar lists them.)
 17. 🔶 ⌘N New Release and ⌘1–⌘4 ✅. The “Check for Updates…” menu item is still missing.
 18. ❌ Open With and dropping a package on the Dock icon (document types in Info.plist).
 19. 🔶 Product page: Show in Finder, Copy SVN URL, “Saved in Keychain” status, Build / Assets / GitHub rows,
     history rows you can click, and Restore disabled while a release runs.
 20. ✅ Sidebar badges for releases waiting for approval (New Release) and for recoveries (History).
-21. 🔶 New Release when there are no products: “Add Product…” (the Tauri app shows nothing), and the alert “A
-    release is in progress”.
+21. ✅ New Release with no products shows “Add Product…”; the “A release is in progress” alert guards a running
+    release.
 
 ## Cosmetic
 
-22. Overview headline variants (“Ready to publish.”, “Welcome to ReleaseDock.”), sidebar toggle, svn problem
+22. ✅ Overview headline variants. Still open: sidebar toggle, svn problem
     tooltip, a Quit button on the startup error, and the backup shown in Finder after Revert. (The dry-run result is now shown as a full
     review.)
 

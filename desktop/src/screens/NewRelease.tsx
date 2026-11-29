@@ -36,6 +36,9 @@ interface Props {
   /** A release to continue, from Overview or History (Swift `resume`). */
   resumeId?: string;
   onResumeTaken?: () => void;
+  /** A package from Overview (Swift `pendingSource`). */
+  pendingSource?: string;
+  onPendingTaken?: () => void;
   svnInstalled: boolean;
   onChanged: () => void;
   onViewHistory?: () => void;
@@ -51,7 +54,8 @@ interface Props {
 
 /** Package → Checks → Review → Publish, on the Rust release pipeline. */
 export function NewRelease(props: Props) {
-  const { products, visible, requestedProductId, resumeId, onResumeTaken, svnInstalled, onChanged, autoRun, restore, onRestoreTaken, onBump } = props;
+  const { products, visible, requestedProductId, resumeId, onResumeTaken, pendingSource, onPendingTaken, svnInstalled, onChanged, autoRun, restore, onRestoreTaken, onBump } = props;
+  const [busyAlert, setBusyAlert] = useState(false);
   const [productId, setProductId] = useState(requestedProductId ?? products[0]?.id);
   const product = products.find((p) => p.id === productId);
   const [kind, setKind] = useState<ReleaseKind>("version");
@@ -103,15 +107,22 @@ export function NewRelease(props: Props) {
     return () => { off.then((f) => f()); };
   }, [stage, visible]);
 
+  // Swift `takePendingSource`: a finished release is cleared; one under way is never replaced.
+  useEffect(() => {
+    if (!pendingSource) return;
+    onPendingTaken?.();
+    if (record && TERMINAL.includes(record.state)) reset();
+    else if (record || stage === "running" || stage === "publishing") { setBusyAlert(true); return; }
+    if (requestedProductId) setProductId(requestedProductId);
+    chooseSource(pendingSource);
+  }, [pendingSource]);
+
   // Continue a release from Overview or History (Swift `resume`).
   useEffect(() => {
     if (!resumeId) return;
     onResumeTaken?.();
     if (record?.id === resumeId) return;
-    if (record && !TERMINAL.includes(record.state)) {
-      setError("A release is in progress. Finish or cancel the current release before opening another package.");
-      return;
-    }
+    if (record && !TERMINAL.includes(record.state)) { setBusyAlert(true); return; }
     releases.get(resumeId).then((r) => {
       if (!r) return;
       show(r);
@@ -357,6 +368,15 @@ export function NewRelease(props: Props) {
         <Outcome record={record} onAnother={reset} onViewHistory={props.onViewHistory} />
       )}
 
+      {busyAlert && (
+        <div className="scrim" onClick={() => setBusyAlert(false)}>
+          <div className="card sheet" onClick={(e) => e.stopPropagation()}>
+            <h3>A release is in progress</h3>
+            <p className="muted">Finish or cancel the current release before opening another package.</p>
+            <div className="actions"><button className="btn blue" autoFocus onClick={() => setBusyAlert(false)}>OK</button></div>
+          </div>
+        </div>
+      )}
       {confirmPublish && record && <PublishConfirm record={record} onCancel={() => setConfirmPublish(false)} onPublish={() => publish()} />}
       {askCredentials && product && (
         <Credentials product={product} onClose={() => setAskCredentials(false)}

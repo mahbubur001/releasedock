@@ -40,6 +40,8 @@ export interface ReleaseRow {
   createdAt: number;
   updatedAt: number;
   restoresVersion?: string;
+  /** Milliseconds since 1970, when completed. */
+  completedAt?: number;
   previewChanges?: number;
   checksPassed?: number;
   warnings?: number;

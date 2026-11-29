@@ -45,6 +45,12 @@ export default function App() {
   /** A release to continue in New Release (Swift `AppModel.open(release)`). */
   const [resumeId, setResumeId] = useState<string>();
   const [confirmDelete, setConfirmDelete] = useState<Product>();
+  /** Swift `pendingSource`: a package handed to New Release from Overview (or a drop). */
+  const [pendingSource, setPendingSource] = useState<string>();
+  const startRelease = useCallback((path?: string, productId?: string) => {
+    if (path) setPendingSource(path);
+    setSelection({ kind: "newRelease", productId });
+  }, []);
   const [deleteError, setDeleteError] = useState<string>();
   const openRelease = useCallback((id: string) => { setResumeId(id); setSelection({ kind: "newRelease" }); }, []);
 
@@ -129,17 +135,25 @@ export default function App() {
             {product && <button className="tb-btn" title="Working copy" onClick={() => setTab("files")}><UpdateIcon />Files</button>}
             {product && <button className={`tb-btn ${transcriptOpen ? "on" : ""}`} title="Transcript" onClick={() => setTranscriptOpen((o) => !o)}><TerminalIcon /></button>}
           </div>
-          <button className="btn blue" onClick={() => setSelection({ kind: "newRelease", productId: product?.id })}>New Release…</button>
+          <button className="btn blue" title="New Release (⌘N)" disabled={products.length === 0} onClick={() => setSelection({ kind: "newRelease", productId: product?.id })}>New Release…</button>
         </Toolbar>
         <div className="content">
           {error && <div className="pad"><div className="card"><b>Couldn't read ReleaseDock's data.</b><p className="muted selectable">{error}</p></div></div>}
-          {!error && selection.kind === "overview" && <Overview products={products} releases={releases} onOpenProduct={(id) => setSelection({ kind: "product", id })} onOpenRelease={openRelease} svn={svn} onCheckSvn={() => api.svnStatus().then(setSvn)} />}
+          {!error && selection.kind === "overview" && <Overview products={products} releases={releases} onOpenProduct={(id) => setSelection({ kind: "product", id })} onOpenRelease={openRelease} svn={svn} onCheckSvn={() => api.svnStatus().then(setSvn)}
+            onStartRelease={startRelease} onAddProduct={() => setSheet({ kind: "add" })} />}
           {!error && selection.kind === "history" && <History releases={releases} products={products} onChanged={reload} onOpenRelease={openRelease} />}
           {/* Always mounted: a prepared release survives switching sections (Swift keeps it in AppModel). */}
+          {!error && products.length === 0 && selection.kind === "newRelease" && (
+            <div className="pad"><div className="card empty-card">
+              <b>No products</b><span className="muted">Add a plugin or theme before releasing.</span>
+              <button className="btn blue" onClick={() => setSheet({ kind: "add" })}>Add Product…</button>
+            </div></div>
+          )}
           {!error && products.length > 0 && (
             <NewRelease visible={selection.kind === "newRelease"}
               products={products} requestedProductId={selection.kind === "newRelease" ? selection.productId : undefined}
               resumeId={resumeId} onResumeTaken={() => setResumeId(undefined)}
+              pendingSource={pendingSource} onPendingTaken={() => setPendingSource(undefined)}
               svnInstalled={!!svn?.version} onChanged={reload} onViewHistory={() => setSelection({ kind: "history" })}
               autoRun={autoRun} restore={restoreRun} onRestoreTaken={() => setRestoreRun(undefined)}
               onBump={(p, folder, onApplied) => setBump({ product: p, folder, onApplied })} />

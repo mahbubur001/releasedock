@@ -335,3 +335,10 @@ details.card summary { cursor: default; font-weight: 600; }
 /* Sidebar badges (Swift `Sidebar.badge`). */
 .nav li .badge { margin-left: auto; min-width: 18px; padding: 0 6px; border-radius: 9px; background: var(--fill-2); color: var(--label-2); font-size: 11px; font-weight: 600; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
 .nav li.sel .badge { background: rgba(255, 255, 255, .25); color: #fff; }
+
+/* Overview and New Release empty states (Swift ContentUnavailableView). */
+.empty-card { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 30px; margin-top: 18px; text-align: center; }
+.empty-card b { font-size: 15px; }
+.empty-card .btn { margin-top: 8px; }
+.drop.compact { padding: 14px 18px; }
+.prod-card .btn { flex: none; }
