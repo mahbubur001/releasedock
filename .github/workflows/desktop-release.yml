@@ -7,9 +7,11 @@
 # Tauri updater key and checked against the app's public key before anything is published.
 #
 # Without "Publish", this is a test build: the installers are kept as workflow artifacts for a few
-# days and nothing else changes. With "Publish", it creates the pre-release desktop-vX.Y.Z (the
-# Swift app's v* tags and its Sparkle appcast are never touched) and commits
-# updates/desktop/latest-beta.json and updates/desktop/releases.json to main.
+# days and nothing else changes. With "Publish", it creates the release desktop-vX.Y.Z (the Swift
+# app's v* tags and its Sparkle appcast are never touched) and commits the feed to main:
+#   X.Y.Z-beta.N  a pre-release; updates/desktop/latest-beta.json
+#   X.Y.Z         a normal release; updates/desktop/latest.json and latest-beta.json (betas move up)
+# Both also update updates/desktop/releases.json.
 #
 # One-time setup (see docs/HANDOFF.md):
 #   secret   TAURI_SIGNING_PRIVATE_KEY           contents of the updater private key file
@@ -21,14 +23,14 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version, e.g. 0.4.0-beta.1 (must be newer than the last desktop release)"
+        description: "Version, e.g. 0.4.0-beta.1 or 0.4.0 (must be newer than the last desktop release)"
         required: true
       notes:
         description: "Release notes, used when CHANGELOG.md has no section for the version"
         required: false
         default: "See the ReleaseDock changelog for details."
       publish:
-        description: "Publish the pre-release and update the beta feed (off = test build only)"
+        description: "Publish the release and update the feed (off = test build only)"
         type: boolean
         default: false
 
@@ -73,7 +75,10 @@ jobs:
             echo "::warning::No updater key is set up: this test build is unsigned and has updates turned off"
             echo "signed=false" >> "$GITHUB_OUTPUT"
           fi
-          [[ "$VERSION" == *-beta.* ]] || { echo "::error::Desktop builds are beta pre-releases until Phase 6: use X.Y.Z-beta.N"; exit 1; }
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]] || { echo "::error::Use X.Y.Z-beta.N (beta) or X.Y.Z (stable)"; exit 1; }
+          if [[ "$VERSION" != *-* ]] && ! grep -qF "## [$VERSION]" CHANGELOG.md; then
+            echo "::error::A stable release needs a ## [$VERSION] section in CHANGELOG.md"; exit 1
+          fi
           python3 scripts/desktop-feed.py check-version "$VERSION"
           TAG="desktop-v$VERSION"
           if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null || gh release view "$TAG" >/dev/null 2>&1; then
@@ -207,7 +212,7 @@ jobs:
           "$RUNNER_TEMP/venv/bin/python" scripts/desktop-feed.py verify "$PUBKEY" \
             "$A/$P-macos-universal.app.tar.gz" "$A/$P-windows-x64-setup.exe" "$A/$P-linux-x86_64.AppImage"
 
-      - name: Publish pre-release and beta feed
+      - name: Publish release and feed
         if: inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -219,15 +224,20 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           python3 scripts/desktop-feed.py notes "$VERSION" "$NOTES" > "$RUNNER_TEMP/notes.md"
+          if [[ "$VERSION" == *-* ]]; then
+            CHANNEL=beta; KIND=(--prerelease); TITLE="ReleaseDock $VERSION (desktop beta)"
+          else
+            CHANNEL=stable; KIND=(--latest); TITLE="ReleaseDock $VERSION"
+          fi
 
           git tag -a "$TAG" -m "ReleaseDock $VERSION (desktop)"
           git push -q origin "$TAG"
           # Installers and updater archives; the .sig files live in the feed, not the release.
-          find "$A" -type f ! -name '*.sig' -print0 | xargs -0 gh release create "$TAG" --verify-tag --prerelease \
-            --title "ReleaseDock $VERSION (desktop beta)" --notes-file "$RUNNER_TEMP/notes.md"
+          find "$A" -type f ! -name '*.sig' -print0 | xargs -0 gh release create "$TAG" --verify-tag "${KIND[@]}" \
+            --title "$TITLE" --notes-file "$RUNNER_TEMP/notes.md"
 
           # The feed is written last, so it never points at assets that are not there yet.
-          "$RUNNER_TEMP/venv/bin/python" scripts/desktop-feed.py publish --version "$VERSION" --channel beta \
+          "$RUNNER_TEMP/venv/bin/python" scripts/desktop-feed.py publish --version "$VERSION" --channel "$CHANNEL" \
             --assets "$A" --pubkey "$PUBKEY" --notes "$NOTES" --repo "$GITHUB_REPOSITORY"
           git add updates/desktop
           git commit -q -m "Update desktop feed: ReleaseDock $VERSION"

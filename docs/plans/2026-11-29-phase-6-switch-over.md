@@ -1,6 +1,6 @@
 # Phase 6: moving Mac users from the Swift app to the Tauri app
 
-Status 2026-11-29: **prepared, not started.** Nothing here has been published. Every public step needs the
+Status 2026-11-29: **option A chosen; workflow ready, Swift notice in preview.** Nothing here has been published. Every public step needs the
 user's explicit go-ahead.
 
 ## What "switch-over" means
@@ -28,6 +28,7 @@ so nothing has to be imported (the plan's "import" step is not needed).
 | Bundle identifier | `com.releasedock.app` (`project.yml`) | `com.releasedock.desktop` (`tauri.conf.json`) | Two different apps to macOS: both can be installed side by side; a Sparkle swap would replace one with a differently identified app |
 | Signing | ad-hoc (`scripts/build-adhoc.sh`) + Sparkle EdDSA on the zip | ad-hoc (`signingIdentity: "-"`) + Tauri updater key | No Developer ID on either side; Gatekeeper warns on first launch of a downloaded copy |
 | Updater | Sparkle 2, `SUPublicEDKey` in Info.plist | Tauri updater, minisign key | Sparkle refuses an update that "wouldn't be able to verify future updates" (Sparkle docs, "Upgrading to Sparkle 1.11"); the Tauri bundle has no `SUPublicEDKey` |
+| App name | `ReleaseDock.app` | `ReleaseDock.app` | Dragging the new app from its .dmg into Applications asks "Replace?" and swaps the old app out: the migration path. (The user's own Mac already runs the new app from /Applications.) |
 | Keychain items | created by the Swift app | read by the Tauri app (same service/account) | macOS may ask once whether the new app may use each saved password (different code signature). To confirm on the user's Mac |
 
 Not confirmed by the documentation: whether Sparkle 2 rejects an update whose bundle identifier differs.
@@ -58,11 +59,9 @@ the old app.
 
 ## Steps for option A, once the prerequisites are met
 
-1. Publish stable `desktop-v0.4.0`. The workflow needs a change first: it refuses any version without
-   `-beta.N` (`desktop-release.yml` line 76) and always passes `--prerelease` and `--channel beta`.
-   `scripts/desktop-feed.py` already supports `--channel stable` (writes `latest.json`). For `X.Y.Z`
-   versions: no `--prerelease`, `--channel stable`, title without "(desktop beta)". Beta builds keep
-   following `latest-beta.json`, which should then also list the stable version so betas move up to it.
-2. HTML preview of the Swift announcement window in `design-preview/`; user approves the text.
+1. ~~Workflow change~~ **Done:** `X.Y.Z` publishes a normal (latest) GitHub release and writes both
+   `latest.json` and `latest-beta.json`, so beta users move up too; it needs a `## [X.Y.Z]` CHANGELOG section.
+   Then publish stable `desktop-v0.4.0` (user's go-ahead).
+2. HTML preview of the Swift announcement window: `design-preview/swift-new-app-notice.html`, waiting for approval.
 3. Build the window in `App/`, add the 0.3.1 CHANGELOG section, release via `release.yml`.
 4. After a few weeks: stop publishing Swift updates; keep the appcast in place so old copies keep working.

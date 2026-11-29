@@ -194,10 +194,12 @@ def publish(args):
         "pub_date": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "platforms": platforms,
     }
-    feed = "latest-beta.json" if args.channel == "beta" else "latest.json"
-    with open(os.path.join(FEED_DIR, feed), "w") as f:
-        json.dump(latest, f, indent=2)
-        f.write("\n")
+    # A stable release goes to both feeds, so beta users move up to it too.
+    feeds = ["latest-beta.json"] if args.channel == "beta" else ["latest.json", "latest-beta.json"]
+    for feed in feeds:
+        with open(os.path.join(FEED_DIR, feed), "w") as f:
+            json.dump(latest, f, indent=2)
+            f.write("\n")
 
     history = [r for r in load_history() if r["version"] != args.version]
     history.append({
@@ -211,7 +213,7 @@ def publish(args):
     with open(os.path.join(FEED_DIR, "releases.json"), "w") as f:
         json.dump(history, f, indent=2)
         f.write("\n")
-    print(f"Wrote updates/desktop/{feed} and updates/desktop/releases.json for {args.version}")
+    print(f"Wrote updates/desktop/{' and '.join(feeds)} and releases.json for {args.version}")
 
 
 def main():
