@@ -6,6 +6,15 @@
     <description>ReleaseDock updates</description>
     <language>en</language>
     <item>
+      <title>Version 0.3.1</title>
+      <pubDate>Sun, 29 Nov 2026 12:47:22 GMT</pubDate>
+      <sparkle:version>10</sparkle:version>
+      <sparkle:shortVersionString>0.3.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[<p>The last update of the Mac-only app.</p><h3>Added</h3><ul><li><b>The new ReleaseDock is ready:</b> a window on launch (at most once a day) about ReleaseDock 0.4, the new app for Mac, Windows and Linux, with the three steps to switch. It uses the same products, release history and saved passwords. <b>Get the New ReleaseDock…</b> in the ReleaseDock menu opens it any time.</li></ul>]]></description>
+      <enclosure url="https://github.com/mahbubur001/releasedock/releases/download/v0.3.1/ReleaseDock-0.3.1.zip" length="4608290" type="application/octet-stream" sparkle:edSignature="LNBG8uOUuFBXP9u79uNeuo29yh7ehiSbyrjUpwivfzkdMxFuwrXUMmdDOhAkHardu5ZALoNSm4QYXtu9VgBoDQ=="/>
+    </item>
+    <item>
       <title>Version 0.3.0</title>
       <pubDate>Thu, 26 Nov 2026 08:37:49 GMT</pubDate>
       <sparkle:version>9</sparkle:version>
