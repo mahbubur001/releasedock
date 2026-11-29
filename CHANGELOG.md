@@ -4,6 +4,8 @@ All notable changes to ReleaseDock are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+## [0.4.0-beta.2] - 2026-11-29
+
 ### Added
 - A **Working Copy** section on each product's page: the checked-out revision, Clean or the number of local changes (with the file list), and Update and Revert right there.
 - ReleaseDock checks whether WordPress.org has changes your working copy doesn't have yet (one read-only `svn info` on launch and when you press ↻). The product shows “↓ Newer changes on WordPress.org” and a ↓ in the sidebar; Update brings them in. Commits by other plugins in the shared repository don't count.
