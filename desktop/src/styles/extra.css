@@ -401,3 +401,23 @@ button.guidance { border: 0; background: transparent; color: var(--blue); paddin
 .card.has-banner .hero { align-items: flex-end; }
 .card.has-banner .hero > .product-icon, .card.has-banner .hero > .product-glyph {
   margin-top: -30px; position: relative; box-shadow: 0 0 0 3px var(--card), 0 2px 8px rgba(0,0,0,.25); }
+
+/* Releases tab: compare (beta 8). */
+.row-actions { white-space: nowrap; }
+.row-actions .link { margin-right: 10px; }
+.compare-sheet { width: min(680px, 92vw); }
+.compare-list { max-height: 50vh; overflow: auto; margin-top: 8px; }
+
+/* Review diff: light syntax colouring (beta 8). */
+.diffbox .hl-c { color: var(--label-2); font-style: italic; }
+.diffbox .hl-s { color: #c4422b; }
+.diffbox .hl-n { color: #1c62c9; }
+.diffbox .hl-k { color: #9b2393; font-weight: 600; }
+.diffbox .hl-v { color: #3e7d8c; }
+.diffbox .hl-h { font-weight: 700; }
+@media (prefers-color-scheme: dark) {
+  .diffbox .hl-s { color: #fc6a5d; }
+  .diffbox .hl-n { color: #d0bf69; }
+  .diffbox .hl-k { color: #fc5fa3; }
+  .diffbox .hl-v { color: #67b7a4; }
+}

@@ -73,5 +73,8 @@ Built for beta.5 (preview `design-preview/beta5-gaps.html`):
 3. Preview incoming changes before Update (P2 #12).
 4. Sidebar: local-changes count and a red state for unreachable / login failed (P1 #1).
 
-Later: Releases tab Compare with trunk / previous and Open in Trac (P1 #4); Test Login (P2 #18); ⌘R and
-⌥⌘U; Vacuum (P2 #19); syntax-coloured review diff (P2 #14); rename detection (P2 #15).
+Built for beta.8: Releases tab Compare with trunk / previous and Trac links (P1 #4); Free Space / vacuum
+(P2 #19); ⌘R and ⌥⌘U; syntax-coloured review diff (P2 #14).
+Not built: **Test Login** (P2 #18). WordPress.org SVN lets anyone read anonymously and only checks the password
+on a commit, so there is no read-only way to test it; a wrong password is reported at the first commit, which
+then asks again. Rename detection (P2 #15) stays for later.

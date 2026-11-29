@@ -319,3 +319,46 @@ async fn cancelling_stops_a_running_svn_command() {
         Err(other) => panic!("expected cancellation, got {other:?}"),
     }
 }
+
+#[tokio::test]
+async fn compares_a_tag_with_trunk_and_vacuums() {
+    let Some(repo) = LocalSvnRepository::new_or_skip() else {
+        return;
+    };
+    repo.create_plugin("sample-plugin", Some("1.0.0"), "Sample Plugin")
+        .unwrap();
+    let work = TempDir::new();
+    let svn = service();
+    let base = format!("{}/sample-plugin", repo.url());
+    let (tag, trunk_url) = (format!("{base}/tags/1.0.0"), format!("{base}/trunk"));
+    assert!(
+        svn.diff_summary(&tag, &trunk_url).await.unwrap().is_empty(),
+        "the tag is a copy of trunk"
+    );
+
+    let wc = work.path("wc");
+    svn.checkout(&trunk_url, &wc, SvnDepth::Infinity).await.unwrap();
+    std::fs::write(wc.join("readme.txt"), "changed\n").unwrap();
+    std::fs::write(wc.join("new.php"), "<?php\n").unwrap();
+    svn.add(&[wc.join("new.php")]).await.unwrap();
+    svn.commit(std::slice::from_ref(&wc), "Change trunk", None)
+        .await
+        .unwrap();
+
+    let mut summary: Vec<(String, SvnItemStatus)> = svn
+        .diff_summary(&tag, &trunk_url)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|e| (e.path, e.item))
+        .collect();
+    summary.sort_by(|a, b| a.0.cmp(&b.0));
+    assert_eq!(
+        summary,
+        [
+            ("new.php".to_owned(), SvnItemStatus::Added),
+            ("readme.txt".to_owned(), SvnItemStatus::Modified)
+        ]
+    );
+    svn.vacuum(&wc).await.unwrap();
+}

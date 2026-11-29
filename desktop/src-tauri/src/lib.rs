@@ -83,6 +83,8 @@ pub fn run() {
             product_tabs::activity_status,
             product_tabs::mark_activity_read,
             product_tabs::incoming_changes,
+            product_tabs::compare_versions,
+            product_tabs::vacuum_working_copy,
             commands::reveal_path,
             products::delete_product,
             products::has_stored_password,

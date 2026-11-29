@@ -41,6 +41,10 @@ pub trait SvnServicing: Send + Sync {
     async fn copy(&self, source: &Path, destination: &Path) -> Result<(), SvnError>;
     async fn revert(&self, path: &Path) -> Result<(), SvnError>;
     async fn cleanup(&self, path: &Path) -> Result<(), SvnError>;
+    /// The files that differ between two URLs (`svn diff --summarize`), relative to `old_url`.
+    async fn diff_summary(&self, old_url: &str, new_url: &str) -> Result<Vec<SvnDiffSummaryEntry>, SvnError>;
+    /// `svn cleanup --vacuum-pristines`: frees space taken by pristine copies nothing uses any more.
+    async fn vacuum(&self, path: &Path) -> Result<(), SvnError>;
     /// `svn relocate`: points the working copy at the same repository under a new URL.
     async fn relocate(&self, path: &Path, to_url: &str) -> Result<(), SvnError>;
     /// Marks conflicts as resolved with the given choice.
@@ -348,6 +352,33 @@ impl SvnService {
             .collect()
     }
 
+    pub fn parse_diff_summary(root: &XmlElement, old_url: &str) -> Vec<SvnDiffSummaryEntry> {
+        let base = old_url.trim_end_matches('/');
+        root.descendants("path")
+            .into_iter()
+            .map(|p| {
+                let full = p.trimmed_text();
+                let path = full
+                    .strip_prefix(base)
+                    .unwrap_or(full)
+                    .trim_start_matches('/')
+                    .to_owned();
+                SvnDiffSummaryEntry {
+                    path,
+                    item: p
+                        .attribute("item")
+                        .and_then(SvnItemStatus::from_raw)
+                        .unwrap_or(SvnItemStatus::Modified),
+                    kind: p
+                        .attribute("kind")
+                        .and_then(SvnNodeKind::from_raw)
+                        .unwrap_or(SvnNodeKind::Unknown),
+                }
+            })
+            .filter(|e| !e.path.is_empty())
+            .collect()
+    }
+
     pub fn parse_list(root: &XmlElement) -> Vec<SvnListEntry> {
         root.descendants("entry")
             .into_iter()
@@ -644,6 +675,28 @@ impl SvnServicing for SvnService {
         Ok(())
     }
 
+    async fn diff_summary(&self, old_url: &str, new_url: &str) -> Result<Vec<SvnDiffSummaryEntry>, SvnError> {
+        let args = vec![
+            "diff".into(),
+            "--summarize".into(),
+            "--xml".into(),
+            Self::target(old_url),
+            Self::target(new_url),
+        ];
+        let result = self.svn(args).await?;
+        Ok(Self::parse_diff_summary(&Self::xml(&result)?, old_url))
+    }
+
+    async fn vacuum(&self, path: &Path) -> Result<(), SvnError> {
+        self.svn(vec![
+            "cleanup".into(),
+            "--vacuum-pristines".into(),
+            Self::path_target(path),
+        ])
+        .await?;
+        Ok(())
+    }
+
     async fn relocate(&self, path: &Path, to_url: &str) -> Result<(), SvnError> {
         self.svn(vec!["relocate".into(), Self::target(to_url), Self::path_target(path)])
             .await?;
@@ -758,6 +811,28 @@ impl SvnServicing for SvnService {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn diff_summary_paths_are_relative_to_the_old_url() {
+        let xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<diff><paths>
+<path item="modified" props="none" kind="file">https://plugins.svn.wordpress.org/x/tags/1.0.0/readme.txt</path>
+<path item="added" props="none" kind="dir">https://plugins.svn.wordpress.org/x/tags/1.0.0/includes</path>
+<path item="deleted" props="none" kind="file">https://plugins.svn.wordpress.org/x/tags/1.0.0/old.php</path>
+</paths></diff>"#;
+        let root = XmlElement::parse(xml.as_bytes()).expect("xml");
+        let entries = SvnService::parse_diff_summary(&root, "https://plugins.svn.wordpress.org/x/tags/1.0.0/");
+        let summary: Vec<(&str, SvnItemStatus, SvnNodeKind)> =
+            entries.iter().map(|e| (e.path.as_str(), e.item, e.kind)).collect();
+        assert_eq!(
+            summary,
+            vec![
+                ("readme.txt", SvnItemStatus::Modified, SvnNodeKind::File),
+                ("includes", SvnItemStatus::Added, SvnNodeKind::Dir),
+                ("old.php", SvnItemStatus::Deleted, SvnNodeKind::File),
+            ]
+        );
+    }
 
     #[test]
     fn scheme_and_host_like_foundation_url() {

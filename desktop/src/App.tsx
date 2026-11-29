@@ -74,6 +74,11 @@ export default function App() {
     productTabs.activityStatus(id).then((s) => setUnread((old) => ({ ...old, [id]: s.unread.length })), () => {});
   }, []);
   const checkProduct = useCallback((id: string) => { checkServer(id); checkLocal(id); checkActivity(id); }, [checkServer, checkLocal, checkActivity]);
+  // For the ⌘R shortcut, which is registered once.
+  const selectionRef = useRef(selection);
+  selectionRef.current = selection;
+  const checkProductRef = useRef(checkProduct);
+  checkProductRef.current = checkProduct;
   const productIds = products.map((p) => p.id).join(",");
   useEffect(() => {
     const ids = productIds.split(",").filter(Boolean);
@@ -124,7 +129,17 @@ export default function App() {
     // Swift's menu shortcuts (Ctrl elsewhere): ⇧⌘N adds a product, ⌘N opens New Release,
     // ⌘1–⌘4 pick Overview, Products, New Release and History.
     const onKey = (e: KeyboardEvent) => {
+      // ⌥⌘U: Update the working copy of the product on screen (research shortcut list).
+      if ((e.metaKey || e.ctrlKey) && e.altKey && !e.shiftKey && e.code === "KeyU") {
+        e.preventDefault(); window.dispatchEvent(new Event("rd-update-working-copy")); return;
+      }
       if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+      // ⌘R: refresh everything on screen, including the server checks.
+      if (e.key.toLowerCase() === "r" && !e.shiftKey) {
+        e.preventDefault(); reload(); window.dispatchEvent(new Event("rd-refresh"));
+        if (selectionRef.current.kind === "product") checkProductRef.current(selectionRef.current.id);
+        return;
+      }
       const key = e.key.toLowerCase();
       if (key === "n" && e.shiftKey) { e.preventDefault(); setSheet((s) => s ?? { kind: "add" }); return; }
       if (e.shiftKey) return;

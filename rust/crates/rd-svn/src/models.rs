@@ -140,6 +140,14 @@ impl SvnStatusEntry {
 }
 
 /// `svn resolve --accept` choices ReleaseDock uses.
+/// One path from `svn diff --summarize --xml OLD NEW`, relative to OLD.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SvnDiffSummaryEntry {
+    pub path: String,
+    pub item: rd_model::SvnItemStatus,
+    pub kind: SvnNodeKind,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SvnConflictChoice {
     /// Replace with the local version, dropping the server's change.

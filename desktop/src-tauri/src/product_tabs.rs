@@ -472,3 +472,69 @@ mod activity_tests {
         );
     }
 }
+
+// MARK: Compare versions (research P1 #4) and Vacuum (P2 #19)
+
+/// `trunk` or a tag's version → its URL under the product; None for anything that isn't one.
+fn version_url(base: &str, which: &str) -> Option<String> {
+    let base = base.trim_end_matches('/');
+    if which == "trunk" {
+        return Some(format!("{base}/trunk"));
+    }
+    let valid = !which.is_empty() && !which.contains(['/', '\\', '@']) && which != "." && which != "..";
+    valid.then(|| format!("{base}/tags/{which}"))
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VersionChange {
+    path: String,
+    status: rd_model::SvnItemStatus,
+    is_directory: bool,
+}
+
+/// The files that differ between two released versions (or a version and trunk), from the server.
+#[tauri::command]
+pub async fn compare_versions(state: State<'_, AppState>, product_id: String, from: String, to: String) -> Result<Vec<VersionChange>> {
+    let product = product(&state, &product_id)?;
+    let old = version_url(&product.svn_repository_url, &from).ok_or("Choose a released version or trunk.")?;
+    let new = version_url(&product.svn_repository_url, &to).ok_or("Choose a released version or trunk.")?;
+    let entries = state
+        .svn
+        .diff_summary(&old, &new)
+        .await
+        .map_err(|e| CommandError::from(rd_pipeline::ReleaseError::Svn(e)))?;
+    let mut changes: Vec<VersionChange> = entries
+        .into_iter()
+        .map(|e| VersionChange { path: e.path, status: e.item, is_directory: e.kind == rd_svn::SvnNodeKind::Dir })
+        .collect();
+    changes.sort_by(|a, b| a.path.cmp(&b.path));
+    Ok(changes)
+}
+
+/// Frees disk space held by pristine copies no file uses any more (`svn cleanup --vacuum-pristines`).
+#[tauri::command]
+pub async fn vacuum_working_copy(state: State<'_, AppState>, product_id: String) -> Result<()> {
+    let product = product(&state, &product_id)?;
+    state
+        .svn
+        .vacuum(&product.working_copy_dir())
+        .await
+        .map_err(|e| CommandError::from(rd_pipeline::ReleaseError::Svn(e)))
+}
+
+#[cfg(test)]
+mod compare_tests {
+    use super::version_url;
+
+    #[test]
+    fn only_trunk_and_plain_versions_make_urls() {
+        let base = "https://plugins.svn.wordpress.org/x/";
+        assert_eq!(version_url(base, "trunk").as_deref(), Some("https://plugins.svn.wordpress.org/x/trunk"));
+        assert_eq!(version_url(base, "6.3.1").as_deref(), Some("https://plugins.svn.wordpress.org/x/tags/6.3.1"));
+        assert_eq!(version_url(base, "../y"), None);
+        assert_eq!(version_url(base, ".."), None);
+        assert_eq!(version_url(base, "1.0@3"), None);
+        assert_eq!(version_url(base, ""), None);
+    }
+}

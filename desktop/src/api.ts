@@ -276,6 +276,18 @@ export interface ServerComparison {
   problemKind?: string;
 }
 
+export interface VersionChange {
+  path: string;
+  status: string;
+  isDirectory: boolean;
+}
+
+/** WordPress.org Trac for a product's SVN URL (plugins.trac / themes.trac), if it is on WordPress.org. */
+export function tracBase(svnUrl: string): { host: string; slug: string } | undefined {
+  const m = /^https?:\/\/(plugins|themes)\.svn\.wordpress\.org\/([^/?#]+)/i.exec(svnUrl);
+  return m ? { host: `https://${m[1].toLowerCase()}.trac.wordpress.org`, slug: m[2] } : undefined;
+}
+
 export interface IncomingChange {
   path: string;
   status: string;
@@ -315,6 +327,10 @@ export const productTabs = {
   /** Unread commits (not by ReleaseDock, newer than the last seen); also notifies about new ones. */
   activityStatus: (productId: string) => invoke<{ seen: number; unread: number[] }>("activity_status", { productId }),
   markActivityRead: (productId: string, revision: number) => invoke<void>("mark_activity_read", { productId, revision }),
+  /** Files that differ between two versions ("trunk" or a tag's version), read from the server. */
+  compareVersions: (productId: string, from: string, to: string) => invoke<VersionChange[]>("compare_versions", { productId, from, to }),
+  /** `svn cleanup --vacuum-pristines`. */
+  vacuum: (productId: string) => invoke<void>("vacuum_working_copy", { productId }),
   /** What Update would bring (`svn status --show-updates`). */
   incoming: (productId: string) => invoke<IncomingChange[]>("incoming_changes", { productId }),
   compareWithServer: (productId: string) => invoke<ServerComparison>("compare_working_copy_with_server", { productId }),

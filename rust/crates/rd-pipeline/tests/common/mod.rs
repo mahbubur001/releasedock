@@ -586,6 +586,12 @@ impl SvnServicing for FaultInjectingSvn {
     async fn cleanup(&self, path: &Path) -> Result<(), SvnError> {
         self.base.cleanup(path).await
     }
+    async fn diff_summary(&self, old_url: &str, new_url: &str) -> Result<Vec<rd_svn::SvnDiffSummaryEntry>, SvnError> {
+        self.base.diff_summary(old_url, new_url).await
+    }
+    async fn vacuum(&self, path: &Path) -> Result<(), SvnError> {
+        self.base.vacuum(path).await
+    }
     async fn relocate(&self, path: &Path, to_url: &str) -> Result<(), SvnError> {
         self.base.relocate(path, to_url).await
     }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { ActivityEntry, api, errorText, IncomingChange, Product, productTabs, ServerComparison, svnKind, TagRow, WorkingCopyChange, WorkingCopyState } from "../api";
+import { ActivityEntry, api, errorText, IncomingChange, Product, productTabs, ServerComparison, svnKind, TagRow, tracBase, VersionChange, WorkingCopyChange, WorkingCopyState } from "../api";
+import { openUrl } from "@tauri-apps/plugin-opener";
 
 /** Loads `load()` when `key` changes; returns [data, error, reload]. */
 function useLoad<T>(load: () => Promise<T>, key: string): [T | undefined, string | undefined, () => void] {
@@ -88,19 +89,26 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "
 /** Every released version (tags/), with the Stable tag marked. */
 export function ReleasesTab({ product }: { product: Product }) {
   const [data, error] = useLoad(() => productTabs.releasedVersions(product.id), product.id);
+  const [comparing, setComparing] = useState<{ from: string; to: string }>();
   if (error) return <Problem text={error} />;
   if (!data) return <Loading text="Listing tags…" />;
+  const trac = tracBase(product.svnRepositoryURL);
   return (
     <div className="tbl-wrap" style={{ paddingTop: 10 }}>
       <table className="table">
-        <thead><tr><th>Version</th><th>Released</th><th>Revision</th><th>By</th></tr></thead>
+        <thead><tr><th>Version</th><th>Released</th><th>Revision</th><th>By</th><th>Compare</th></tr></thead>
         <tbody>
-          {data.tags.map((t: TagRow) => (
+          {data.tags.map((t: TagRow, i: number) => (
             <tr key={t.version}>
               <td><b>{t.version}</b> {t.version === data.stableTag && <span className="tag green">Stable</span>}</td>
               <td>{t.date ? dateFormat.format(t.date) : ""}</td>
               <td className="num">{t.revision ? `r${t.revision}` : ""}</td>
               <td>{t.author ?? ""} {t.byReleaseDock && <span className="tag blue">ReleaseDock</span>}</td>
+              <td className="row-actions">
+                <button className="link" title={`What changed in trunk since ${t.version}`} onClick={() => setComparing({ from: t.version, to: "trunk" })}>With Trunk</button>
+                {data.tags[i + 1] && <button className="link" title={`What changed from ${data.tags[i + 1].version} to ${t.version}`} onClick={() => setComparing({ from: data.tags[i + 1].version, to: t.version })}>With {data.tags[i + 1].version}</button>}
+                {trac && <button className="link web" title="Browse this version on WordPress.org Trac" onClick={() => openUrl(`${trac.host}/browser/${trac.slug}/tags/${t.version}`)}>Trac ↗</button>}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -108,6 +116,7 @@ export function ReleasesTab({ product }: { product: Product }) {
       <p className="faint" style={{ fontSize: 11.5, margin: "10px 10px 24px" }}>
         {data.tags.length} versions in tags/, newest first (PHP version_compare). Stable tag from trunk/readme.txt: {data.stableTag ?? "not set"}.
       </p>
+      {comparing && <CompareSheet product={product} from={comparing.from} to={comparing.to} onClose={() => setComparing(undefined)} />}
     </div>
   );
 }
@@ -144,7 +153,8 @@ function useWorkingCopy(product: Product, onChanged: () => void, onEdit?: () => 
     setBusy(label); setMessage(undefined);
     try {
       const result = await action();
-      if (typeof result === "string") { setMessage(`Backed up to ${result}`); api.reveal(result).catch(() => {}); }
+      if (result === "vacuumed") setMessage("Freed the space taken by unused pristine copies.");
+      else if (typeof result === "string") { setMessage(`Backed up to ${result}`); api.reveal(result).catch(() => {}); }
       if (result && typeof result === "object" && "changes" in result) {
         const next = result as WorkingCopyState;
         setState((old) => ({ ...next, folderExists: old?.folderExists ?? true })); setLoadError(undefined);
@@ -228,7 +238,16 @@ function useWorkingCopy(product: Product, onChanged: () => void, onEdit?: () => 
     </>
   );
 
-  return { state, loadError, busy, message, problem, actions, conflictCard, sheets, load };
+  // ⌘R refreshes and ⌥⌘U updates the working copy of the product on screen (App.tsx sends these).
+  useEffect(() => {
+    const refresh = () => { load(); };
+    const updateNow = () => { if (!busy) update(); };
+    window.addEventListener("rd-refresh", refresh);
+    window.addEventListener("rd-update-working-copy", updateNow);
+    return () => { window.removeEventListener("rd-refresh", refresh); window.removeEventListener("rd-update-working-copy", updateNow); };
+  });
+
+  return { state, loadError, busy, message, problem, actions, conflictCard, sheets, load, run };
 }
 
 function ChangesTable({ changes }: { changes: WorkingCopyChange[] }) {
@@ -303,7 +322,9 @@ export function WorkingCopySection({ product, onChanged, onEdit, server, onCheck
   return (
     <>
       <div className="h-sec" style={{ marginTop: 14 }}>Working Copy<span style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
-        <button className="btn sm" title="Refresh the status" disabled={!!wc.busy} onClick={() => { wc.load(); onCheckServer(); }}>↻</button></span></div>
+        {state?.exists && <button className="btn sm" title="svn cleanup --vacuum-pristines: removes stored copies of file versions nothing uses any more. Your files don't change."
+          disabled={!!wc.busy} onClick={() => wc.run("Freeing Space", () => productTabs.vacuum(product.id).then(() => "vacuumed"), "Could not free space")}>Free Space</button>}
+        <button className="btn sm" title="Refresh the status (⌘R)" disabled={!!wc.busy} onClick={() => { wc.load(); onCheckServer(); }}>↻</button></span></div>
       {problem}
       {!state && loadError && !problem && <div className="card problem"><p className="selectable">{loadError.text}</p></div>}
       {(state || !loadError) && (
@@ -434,6 +455,55 @@ function ConflictSheet({ product, conflicts, onClose, onResolved }: {
         {error && <p className="problem-text selectable">{error}</p>}
         <div className="actions"><button className="btn" onClick={onClose}>Cancel</button>
           <button className="btn blue" disabled={working} onClick={resolve}>{working ? "Resolving…" : "Resolve"}</button></div>
+      </div>
+    </div>
+  );
+}
+
+/** Research P1 #4: the files that differ between two versions; the full diff opens on Trac. */
+function CompareSheet({ product, from, to, onClose }: { product: Product; from: string; to: string; onClose: () => void }) {
+  const [changes, setChanges] = useState<VersionChange[]>();
+  const [error, setError] = useState<string>();
+  useEffect(() => {
+    let live = true;
+    productTabs.compareVersions(product.id, from, to).then((c) => live && setChanges(c), (e) => live && setError(errorText(e)));
+    return () => { live = false; };
+  }, [product.id, from, to]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  const trac = tracBase(product.svnRepositoryURL);
+  const path = (v: string) => encodeURIComponent(`/${trac?.slug}/${v === "trunk" ? "trunk" : `tags/${v}`}`);
+  const files = changes?.filter((c) => !c.isDirectory) ?? [];
+  return (
+    <div className="scrim" onClick={onClose}>
+      <div className="card sheet compare-sheet" onClick={(e) => e.stopPropagation()}>
+        <h3>{from} → {to}</h3>
+        {!changes && !error && <p className="progress-head"><span className="spinner" />Comparing on the server…</p>}
+        {error && <p className="selectable" style={{ color: "var(--red)" }}>{error}</p>}
+        {changes && (files.length === 0
+          ? <p className="muted">No file differences.</p>
+          : <>
+            <p className="muted">{files.length} file{files.length === 1 ? "" : "s"} differ.</p>
+            <div className="compare-list">
+              <table className="table">
+                <tbody>
+                  {files.slice(0, 500).map((c) => (
+                    <tr key={c.path}><td className="mono selectable">{c.path}</td>
+                      <td><span className={`st ${statusLetter[c.status] === "A" ? "A" : statusLetter[c.status] === "D" ? "D" : "M"}`}><i>{statusLetter[c.status] ?? "M"}</i>{c.status}</span></td></tr>
+                  ))}
+                </tbody>
+              </table>
+              {files.length > 500 && <p className="hint">… and {files.length - 500} more</p>}
+            </div>
+          </>)}
+        <div className="actions">
+          {trac && <button className="btn" onClick={() => openUrl(`${trac.host}/changeset?old_path=${path(from)}&new_path=${path(to)}`)}>Open Full Diff in Trac ↗</button>}
+          <span className="spacer" />
+          <button className="btn blue" autoFocus onClick={onClose}>Done</button>
+        </div>
       </div>
     </div>
   );
