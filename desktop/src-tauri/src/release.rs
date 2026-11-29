@@ -17,6 +17,9 @@ use tauri::{AppHandle, Emitter, Manager, State};
 pub struct CommandError {
     message: String,
     needs_credentials: bool,
+    /// The failed svn command's kind, so the UI can offer the fix (Swift `workingCopyErrorKind`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    svn_kind: Option<rd_svn::SvnErrorKind>,
 }
 
 impl From<ReleaseError> for CommandError {
@@ -25,13 +28,13 @@ impl From<ReleaseError> for CommandError {
         let needs_credentials = matches!(error, ReleaseError::CredentialsRequired)
             || text.contains("SVN credentials are required")
             || text.contains("SVN authentication failed");
-        Self { message: text, needs_credentials }
+        Self { message: text, needs_credentials, svn_kind: error.svn_kind() }
     }
 }
 
 impl From<String> for CommandError {
     fn from(message: String) -> Self {
-        Self { message, needs_credentials: false }
+        Self { message, needs_credentials: false, svn_kind: None }
     }
 }
 

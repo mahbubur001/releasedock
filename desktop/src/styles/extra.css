@@ -289,3 +289,14 @@ details.card summary { cursor: default; font-weight: 600; }
 .resume-card .bottom .btn { margin-left: auto; }
 .table td.acts { text-align: right; white-space: nowrap; }
 .table td.acts .btn { margin-left: 6px; }
+
+/* Files tab: Swift's conflict sheet. */
+.conflict-sheet { width: 600px; }
+.conflict-head { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.conflict-head .spacer { flex: 1; }
+.conflict-head .link { border: 0; background: transparent; color: var(--blue); padding: 0; font: inherit; }
+.conflict-list { max-height: 320px; overflow: auto; }
+.conflict-list .path { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.segmented { display: inline-flex; padding: 2px; border-radius: 7px; background: var(--fill-2); flex: none; }
+.segmented button { border: 0; background: transparent; color: var(--label); font: 12px -apple-system, system-ui, sans-serif; padding: 3px 10px; border-radius: 5px; }
+.segmented button.on { background: var(--group); box-shadow: var(--card-ring); }

@@ -1042,3 +1042,28 @@ async fn events_are_broadcast() {
         event.message
     );
 }
+
+#[tokio::test]
+async fn clean_up_releases_a_locked_working_copy() {
+    let h = harness!();
+    let product = h.plugin();
+    h.pipeline.update_working_copy(product.id).await.unwrap();
+    let wc = product.working_copy_dir();
+    // An interrupted svn command leaves its lock behind; svn then reports E155004.
+    let db = wc.join(".svn/wc.db");
+    let status = std::process::Command::new("sqlite3")
+        .arg(&db)
+        .arg("INSERT INTO WC_LOCK (wc_id, local_dir_relpath, locked_levels) VALUES (1, '', -1);")
+        .status()
+        .unwrap();
+    assert!(status.success());
+    let locked = h.pipeline.update_working_copy(product.id).await.unwrap_err();
+    assert_eq!(
+        locked.svn_kind(),
+        Some(rd_svn::SvnErrorKind::WorkingCopyLocked),
+        "{locked}"
+    );
+
+    h.pipeline.clean_up_working_copy(product.id).await.unwrap();
+    assert!(h.pipeline.update_working_copy(product.id).await.unwrap().is_clean());
+}

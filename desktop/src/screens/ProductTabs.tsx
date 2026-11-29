@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ActivityEntry, errorText, Product, productTabs, TagRow, WorkingCopyState } from "../api";
+import { ActivityEntry, errorText, Product, productTabs, svnKind, TagRow, WorkingCopyChange, WorkingCopyState } from "../api";
 
 /** Loads `load()` when `key` changes; returns [data, error, reload]. */
 function useLoad<T>(load: () => Promise<T>, key: string): [T | undefined, string | undefined, () => void] {
@@ -96,71 +96,209 @@ export function ReleasesTab({ product }: { product: Product }) {
 
 const statusLetter: Record<string, string> = { modified: "M", added: "A", deleted: "D", unversioned: "?", missing: "!", conflicted: "C", replaced: "R" };
 
-/** Local changes in the working copy, with Update, Revert and conflict resolution. */
-export function FilesTab({ product, onChanged }: { product: Product; onChanged: () => void }) {
-  const [state, error, reload] = useLoad(() => productTabs.workingCopy(product.id), product.id);
+/** `/Users/me/x` → `~/x`, as Swift's `abbreviatingWithTildeInPath`. */
+function tilde(path: string): string {
+  const home = /^\/Users\/[^/]+/.exec(path)?.[0];
+  return home ? "~" + path.slice(home.length) : path;
+}
+
+function host(url: string): string | undefined {
+  try { return new URL(url).host || undefined; } catch { return undefined; }
+}
+
+/** Local changes in the working copy, with Update, Revert, Clean Up and conflict resolution. */
+export function FilesTab({ product, onChanged, onEdit }: { product: Product; onChanged: () => void; onEdit?: () => void }) {
+  const [state, setState] = useState<WorkingCopyState>();
+  const [loadError, setLoadError] = useState<{ text: string; kind?: string }>();
   const [busy, setBusy] = useState<string>();
   const [message, setMessage] = useState<string>();
+  const [confirmRevert, setConfirmRevert] = useState(false);
+  const [resolving, setResolving] = useState(false);
 
-  async function run(label: string, action: () => Promise<WorkingCopyState | string | null>) {
+  async function load() {
+    try { setState(await productTabs.workingCopy(product.id)); setLoadError(undefined); }
+    catch (e) { setLoadError({ text: errorText(e), kind: svnKind(e) }); }
+  }
+  useEffect(() => { load(); }, [product.id]);
+
+  async function run(label: string, action: () => Promise<unknown>, failure: string) {
     setBusy(label); setMessage(undefined);
     try {
       const result = await action();
       if (typeof result === "string") setMessage(`Backed up to ${result}`);
-      reload(); onChanged();
+      if (result && typeof result === "object" && "changes" in result) {
+        const next = result as WorkingCopyState;
+        setState((old) => ({ ...next, folderExists: old?.folderExists ?? true })); setLoadError(undefined);
+        if (label === "Updating" && next.changes.some((c) => c.isConflict || c.isTreeConflict)) setResolving(true);
+      } else await load();
+      onChanged();
     } catch (e) {
-      setMessage(errorText(e));
+      // Swift shows the error, then reads the working copy again (which may show a problem card).
+      setMessage(`${failure}: ${errorText(e)}`);
+      if (svnKind(e)) setLoadError({ text: errorText(e), kind: svnKind(e) });
+      await load().catch(() => {});
     } finally {
       setBusy(undefined);
     }
   }
 
-  if (error) return <Problem text={error} />;
-  if (!state) return <Loading text="Reading the working copy…" />;
-  const conflicts = state.changes.filter((c) => c.isConflict || c.isTreeConflict);
+  const update = () => run("Updating", () => productTabs.update(product.id), "Could not update the working copy");
+  const folder = tilde(product.workingCopyPath);
+  const conflicts = state?.changes.filter((c) => c.isConflict || c.isTreeConflict) ?? [];
+
+  // Swift `workingCopyProblem`: say why the working copy can't be read and offer the fix.
+  let problem: React.ReactNode = null;
+  if (state && !state.exists && state.folderExists === false && product.currentVersion) {
+    problem = (
+      <ProblemCard symbol="⌕" title="Working copy folder is missing" message={`${folder} was moved or deleted. Check it out again, or edit the product to point to its new location.`}>
+        <button className="btn blue" disabled={!!busy} onClick={update}>Check Out Again</button>
+        {onEdit && <button className="btn" onClick={onEdit}>Edit Product…</button>}
+      </ProblemCard>
+    );
+  } else if (loadError?.kind === "network") {
+    problem = (
+      <ProblemCard symbol="⚠" red title={`Can't reach ${host(product.svnRepositoryURL) ?? "the SVN server"}`} message="Your computer is offline or the server isn't answering. Nothing was changed.">
+        <button className="btn blue" onClick={() => load()}>Try Again</button>
+      </ProblemCard>
+    );
+  } else if (loadError?.kind === "workingCopyLocked") {
+    problem = (
+      <ProblemCard symbol="🔒︎" title="The working copy is locked" message={`An earlier svn command was interrupted and left ${folder} locked. Clean Up releases the lock; your changes stay.`}>
+        <button className="btn blue" disabled={!!busy} onClick={() => run("Cleaning Up", () => productTabs.cleanUp(product.id), "Could not clean up the working copy")}>{busy === "Cleaning Up" ? "Cleaning Up…" : "Clean Up"}</button>
+      </ProblemCard>
+    );
+  } else if (loadError?.kind === "notAWorkingCopy") {
+    problem = (
+      <ProblemCard symbol="⊘" title="This folder isn't a working copy" message={`${folder} exists but has no .svn data. Choose another folder or check out into an empty one.`}>
+        {onEdit && <button className="btn blue" onClick={onEdit}>Edit Product…</button>}
+      </ProblemCard>
+    );
+  }
+
+  if (!state && !loadError) return <Loading text="Reading the working copy…" />;
+  if (!state && loadError && !problem) return <Problem text={loadError.text} />;
   return (
     <div className="pad">
-      <div className="card wc-head">
-        <div>
-          <b>{!state.exists ? "Not checked out yet" : state.changes.length === 0 ? "Clean" : `${state.changes.length} local change(s)`}</b>
-          <div className="muted mono selectable">{product.workingCopyPath}{state.revision ? ` · r${state.revision}` : ""}</div>
-        </div>
-        <span className="spacer" />
-        {busy ? <span className="progress-head"><span className="spinner" />{busy}…</span> : (
-          <>
-            <button className="btn" onClick={() => run("Updating", () => productTabs.update(product.id))}>{state.exists ? "Update" : "Check Out"}</button>
-            <button className="btn danger" disabled={!state.exists || state.changes.length === 0} onClick={() => {
-              if (window.confirm("Revert all local changes in the working copy?\n\nEvery changed, added and unversioned file plus the svn diff is copied to the Backups folder first. If any backup step fails, nothing is reverted.")) {
-                run("Reverting", () => productTabs.revert(product.id));
-              }
-            }}>Revert…</button>
-          </>
-        )}
-      </div>
-      {message && <div className="card" style={{ marginTop: 10 }}><p className="muted selectable">{message}</p></div>}
-      {conflicts.length > 0 && (
-        <div className="card problem" style={{ marginTop: 14 }}>
-          <b>{conflicts.length} conflict(s) after the last update</b>
-          <p>Keep the WordPress.org version (your file is backed up first) or keep yours.</p>
-          <div className="actions" style={{ marginTop: 8 }}>
-            <button className="btn" onClick={() => run("Resolving", () => productTabs.resolve(product.id, conflicts.map((c) => c.path), "mine"))}>Keep Mine</button>
-            <button className="btn blue" onClick={() => run("Resolving", () => productTabs.resolve(product.id, conflicts.map((c) => c.path), "server"))}>Use WordPress.org Version</button>
+      {problem}
+      {state && (
+        <div className="card wc-head" style={problem ? { marginTop: 12 } : undefined}>
+          <div>
+            <b>{!state.exists ? "Not checked out yet" : state.changes.length === 0 ? "Clean" : `${state.changes.length} local change(s)`}</b>
+            <div className="muted mono selectable">{product.workingCopyPath}{state.revision ? ` · r${state.revision}` : ""}</div>
           </div>
+          <span className="spacer" />
+          {busy ? <span className="progress-head"><span className="spinner" />{busy}…</span> : (
+            <>
+              <button className="btn" title="svn update: bring the working copy to the latest WordPress.org revision. Local changes are kept; collisions become conflicts." onClick={update}>{state.exists ? "Update" : "Check Out"}</button>
+              <button className="btn danger" title="Discard local changes and match the server. Everything changed is backed up first." disabled={!state.exists || state.changes.length === 0} onClick={() => setConfirmRevert(true)}>Revert…</button>
+            </>
+          )}
         </div>
       )}
-      {state.changes.length > 0 && (
+      {message && <div className="card" style={{ marginTop: 10 }}><p className="muted selectable">{message}</p></div>}
+      {conflicts.length > 0 && (
+        <div className="card status-card">
+          <span className="sym red">!</span>
+          <div style={{ flex: 1 }}><b>Conflicts</b><p className="muted">{conflicts.length} file(s) changed both here and on WordPress.org. Choose which version to keep.</p></div>
+          <button className="btn blue" style={{ flex: "none" }} disabled={!!busy} onClick={() => setResolving(true)}>Resolve…</button>
+        </div>
+      )}
+      {state && state.changes.length > 0 && (
         <table className="table" style={{ marginTop: 14 }}>
           <thead><tr><th>Path</th><th>Status</th></tr></thead>
           <tbody>
-            {state.changes.map((c) => (
+            {state.changes.slice(0, 200).map((c) => (
               <tr key={c.path}>
                 <td className="mono selectable">{c.path}</td>
-                <td><span className={`st ${statusLetter[c.status] === "A" ? "A" : statusLetter[c.status] === "D" ? "D" : statusLetter[c.status] === "?" ? "U" : "M"}`}><i>{statusLetter[c.status] ?? "M"}</i>{c.status}</span></td>
+                <td>{c.isConflict || c.isTreeConflict
+                  ? <span className="tag red">conflict</span>
+                  : <span className={`st ${statusLetter[c.status] === "A" ? "A" : statusLetter[c.status] === "D" ? "D" : statusLetter[c.status] === "?" ? "U" : "M"}`}><i>{statusLetter[c.status] ?? "M"}</i>{c.status}</span>}</td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
+      {state && state.changes.length > 200 && <p className="hint">… and {state.changes.length - 200} more</p>}
+
+      {confirmRevert && (
+        <div className="scrim" onClick={() => setConfirmRevert(false)}>
+          <div className="card sheet" onClick={(e) => e.stopPropagation()}>
+            <h3>Revert all local changes in the working copy?</h3>
+            <p className="muted">Every changed, added, unversioned and ignored file plus the svn diff is copied into the Backups folder first. If any backup step fails, nothing is reverted.</p>
+            <div className="actions"><button className="btn" onClick={() => setConfirmRevert(false)}>Cancel</button>
+              <button className="btn danger" onClick={() => { setConfirmRevert(false); run("Reverting", () => productTabs.revert(product.id), "Could not revert the working copy"); }}>Back Up and Revert</button></div>
+          </div>
+        </div>
+      )}
+      {resolving && conflicts.length > 0 && (
+        <ConflictSheet product={product} conflicts={conflicts} onClose={() => setResolving(false)}
+          onResolved={(next) => { setState((old) => ({ ...next, folderExists: old?.folderExists ?? true })); onChanged(); }} />
+      )}
+    </div>
+  );
+}
+
+function ProblemCard({ symbol, title, message, red, children }: { symbol: string; title: string; message: string; red?: boolean; children?: React.ReactNode }) {
+  return (
+    <div className="card status-card" style={{ marginTop: 0 }}>
+      <span className={`sym ${red ? "red" : "orange"}`}>{symbol}</span>
+      <div style={{ flex: 1 }}><h3>{title}</h3><p className="muted selectable">{message}</p></div>
+      <div className="actions" style={{ flex: "none", display: "flex", gap: 8 }}>{children}</div>
+    </div>
+  );
+}
+
+/** Swift `ConflictResolutionSheet`: one choice per file, the WordPress.org version by default. */
+function ConflictSheet({ product, conflicts, onClose, onResolved }: {
+  product: Product; conflicts: WorkingCopyChange[]; onClose: () => void; onResolved: (state: WorkingCopyState) => void;
+}) {
+  const [choices, setChoices] = useState<Record<string, "server" | "mine">>({});
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState<string>();
+  const choice = (path: string) => choices[path] ?? "server";
+  const setAll = (side: "server" | "mine") => setChoices(Object.fromEntries(conflicts.map((c) => [c.path, side])));
+
+  async function resolve() {
+    setWorking(true); setError(undefined);
+    try {
+      for (const side of ["server", "mine"] as const) {
+        const paths = conflicts.map((c) => c.path).filter((p) => choice(p) === side);
+        if (paths.length === 0) continue;
+        onResolved(await productTabs.resolve(product.id, paths, side));
+      }
+      onClose();
+    } catch (e) {
+      setError(errorText(e));
+      productTabs.workingCopy(product.id).then(onResolved, () => {});
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  return (
+    <div className="scrim" onClick={onClose}>
+      <div className="card sheet conflict-sheet" onClick={(e) => e.stopPropagation()}>
+        <h3>Resolve conflicts in {product.name}</h3>
+        <p className="muted">These files changed both in your working copy and on WordPress.org. Releases are built from the server version, so taking it is usually right. Your local files are copied into the Backups folder first.</p>
+        <div className="conflict-head"><b>{conflicts.length} conflict(s)</b><span className="spacer" />
+          <button className="link" onClick={() => setAll("server")}>Use Server for All</button><span className="faint">·</span>
+          <button className="link" onClick={() => setAll("mine")}>Keep Mine for All</button></div>
+        <div className="card rows conflict-list">
+          {conflicts.map((c) => (
+            <div key={c.path} className="r">
+              <div style={{ flex: 1, minWidth: 0 }}><div className="mono path" title={c.path}>{c.path}</div>
+                <small className="muted">{c.isTreeConflict ? "Added, moved or deleted on one side" : "Edited on both sides"}</small></div>
+              <div className="segmented">
+                <button className={choice(c.path) === "server" ? "on" : ""} onClick={() => setChoices((s) => ({ ...s, [c.path]: "server" }))}>WordPress.org</button>
+                <button className={choice(c.path) === "mine" ? "on" : ""} onClick={() => setChoices((s) => ({ ...s, [c.path]: "mine" }))}>Mine</button>
+              </div>
+            </div>
+          ))}
+        </div>
+        {error && <p className="problem-text selectable">{error}</p>}
+        <div className="actions"><button className="btn" onClick={onClose}>Cancel</button>
+          <button className="btn blue" disabled={working} onClick={resolve}>{working ? "Resolving…" : "Resolve"}</button></div>
+      </div>
     </div>
   );
 }

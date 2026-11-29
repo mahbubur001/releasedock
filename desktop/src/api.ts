@@ -149,6 +149,8 @@ export interface PipelineEvent {
 export interface CommandError {
   message: string;
   needsCredentials: boolean;
+  /** The failed svn command's kind, e.g. "network", "workingCopyLocked", "notAWorkingCopy". */
+  svnKind?: string;
 }
 
 export const releases = {
@@ -180,6 +182,10 @@ export function errorText(error: unknown): string {
   if (typeof error === "string") return error;
   if (error && typeof error === "object" && "message" in error) return String((error as CommandError).message);
   return String(error);
+}
+
+export function svnKind(error: unknown): string | undefined {
+  return error && typeof error === "object" ? (error as CommandError).svnKind : undefined;
 }
 
 export function needsCredentials(error: unknown): boolean {
@@ -223,6 +229,8 @@ export interface WorkingCopyChange {
 
 export interface WorkingCopyState {
   exists: boolean;
+  /** Only from `workingCopy`: whether the folder is there at all. */
+  folderExists?: boolean;
   revision?: number;
   changes: WorkingCopyChange[];
 }
@@ -246,6 +254,7 @@ export const productTabs = {
   workingCopy: (productId: string) => invoke<WorkingCopyState>("working_copy", { productId }),
   update: (productId: string) => invoke<WorkingCopyState>("update_working_copy", { productId }),
   revert: (productId: string) => invoke<string | null>("revert_working_copy", { productId }),
+  cleanUp: (productId: string) => invoke<void>("clean_up_working_copy", { productId }),
   resolve: (productId: string, paths: string[], keeping: "server" | "mine") =>
     invoke<WorkingCopyState>("resolve_conflicts", { productId, paths, keeping }),
   transcript: (productId: string, releaseId?: string) => invoke<TranscriptEntry[]>("transcript", { productId, releaseId }),

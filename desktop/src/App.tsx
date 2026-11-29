@@ -139,7 +139,7 @@ export default function App() {
             onRestore={() => setRestoreFor(product)} />}
           {!error && product && tab === "activity" && <ActivityTab key={product.id} product={product} />}
           {!error && product && tab === "releases" && <ReleasesTab key={product.id} product={product} />}
-          {!error && product && tab === "files" && <FilesTab key={product.id} product={product} onChanged={reload} />}
+          {!error && product && tab === "files" && <FilesTab key={product.id} product={product} onChanged={reload} onEdit={() => setSheet({ kind: "edit", productId: product.id })} />}
         </div>
         <TranscriptDrawer productId={product?.id} open={transcriptOpen && !!product} onClose={() => setTranscriptOpen(false)} />
       </section>

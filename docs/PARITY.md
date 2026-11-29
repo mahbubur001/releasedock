@@ -19,16 +19,15 @@ Status: ✅ present · 🔶 partial · ❌ missing. Swift paths are under `App/S
 5. ✅ **Review screen.** Tiles, What's new, Build, Checks with the passed list, a diff per file, Excluded, and
    “Your approval covers exactly this preview”.
 6. ✅ **Release mode follows the product**, the automation note, and “Publish Automatically” through `AutomationGate`.
-7. ❌ **Working-copy problem cards.** Folder missing → Check Out Again / Edit. Offline → Try Again. Locked →
-   Clean Up (`svn cleanup`). Not a working copy → Edit (`ProductsView.swift:460-480`, `AppModel.swift:319`). The
-   Tauri app shows a generic error and has no cleanup command.
+7. ✅ **Working-copy problem cards.** Folder missing, offline, locked (Clean Up runs `svn cleanup`) and not a working
+   copy, with Swift's wording; Revert uses Swift's confirmation.
 8. 🔶 **Checks before starting**: svn installed and a valid template are enforced. The Overview banners
    “Subversion isn't installed” / “needs an update” are still missing.
 9. ✅ **Credentials.** Asked during prepare and publish, Swift's sheet text, and the verbatim rejection message.
 10. ❌ **History detail.** Status card, Timeline, Package section (source, SHA-256, files, git commit), the
     release's transcript with Copy, and Show Manifest (`ReleaseHistoryView.swift:137-300`).
-11. 🔶 **Conflict resolution file by file**, plus Use Server / Keep Mine for All. The sheet opens automatically after
-    Update (`ProductsView.swift:560-640`). The Tauri app only resolves all files at once.
+11. ✅ **Conflict resolution file by file**, Use Server / Keep Mine for All; the sheet opens after an Update that
+    leaves conflicts.
 
 ## Daily workflow
 

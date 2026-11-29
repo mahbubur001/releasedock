@@ -123,11 +123,29 @@ pub async fn released_versions(state: State<'_, AppState>, product_id: String) -
     Ok(ReleasesTab { tags, stable_tag })
 }
 
+/// The working copy's state plus whether its folder is there at all (Swift's “folder is missing” card).
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkingCopyView {
+    #[serde(flatten)]
+    state: WorkingCopyState,
+    folder_exists: bool,
+}
+
 #[tauri::command]
-pub async fn working_copy(state: State<'_, AppState>, product_id: String) -> Result<WorkingCopyState> {
+pub async fn working_copy(state: State<'_, AppState>, product_id: String) -> Result<WorkingCopyView> {
+    let folder_exists = product(&state, &product_id)?.working_copy_dir().exists();
     let id = Id::parse(&product_id).ok_or("Invalid product id")?;
     let pipeline = state.pipeline.clone().ok_or("Releases are unavailable.")?;
-    Ok(pipeline.working_copy_state(id).await?)
+    Ok(WorkingCopyView { state: pipeline.working_copy_state(id).await?, folder_exists })
+}
+
+/// `svn cleanup`: releases the lock an interrupted svn command left (Swift “Clean Up”).
+#[tauri::command]
+pub async fn clean_up_working_copy(state: State<'_, AppState>, product_id: String) -> Result<()> {
+    let id = Id::parse(&product_id).ok_or("Invalid product id")?;
+    let pipeline = state.pipeline.clone().ok_or("Releases are unavailable.")?;
+    Ok(pipeline.clean_up_working_copy(id).await?)
 }
 
 #[tauri::command]

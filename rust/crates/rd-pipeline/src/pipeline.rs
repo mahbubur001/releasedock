@@ -2050,6 +2050,17 @@ impl ReleasePipelineService {
         .await
     }
 
+    /// `svn cleanup` (Swift `AppModel.cleanUpWorkingCopy`): releases the lock an interrupted
+    /// svn command left behind. Local changes stay.
+    pub async fn clean_up_working_copy(&self, product_id: Id) -> Result<()> {
+        let wc = self.product(product_id)?.working_copy_dir();
+        self.transcribed("Clean up working copy", product_id, None, async {
+            self.svn().cleanup(&wc).await?;
+            Ok(())
+        })
+        .await
+    }
+
     pub async fn update_working_copy(&self, product_id: Id) -> Result<WorkingCopyState> {
         self.transcribed(
             "Update working copy",
