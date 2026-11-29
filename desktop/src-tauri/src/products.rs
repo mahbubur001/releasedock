@@ -466,7 +466,8 @@ pub async fn check_working_copy_server(
 }
 
 #[derive(Deserialize)]
-#[serde(rename_all = "camelCase", tag = "kind")]
+// `rename_all` renames only the variants; `rename_all_fields` is what makes `productType` match.
+#[serde(rename_all = "camelCase", rename_all_fields = "camelCase", tag = "kind")]
 pub enum AddSource {
     /// Check out into `destination` first.
     Checkout {
@@ -553,6 +554,17 @@ pub fn ui_test_sheet() -> Option<UiTestSheet> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The exact shape `productsApi.add` sends (desktop/src/api.ts `AddSource`).
+    #[test]
+    fn add_source_reads_the_ui_payload() {
+        let repository = r#"{"url":"https://plugins.svn.wordpress.org/x","slug":"x","type":"plugin","productName":null,
+            "currentVersion":"1.0","versions":[],"revision":3,"notes":[]}"#;
+        let existing = format!(r#"{{"kind":"existing","repository":{repository},"productType":"plugin","path":"/tmp/wc"}}"#);
+        assert!(matches!(serde_json::from_str::<AddSource>(&existing), Ok(AddSource::Existing { .. })));
+        let checkout = format!(r#"{{"kind":"checkout","repository":{repository},"productType":"theme","destination":"/tmp/wc"}}"#);
+        assert!(matches!(serde_json::from_str::<AddSource>(&checkout), Ok(AddSource::Checkout { .. })));
+    }
 
     fn draft(slug: &str) -> ProductDraft {
         let mut d = ProductDraft::new(None);

@@ -4,6 +4,9 @@ All notable changes to ReleaseDock are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+### Fixed
+- Add Product failed with “missing field `product_type`” when checking out or using an existing working copy.
+
 ## [0.4.0-beta.1] - 2026-11-29
 
 First beta of the cross-platform ReleaseDock for macOS, Windows and Linux. It uses the same data folder as the Mac app, so your products and release history carry over.
