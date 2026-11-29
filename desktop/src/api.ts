@@ -395,6 +395,9 @@ export type AddSource =
 export const productsApi = {
   /** Swift “Delete Product and History”: the working copy and manifests on disk are kept. */
   delete: (productId: string) => invoke<void>("delete_product", { productId }),
+  /** Other products that use the same saved SVN password (same server and username). */
+  sharingPassword: (productId: string) => invoke<string[]>("products_sharing_password", { productId }),
+  removeStoredPassword: (productId: string) => invoke<void>("remove_stored_password", { productId }),
   hasStoredPassword: (productId: string) => invoke<boolean>("has_stored_password", { productId }),
   draft: (productId?: string) => invoke<ProductDraft>("product_draft", { productId }),
   fillDefaults: (draft: ProductDraft) => invoke<ProductDraft>("fill_product_defaults", { draft }),

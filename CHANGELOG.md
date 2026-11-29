@@ -4,6 +4,12 @@ All notable changes to ReleaseDock are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+### Added
+- The Credentials row on a product's page has **Change…** (edit the WordPress.org username or SVN password) and **Remove Saved Password…**. The confirmation names the other products that use the same password.
+
+### Fixed
+- Deleting a product, or switching it to another username, no longer removes a saved SVN password that other products with the same username still use.
+
 ## [0.4.0-beta.3] - 2026-11-29
 
 ### Fixed

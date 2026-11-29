@@ -293,7 +293,10 @@ fn store_credentials(state: &AppState, product: &Product, username: &str, passwo
         .map_err(|e| e.to_string())?
         .unwrap_or_else(|| product.clone());
     if let Some(previous) = stored.svn_username.as_deref().filter(|p| *p != username) {
-        let _ = state.keychain.delete_password(&KeychainItem::svn(&host, previous));
+        let all = store.all_products().map_err(|e| e.to_string())?;
+        if sharing_password(&all, product.id, &host, previous).is_empty() {
+            let _ = state.keychain.delete_password(&KeychainItem::svn(&host, previous));
+        }
     }
     state
         .keychain
@@ -555,6 +558,28 @@ pub fn ui_test_sheet() -> Option<UiTestSheet> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_password_is_shared_by_products_with_the_same_server_and_username() {
+        let product = |name: &str, url: &str, user: Option<&str>| {
+            let mut p = draft(name).product;
+            p.id = Id::new();
+            p.name = name.into();
+            p.svn_repository_url = url.into();
+            p.svn_username = user.map(Into::into);
+            p
+        };
+        let me = product("Classified Listing", "https://plugins.svn.wordpress.org/classified-listing", Some("radius"));
+        let all = vec![
+            me.clone(),
+            product("Booking", "https://plugins.svn.wordpress.org/booking", Some("radius")),
+            product("Theme", "https://themes.svn.wordpress.org/theme", Some("radius")),
+            product("Other", "https://plugins.svn.wordpress.org/other", Some("someone")),
+            product("None", "https://plugins.svn.wordpress.org/none", None),
+        ];
+        assert_eq!(sharing_password(&all, me.id, "plugins.svn.wordpress.org", "radius"), vec!["Booking"]);
+        assert!(sharing_password(&all[..1], me.id, "plugins.svn.wordpress.org", "radius").is_empty());
+    }
+
     /// The exact shape `productsApi.add` sends (desktop/src/api.ts `AddSource`).
     #[test]
     fn add_source_reads_the_ui_payload() {
@@ -731,9 +756,54 @@ pub fn delete_product(state: State<'_, AppState>, product_id: String) -> Command
     if let Some(product) = store.product(id).map_err(|e| e.to_string())?
         && let (Some(username), Some(host)) = (product.svn_username.as_deref(), url_host(&product.svn_repository_url))
     {
-        let _ = state.keychain.delete_password(&KeychainItem::svn(&host, username));
+        // The password belongs to the server and username, so other products may still need it.
+        let all = store.all_products().map_err(|e| e.to_string())?;
+        if sharing_password(&all, id, &host, username).is_empty() {
+            let _ = state.keychain.delete_password(&KeychainItem::svn(&host, username));
+        }
     }
     service(&state)?.delete(id).map_err(|e| e.to_string())
+}
+
+/// The other products whose saved SVN password is the same item (same server, same username).
+fn sharing_password(products: &[Product], except: Id, host: &str, username: &str) -> Vec<String> {
+    let mut names: Vec<String> = products
+        .iter()
+        .filter(|p| p.id != except)
+        .filter(|p| p.svn_username.as_deref() == Some(username))
+        .filter(|p| url_host(&p.svn_repository_url).as_deref() == Some(host))
+        .map(|p| p.name.clone())
+        .collect();
+    names.sort_by_key(|n| n.to_lowercase());
+    names
+}
+
+/// The products that also use this product's saved password; shown before removing it.
+#[tauri::command]
+pub fn products_sharing_password(state: State<'_, AppState>, product_id: String) -> CommandResult<Vec<String>> {
+    let id = Id::parse(&product_id).ok_or("Invalid product id")?;
+    let store = state.store.as_ref().map_err(Clone::clone)?;
+    let Some(product) = store.product(id).map_err(|e| e.to_string())? else { return Ok(Vec::new()) };
+    let (Some(username), Some(host)) = (product.svn_username.as_deref(), url_host(&product.svn_repository_url)) else {
+        return Ok(Vec::new());
+    };
+    Ok(sharing_password(&store.all_products().map_err(|e| e.to_string())?, id, &host, username))
+}
+
+/// Removes the saved SVN password for this product's server and username (the username stays).
+/// Every product that shares it will ask for the password at its next commit.
+#[tauri::command]
+pub fn remove_stored_password(state: State<'_, AppState>, product_id: String) -> CommandResult<()> {
+    let id = Id::parse(&product_id).ok_or("Invalid product id")?;
+    let store = state.store.as_ref().map_err(Clone::clone)?;
+    let product = store.product(id).map_err(|e| e.to_string())?.ok_or("The product no longer exists.")?;
+    let (Some(username), Some(host)) = (product.svn_username.as_deref(), url_host(&product.svn_repository_url)) else {
+        return Ok(());
+    };
+    state
+        .keychain
+        .delete_password(&KeychainItem::svn(&host, username))
+        .map_err(|e| e.to_string())
 }
 
 /// Swift `hasStoredPassword`: the product's SVN password is in the system credential store.

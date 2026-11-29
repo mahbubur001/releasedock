@@ -53,7 +53,15 @@ export function ProductView({ product, releases, tab, onEdit, onBump, onRestore,
   onCheckServer: () => void;
 }) {
   const [stored, setStored] = useState<boolean>();
-  useEffect(() => { productsApi.hasStoredPassword(product.id).then(setStored, () => setStored(undefined)); }, [product.id, product.svnUsername]);
+  const refreshStored = () => productsApi.hasStoredPassword(product.id).then(setStored, () => setStored(undefined));
+  // `product` is a new object after every reload, e.g. after Edit saved a new password.
+  useEffect(() => { refreshStored(); }, [product]);
+  // Remove Saved Password: the item belongs to the server and username, so say who else uses it.
+  const [removing, setRemoving] = useState<{ sharing: string[]; error?: string }>();
+  const askRemove = () => productsApi.sharingPassword(product.id).then((sharing) => setRemoving({ sharing }), () => setRemoving({ sharing: [] }));
+  const remove = () => productsApi.removeStoredPassword(product.id).then(
+    () => { setRemoving(undefined); refreshStored(); },
+    (e) => setRemoving((r) => ({ sharing: r?.sharing ?? [], error: String(e) })));
   // Swift disables Restore while New Release is running a step.
   const releaseRunning = releases.some((r) => RUNNING.includes(r.state));
   if (tab !== "overview") {
@@ -125,7 +133,11 @@ export function ProductView({ product, releases, tab, onEdit, onBump, onRestore,
               <dt>Credentials</dt>
               <dd>{product.svnUsername ?? "No username"}{stored === true
                 ? <span style={{ color: "var(--green)", marginLeft: 6 }}>⚿ Saved in {IS_MAC ? "Keychain" : "credential store"}</span>
-                : stored === false ? <span className="muted" style={{ marginLeft: 6 }}>· password not stored</span> : null}</dd>
+                : stored === false ? <span className="muted" style={{ marginLeft: 6 }}>· password not stored</span> : null}
+                <span style={{ marginLeft: "auto", display: "flex", gap: 6, flex: "none" }}>
+                  {onEdit && <button className="btn sm" title="Change the WordPress.org username or SVN password" onClick={onEdit}>Change…</button>}
+                  {stored === true && <button className="btn sm danger" onClick={askRemove}>Remove Saved Password…</button>}
+                </span></dd>
             </dl>
           </div>
           <WorkingCopySection key={product.id} product={product} onChanged={onChanged} onEdit={onEdit} server={server} onCheckServer={onCheckServer} />
@@ -160,6 +172,25 @@ export function ProductView({ product, releases, tab, onEdit, onBump, onRestore,
           </div>
         </div>
       </div>
+      {removing && (
+        <div className="scrim" onClick={() => setRemoving(undefined)}>
+          <div className="card sheet" onClick={(e) => e.stopPropagation()}>
+            <h3>Remove the saved SVN password for “{product.svnUsername}”?</h3>
+            <p className="muted">ReleaseDock will ask for it at the next commit. The username stays.</p>
+            {removing.sharing.length > 0 && <p className="muted" style={{ marginTop: 8 }}>
+              {listNames(removing.sharing)} {removing.sharing.length === 1 ? "uses" : "use"} the same password and will ask for it too.</p>}
+            <p className="muted" style={{ marginTop: 8 }}>Subversion's own saved logins (in ~/.subversion/auth) aren't changed.</p>
+            {removing.error && <p className="selectable" style={{ color: "var(--red)", marginTop: 8 }}>{removing.error}</p>}
+            <div className="actions"><button className="btn" onClick={() => setRemoving(undefined)}>Cancel</button>
+              <button className="btn danger" onClick={remove}>Remove Password</button></div>
+          </div>
+        </div>
+      )}
     </div>
   );
+}
+
+/** “A”, “A and B”, “A, B and C”. */
+function listNames(names: string[]): string {
+  return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
