@@ -3,7 +3,8 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open } from "@tauri-apps/plugin-dialog";
 import {
-  errorText, needsCredentials, PipelineEvent, Product, ReleaseKind, ReleaseMode, ReleaseRecord, releases, UiTestRelease,
+  errorText, needsCredentials, PipelineEvent, PreviewChange, Product, productTabs, ReleaseKind, ReleaseMode, ReleaseRecord,
+  releases, ReviewDetails, UiTestRelease,
 } from "../api";
 import { ProductIcon } from "../components/ProductIcon";
 import { shortName } from "../components/Sidebar";
@@ -14,10 +15,30 @@ const TEMPLATES = ["Release {name} {version}", "Release {version}", "Tagging ver
 
 type Stage = "package" | "running" | "review" | "publishing" | "done";
 
+/** Swift `run`: a missing password opens the sheet; a rejected one also says so, verbatim. */
+function credentialsError(e: unknown): string | undefined {
+  const text = errorText(e);
+  return /authentication (failed|required)/i.test(text) ? "WordPress.org rejected the SVN credentials. Nothing was committed." : undefined;
+}
+
+const IS_MAC = typeof navigator !== "undefined" && /Mac/.test(navigator.platform || navigator.userAgent);
+
+/** States after which a commit may have reached the server (Swift `mayHaveCommitted`). */
+const MAY_HAVE_COMMITTED = ["publishing", "verifying", "recoveryRequired"];
+const TERMINAL = ["completed", "failed", "cancelled"];
+
 interface Props {
   products: Product[];
-  initialProductId?: string;
+  /** False while another section is shown: the release stays as it is (Swift keeps it in AppModel). */
+  visible: boolean;
+  /** The product New Release was opened for; applied only while no release is under way. */
+  requestedProductId?: string;
+  /** A release to continue, from Overview or History (Swift `resume`). */
+  resumeId?: string;
+  onResumeTaken?: () => void;
+  svnInstalled: boolean;
   onChanged: () => void;
+  onViewHistory?: () => void;
   /** Debug builds: run (and maybe publish) this release automatically. */
   autoRun?: UiTestRelease;
   /** A restore started from the product page: exported, checked, then reviewed here. */
@@ -29,12 +50,16 @@ interface Props {
 }
 
 /** Package → Checks → Review → Publish, on the Rust release pipeline. */
-export function NewRelease({ products, initialProductId, onChanged, autoRun, restore, onRestoreTaken, onBump }: Props) {
-  const [productId, setProductId] = useState(initialProductId ?? products[0]?.id);
+export function NewRelease(props: Props) {
+  const { products, visible, requestedProductId, resumeId, onResumeTaken, svnInstalled, onChanged, autoRun, restore, onRestoreTaken, onBump } = props;
+  const [productId, setProductId] = useState(requestedProductId ?? products[0]?.id);
   const product = products.find((p) => p.id === productId);
   const [kind, setKind] = useState<ReleaseKind>("version");
-  const [mode, setMode] = useState<ReleaseMode>(product?.releaseMode ?? "assisted");
-  const [template, setTemplate] = useState("");
+  // Swift `effectiveMode`: the product's mode unless the user picked another one.
+  const [modeOverride, setModeOverride] = useState<ReleaseMode>();
+  const mode: ReleaseMode = modeOverride ?? product?.releaseMode ?? "assisted";
+  const [template, setTemplate] = useState(product?.commitMessageTemplate ?? "");
+  const [templateProblem, setTemplateProblem] = useState<string | null>(null);
   const [source, setSource] = useState<{ path: string; kind: "zip" | "folder" }>();
   const [dropping, setDropping] = useState(false);
   const [stage, setStage] = useState<Stage>("package");
@@ -42,10 +67,20 @@ export function NewRelease({ products, initialProductId, onChanged, autoRun, res
   const [record, setRecord] = useState<ReleaseRecord>();
   const [error, setError] = useState<string>();
   const [askCredentials, setAskCredentials] = useState(false);
+  const [confirmPublish, setConfirmPublish] = useState(false);
   const [runningTitle, setRunningTitle] = useState("Checking the release…");
 
   useEffect(() => { if (!productId && products[0]) setProductId(products[0].id); }, [products, productId]);
   useEffect(() => { if (product?.type !== "plugin") setKind("version"); }, [product]);
+  // Swift: the requested product applies only while no release is under way.
+  useEffect(() => { if (requestedProductId && !record && stage === "package") setProductId(requestedProductId); }, [requestedProductId]);
+  // A product's remembered template (Swift `reset`/product change).
+  useEffect(() => { if (!record) setTemplate(product?.commitMessageTemplate ?? ""); }, [productId]);
+  useEffect(() => {
+    let current = true;
+    releases.templateProblem(template).then((p) => { if (current) setTemplateProblem(p); }, () => {});
+    return () => { current = false; };
+  }, [template]);
 
   // Progress from the pipeline.
   useEffect(() => {
@@ -53,10 +88,10 @@ export function NewRelease({ products, initialProductId, onChanged, autoRun, res
     return () => { off.then((f) => f()); };
   }, []);
 
-  // Drag a ZIP or folder onto the window.
+  // Drag a ZIP or folder onto the window — only while this screen is shown.
   useEffect(() => {
     const off = getCurrentWebview().onDragDropEvent(async (event) => {
-      if (stage !== "package") return;
+      if (stage !== "package" || !visible) return;
       if (event.payload.type === "over" || event.payload.type === "enter") setDropping(true);
       else if (event.payload.type === "leave") setDropping(false);
       else if (event.payload.type === "drop") {
@@ -66,7 +101,25 @@ export function NewRelease({ products, initialProductId, onChanged, autoRun, res
       }
     });
     return () => { off.then((f) => f()); };
-  }, [stage]);
+  }, [stage, visible]);
+
+  // Continue a release from Overview or History (Swift `resume`).
+  useEffect(() => {
+    if (!resumeId) return;
+    onResumeTaken?.();
+    if (record?.id === resumeId) return;
+    if (record && !TERMINAL.includes(record.state)) {
+      setError("A release is in progress. Finish or cancel the current release before opening another package.");
+      return;
+    }
+    releases.get(resumeId).then((r) => {
+      if (!r) return;
+      show(r);
+      setProductId(r.productID);
+      const path = r.source?.folder?.path ?? r.source?.zip?.path;
+      if (path) setSource({ path, kind: r.source?.zip ? "zip" : "folder" });
+    }, (e) => setError(errorText(e)));
+  }, [resumeId]);
 
   // Debug builds: run the requested release once the product list is loaded.
   // A ref, not state: React's development mode runs effects twice on mount.
@@ -76,9 +129,9 @@ export function NewRelease({ products, initialProductId, onChanged, autoRun, res
     autoStarted.current = true;
     releases.sourceKind(autoRun.sourcePath).then((kind) => {
       if (!kind) return setError(`Test source not found: ${autoRun.sourcePath}`);
-      setMode(autoRun.mode);
+      setModeOverride(autoRun.mode);
       setSource({ path: autoRun.sourcePath, kind });
-      prepare({ path: autoRun.sourcePath, kind }, autoRun.mode).then((r) => { if (r && autoRun.publish) publish(r, true); });
+      prepare({ path: autoRun.sourcePath, kind }, autoRun.mode).then((r) => { if (r && autoRun.publish) publish(r); });
     });
   }, [autoRun, product]);
 
@@ -88,19 +141,26 @@ export function NewRelease({ products, initialProductId, onChanged, autoRun, res
     if (!restore || restoreStarted.current) return;
     restoreStarted.current = true;
     onRestoreTaken?.();
-    setMode(restore.mode);
+    setModeOverride(restore.mode);
+    setProductId(restore.productId);
     setStage("running"); setLog([]); setError(undefined); setRecord(undefined);
     setRunningTitle(`Exporting ${restore.oldVersion} from the repository`);
     releases.prepareRestore(restore).then((result) => {
-      setRecord(result);
+      show(result);
       const exported = result.source?.folder?.path ?? result.source?.zip?.path;
       if (exported) setSource({ path: exported, kind: result.source?.zip ? "zip" : "folder" });
-      setStage(result.state === "previewed" || result.state === "approved" ? "review" : "done");
     }, (e) => {
       setError(errorText(e));
       setStage("package");
     }).finally(() => { setRunningTitle("Checking the release…"); onChanged(); });
   }, [restore]);
+
+  function show(result: ReleaseRecord) {
+    setRecord(result);
+    // Swift shows a finished dry run as a full review, with nothing to publish.
+    const reviewable = result.state === "previewed" || result.state === "approved" || (result.state === "completed" && result.mode === "dryRun");
+    setStage(reviewable ? "review" : "done");
+  }
 
   async function chooseSource(path: string) {
     const kind = await releases.sourceKind(path);
@@ -118,29 +178,27 @@ export function NewRelease({ products, initialProductId, onChanged, autoRun, res
     setStage("running"); setLog([]); setError(undefined); setRecord(undefined);
     try {
       const result = await releases.prepare({ productId: product.id, sourcePath: chosen.path, mode: chosenMode, kind, commitTemplate: template || undefined });
-      setRecord(result);
-      setStage(result.state === "previewed" || result.state === "approved" ? "review" : "done");
+      show(result);
       return result;
     } catch (e) {
-      setError(errorText(e));
+      if (needsCredentials(e)) { setAskCredentials(true); setError(credentialsError(e)); } else setError(errorText(e));
       setStage("package");
     } finally {
       onChanged();
     }
   }
 
-  async function publish(target = record, skipConfirm = false) {
-    if (!target) return;
-    const record = target;
-    if (!skipConfirm && !window.confirm(`Publish ${shortName(record.productName)} ${record.version ?? ""} to WordPress.org?\n\nThis commits the previewed changes in one SVN commit.`)) return;
+  async function publish(target = record, automatic = false) {
+    if (!target || stage === "publishing") return;
+    setConfirmPublish(false);
     setStage("publishing"); setError(undefined);
     try {
-      setRecord(await releases.approveAndPublish(record.id));
-      setStage("done");
+      show(await releases.approveAndPublish(target.id, automatic));
     } catch (e) {
-      if (needsCredentials(e)) setAskCredentials(true);
-      setError(errorText(e));
-      setStage("review");
+      if (needsCredentials(e)) { setAskCredentials(true); setError(credentialsError(e)); } else setError(errorText(e));
+      // The record decides what comes next (it may now need recovery).
+      const latest = await releases.get(target.id).catch(() => null);
+      if (latest) show(latest); else setStage("review");
     } finally {
       onChanged();
     }
@@ -148,8 +206,57 @@ export function NewRelease({ products, initialProductId, onChanged, autoRun, res
 
   async function cancel() {
     if (!record) return;
-    try { setRecord(await releases.cancel(record.id)); } catch (e) { setError(errorText(e)); }
+    try { setRecord(await releases.cancel(record.id)); } catch (e) { setError(errorText(e)); return; }
     setStage("package"); setRecord(undefined); onChanged();
+  }
+
+  /** Swift `canGoBack`: not once publishing may have started, and not for restores. */
+  const canGoBack = !!record && !!source && !record.restoresVersion && stage !== "running" && stage !== "publishing"
+    && (TERMINAL.includes(record.state) ? record.state !== "completed" || record.mode === "dryRun" : !MAY_HAVE_COMMITTED.includes(record.state));
+
+  /** Swift `backToPackage`: cancels an unfinished release first, which restores the working copy. */
+  async function backToPackage(): Promise<boolean> {
+    if (!canGoBack || !record) return false;
+    if (!TERMINAL.includes(record.state)) {
+      try {
+        const cancelled = await releases.cancel(record.id);
+        if (cancelled.state !== "cancelled") { setRecord(cancelled); return false; }
+      } catch (e) { setError(errorText(e)); return false; }
+    }
+    setRecord(undefined); setLog([]); setError(undefined); setStage("package"); onChanged();
+    return true;
+  }
+
+  async function checkAgain() {
+    if (await backToPackage()) await prepare();
+  }
+
+  async function revertAndCheckAgain() {
+    const id = record?.productID ?? product?.id;
+    if (!id) return;
+    setStage("running"); setRunningTitle("Backing up and reverting the working copy");
+    try {
+      await productTabs.revert(id);
+    } catch (e) {
+      setRunningTitle("Checking the release…");
+      setStage("done");
+      setError(`Could not revert the working copy: ${errorText(e)}`);
+      return;
+    }
+    setRunningTitle("Checking the release…");
+    await checkAgain();
+  }
+
+  async function recover() {
+    if (!record) return;
+    setStage("running"); setRunningTitle("Inspecting the repository");
+    try { show(await releases.recover(record.id)); } catch (e) { setError(errorText(e)); setStage("done"); }
+    finally { setRunningTitle("Checking the release…"); onChanged(); }
+  }
+
+  function reset() {
+    setStage("package"); setRecord(undefined); setSource(undefined); setModeOverride(undefined); setError(undefined); setLog([]);
+    setTemplate(product?.commitMessageTemplate ?? "");
   }
 
   const exampleSummary = useMemo(() => {
@@ -158,8 +265,10 @@ export function NewRelease({ products, initialProductId, onChanged, autoRun, res
       .replaceAll("{version}", "1.2.0").replaceAll("{previous}", product?.currentVersion ?? "1.1.0");
   }, [template, kind, product]);
 
+  const canStart = !!product && !!source && svnInstalled && !templateProblem;
+
   return (
-    <div className="pad new-release">
+    <div className="pad new-release" style={visible ? undefined : { display: "none" }}>
       <Steps stage={stage} />
       {error && <div className="card problem"><b>{stage === "package" ? "Could not prepare the release" : "Something stopped the release"}</b><p className="selectable">{error}</p></div>}
 
@@ -183,10 +292,13 @@ export function NewRelease({ products, initialProductId, onChanged, autoRun, res
           )}
           <div className="h-sec">Mode</div>
           <div className="cards three">
-            <Choice on={mode === "assisted"} title="Assisted" detail="You approve the exact SVN preview before anything is committed." onClick={() => setMode("assisted")} />
-            <Choice on={mode === "dryRun"} title="Dry Run" detail="Run every check and build the preview. Never commits." onClick={() => setMode("dryRun")} />
-            <Choice on={mode === "automatic"} title="Automatic" detail="Publishes without asking when every condition holds." onClick={() => setMode("automatic")} />
+            <Choice on={mode === "assisted"} title="Assisted" detail="You approve the exact SVN preview before anything is committed." onClick={() => setModeOverride("assisted")} />
+            <Choice on={mode === "dryRun"} title="Dry Run" detail="Run every check and build the preview. Never commits." onClick={() => setModeOverride("dryRun")} />
+            <Choice on={mode === "automatic"} title="Automatic" detail="Publishes without asking when every condition holds." onClick={() => setModeOverride("automatic")} />
           </div>
+          {mode === "automatic" && product && !product.automationEnabled && (
+            <p className="hint">ⓘ Automatic publishing is not enabled for this product; you will be asked to confirm.</p>
+          )}
           <div className="h-sec">Commit Message</div>
           <div className="template-row">
             <input className="field mono" value={template} placeholder={kind === "readmeUpdate" ? "Update readme for {name} {version}" : "Release {name} {version}"} onChange={(e) => setTemplate(e.target.value)} />
@@ -195,7 +307,9 @@ export function NewRelease({ products, initialProductId, onChanged, autoRun, res
               {TEMPLATES.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
           </div>
-          <p className="hint">For example “{exampleSummary}”. Tokens: {"{name} {slug} {version} {previous}"}. ReleaseDock adds its release ID on the next line so an interrupted commit can be found.</p>
+          {templateProblem
+            ? <p className="hint problem-text">{templateProblem}</p>
+            : <p className="hint">For example “{exampleSummary}”. Tokens: {"{name} {slug} {version} {previous}"}. ReleaseDock adds its release ID on the next line so an interrupted commit can be found.</p>}
           <div className="h-sec">Package</div>
           {source ? (
             <div className="card picker">
@@ -216,22 +330,37 @@ export function NewRelease({ products, initialProductId, onChanged, autoRun, res
               </div>
             </div>
           )}
-          <div className="actions">
-            <button className="btn blue" disabled={!product || !source} onClick={() => prepare()}>{mode === "dryRun" ? "Run Dry Run" : "Inspect & Prepare"}</button>
-          </div>
+          <ActionBar note={source ? "ReleaseDock inspects, compares and validates before showing a preview." : "Choose a package to continue."} symbol="ⓘ">
+            <button className="btn blue" disabled={!canStart} onClick={() => prepare()}>{mode === "dryRun" ? "Run Dry Run" : "Inspect & Prepare"}</button>
+          </ActionBar>
         </>
       )}
 
-      {(stage === "running" || stage === "publishing") && <Progress log={log} title={stage === "running" ? runningTitle : "Publishing to WordPress.org…"} />}
-
-      {stage === "review" && record && <Review record={record} onPublish={() => publish()} onCancel={cancel} />}
-
-      {stage === "done" && record && (
-        <Outcome record={record} onAnother={() => { setStage("package"); setRecord(undefined); setSource(undefined); }} />
+      {(stage === "running" || stage === "publishing") && (
+        <>
+          <Progress log={log} title={stage === "running" ? runningTitle : "Publishing to WordPress.org…"} />
+          <ActionBar note="You can cancel at any time before the commit." symbol="ⓘ" />
+        </>
       )}
 
+      {stage === "review" && record && (
+        <Review record={record} product={product} canGoBack={canGoBack}
+          onBack={backToPackage} onCheckAgain={checkAgain} onCancel={cancel}
+          onPublish={() => setConfirmPublish(true)} onPublishAutomatically={() => publish(record, true)} />
+      )}
+
+      {stage === "done" && record && record.state === "recoveryRequired" && <Recovery record={record} onInspect={recover} />}
+      {stage === "done" && record && (record.state === "failed" || record.state === "cancelled") && (
+        <Stopped record={record} canGoBack={canGoBack} onBack={backToPackage} onCheckAgain={checkAgain} onRevert={revertAndCheckAgain} onStartOver={reset} />
+      )}
+      {stage === "done" && record && !["recoveryRequired", "failed", "cancelled"].includes(record.state) && (
+        <Outcome record={record} onAnother={reset} onViewHistory={props.onViewHistory} />
+      )}
+
+      {confirmPublish && record && <PublishConfirm record={record} onCancel={() => setConfirmPublish(false)} onPublish={() => publish()} />}
       {askCredentials && product && (
-        <Credentials product={product} onClose={() => setAskCredentials(false)} onSaved={() => { setAskCredentials(false); setError(undefined); publish(record, true); }} />
+        <Credentials product={product} onClose={() => setAskCredentials(false)}
+          onSaved={() => { setAskCredentials(false); setError(undefined); if (record && stage === "review") publish(record); else if (stage === "package") prepare(); }} />
       )}
     </div>
   );
@@ -257,6 +386,16 @@ function Choice({ on, title, detail, onClick }: { on: boolean; title: string; de
   );
 }
 
+/** Swift's ActionBar: a note on the left, the actions on the right. */
+function ActionBar({ note, symbol, children }: { note: string; symbol: string; children?: React.ReactNode }) {
+  return (
+    <div className="actionbar">
+      <span className="say">{symbol} {note}</span>
+      {children}
+    </div>
+  );
+}
+
 function Progress({ log, title }: { log: PipelineEvent[]; title: string }) {
   return (
     <div className="card">
@@ -268,52 +407,336 @@ function Progress({ log, title }: { log: PipelineEvent[]; title: string }) {
   );
 }
 
-function Review({ record, onPublish, onCancel }: { record: ReleaseRecord; onPublish: () => void; onCancel: () => void }) {
-  const results = record.validation?.results ?? [];
+function formatBytes(bytes: number): string {
+  if (bytes < 1000) return `${bytes} bytes`;
+  const units = ["KB", "MB", "GB"];
+  let value = bytes / 1000; let unit = 0;
+  while (value >= 1000 && unit < units.length - 1) { value /= 1000; unit++; }
+  return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${units[unit]}`;
+}
+
+/** Swift `displayedChanges`: paths inside a copied folder are covered by the copy. */
+export function displayedChanges(changes: PreviewChange[]): PreviewChange[] {
+  const copies = changes.filter((c) => c.isCopy).map((c) => c.path);
+  return changes.filter((c) => !copies.some((copy) => c.path.startsWith(copy + "/")));
+}
+
+/** Swift `UnifiedDiff.sections`: the diff split at each `Index:` line, from the first hunk on. */
+export function diffSections(text: string): Map<string, string[]> {
+  const result = new Map<string, string[]>();
+  let current: string | undefined;
+  let lines: string[] = [];
+  const flush = () => {
+    if (current !== undefined) {
+      const start = lines.findIndex((l) => l.startsWith("@@"));
+      result.set(current, start < 0 ? [] : lines.slice(start));
+    }
+    lines = [];
+  };
+  for (const line of text.split("\n")) {
+    if (line.startsWith("Index: ")) { flush(); current = line.slice("Index: ".length); }
+    else lines.push(line);
+  }
+  flush();
+  return result;
+}
+
+function sectionFor(sections: Map<string, string[]>, path: string): string[] | undefined {
+  for (const [key, value] of sections) if (key === path || key.endsWith("/" + path)) return value;
+  return undefined;
+}
+
+function changeLetter(c: PreviewChange): string {
+  return c.kind === "added" ? "A" : c.kind === "deleted" ? "D" : c.kind === "replaced" ? "R" : "M";
+}
+
+function DiffBox({ change, lines }: { change: PreviewChange; lines?: string[] }) {
+  let oldLine = 0; let newLine = 0;
+  const adds = lines?.filter((l) => l.startsWith("+") && !l.startsWith("+++")).length ?? 0;
+  const dels = lines?.filter((l) => l.startsWith("-") && !l.startsWith("---")).length ?? 0;
+  const letter = changeLetter(change);
+  return (
+    <div className="diffbox">
+      <div className="fh"><span className={`st ${letter === "R" ? "M" : letter}`}><i>{letter}</i></span><b className="mono">{change.path}{change.isDirectory ? "/" : ""}</b>
+        <span className="muted" style={{ marginLeft: "auto" }}>{change.isCopy ? "copy of trunk" : lines && lines.length ? `+${adds} −${dels}` : change.isDirectory ? "folder" : ""}</span></div>
+      {lines?.map((l, i) => {
+        if (l.startsWith("@@")) {
+          const m = /@@ -(\d+)(?:,\d+)? \+(\d+)/.exec(l);
+          if (m) { oldLine = Number(m[1]); newLine = Number(m[2]); }
+          return <div key={i} className="ln hunk"><span /><span /><code>{l}</code></div>;
+        }
+        if (l.startsWith("+")) return <div key={i} className="ln add"><span /><span>{newLine++}</span><code>{l}</code></div>;
+        if (l.startsWith("-")) return <div key={i} className="ln del"><span>{oldLine++}</span><span /><code>{l}</code></div>;
+        if (l.startsWith("\\")) return <div key={i} className="ln"><span /><span /><code>{l}</code></div>;
+        const row = <div key={i} className="ln"><span>{oldLine}</span><span>{newLine}</span><code>{l}</code></div>;
+        oldLine++; newLine++;
+        return row;
+      })}
+    </div>
+  );
+}
+
+interface ReviewProps {
+  record: ReleaseRecord;
+  product?: Product;
+  canGoBack: boolean;
+  onBack: () => void;
+  onCheckAgain: () => void;
+  onCancel: () => void;
+  onPublish: () => void;
+  onPublishAutomatically: () => void;
+}
+
+/** Everything Swift shows before approval (design-preview/new-release-safety.html, A). */
+function Review({ record, product, canGoBack, onBack, onCheckAgain, onCancel, onPublish, onPublishAutomatically }: ReviewProps) {
+  const [details, setDetails] = useState<ReviewDetails>();
+  const [showPassed, setShowPassed] = useState(false);
+  useEffect(() => { releases.review(record.id).then(setDetails, () => setDetails(undefined)); }, [record.id, record.state]);
+
+  const report = record.validation;
+  const results = report?.results ?? [];
   const problems = results.filter((r) => r.status === "failed" || r.status === "warning");
-  const changes = record.preview?.changes ?? [];
-  const blocking = results.some((r) => r.status === "failed");
+  const passed = results.filter((r) => r.status === "passed");
+  const warnings = results.filter((r) => r.status === "warning");
+  const blocking = results.filter((r) => r.status === "failed");
+  const checks = new Set(results.map((r) => r.check));
+  const failedChecks = new Set(blocking.map((r) => r.check));
+  const changes = displayedChanges(record.preview?.changes ?? []);
+  const copies = changes.filter((c) => c.isCopy);
+  const sections = useMemo(() => diffSections(record.preview?.diffExcerpt ?? ""), [record.preview?.diffExcerpt]);
+  const files = record.inspection?.includedEntries.filter((e) => e.kind === "file") ?? [];
+  const excluded = record.inspection?.issues.filter((i) => i.excluded) ?? [];
+  const readme = record.releaseKind === "readmeUpdate";
+  const dryRun = record.mode === "dryRun";
+  const automatic = (record.mode === "automatic" || product?.releaseMode === "automatic") && details?.automationReasons.length === 0;
+
   return (
     <>
+      {dryRun && record.state === "completed" && (
+        <div className="card" style={{ color: "var(--green)" }}>✓ Dry run complete. Everything was checked and staged; nothing was committed and the working copy was restored.</div>
+      )}
       <div className="card hero">
         <div>
-          <h2>{shortName(record.productName)} {record.previousVersion ? `${record.previousVersion} → ` : ""}{record.version}</h2>
-          <div className="meta"><span>{changes.length} SVN change(s)</span><span>{results.filter((r) => r.status === "passed").length} checks passed</span>{problems.length > 0 && <span className="tag orange">{problems.length} to look at</span>}</div>
+          <h2>{shortName(record.productName)} {record.previousVersion && !readme ? `${record.previousVersion} → ` : ""}{record.version}{readme ? " readme update" : ""}</h2>
+          <div className="meta"><span>{record.productType === "theme" ? "Theme" : "Plugin"}</span><span>{record.mode === "dryRun" ? "Dry Run" : record.mode === "automatic" ? "Automatic" : "Assisted"}</span></div>
         </div>
       </div>
-      {problems.length > 0 && (
+
+      <div className="tiles">
+        {report && (
+          <div className="card tile"><span className={`sym ${blocking.length ? "red" : "green"}`}>✓</span><div>
+            <b>{blocking.length ? `${failedChecks.size} check(s) failed` : `${checks.size - failedChecks.size} of ${checks.size} checks passed`}</b>
+            <small>{warnings.length ? `${warnings.length} warning(s)` : `${passed.length} results passed`}</small></div></div>
+        )}
+        {record.inspection && (
+          <div className="card tile"><span className="sym blue">▣</span><div>
+            <b>{files.length} files · {formatBytes(record.inspection.totalUncompressedSize)}</b>
+            <small>{excluded.length === 0 ? "Nothing excluded" : `${excluded.length} excluded automatically`}</small></div></div>
+        )}
+        {record.preview && (
+          <div className="card tile"><span className="sym orange">⇄</span><div>
+            <b>{changes.length} SVN change(s)</b>
+            <small>{copies.length ? `trunk + ${copies.map((c) => c.path).join(", ")}` : `${changes.filter((c) => c.kind === "modified").length} modified`}</small></div></div>
+        )}
+      </div>
+
+      {details?.whatsNew && (
+        <>
+          <div className="h-sec">What's new in {record.version}</div>
+          <div className="card"><pre className="mono selectable whats-new">{details.whatsNew}</pre>
+            {details.upgradeNotice && <p className="muted" style={{ marginTop: 8 }}>⚑ {details.upgradeNotice}</p>}</div>
+        </>
+      )}
+
+      {record.build && (
+        <>
+          <div className="h-sec">Build</div>
+          <div className="card status-card"><span className={`sym ${record.build.exitCode === 0 ? "green" : "red"}`}>{record.build.exitCode === 0 ? "✓" : "!"}</span>
+            <div><div className="mono">Built with {record.build.command}</div><small className="muted">Exit code {record.build.exitCode} in {record.build.durationSeconds.toFixed(1)} s</small></div></div>
+        </>
+      )}
+
+      {report && (
         <>
           <div className="h-sec">Checks</div>
-          <div className="card">
+          <div className="card rows">
             {problems.map((r, i) => (
-              <div key={i} className="check-row">
+              <div key={i} className="r">
                 <span className={`tag ${r.status === "failed" ? "red" : "orange"}`}>{r.status === "failed" ? "Blocks" : "Warning"}</span>
                 <div><b>{r.name}</b> — {r.message}{r.filePath && <span className="mono faint"> {r.filePath}</span>}{r.suggestion && <div className="muted">{r.suggestion}</div>}</div>
               </div>
             ))}
+            <button className="r passed-toggle" onClick={() => setShowPassed((s) => !s)}>
+              <span className={`chev ${showPassed ? "open" : ""}`}>›</span><b className="muted">{passed.length} passed</b>
+              <span className={`right ${blocking.length ? "red-text" : ""}`}>{blocking.length ? `${blocking.length} blocking` : "All required checks passed"}</span>
+            </button>
+            {showPassed && <div className="passed">{passed.map((r, i) => <span key={i} title={r.message}>{r.message}</span>)}</div>}
           </div>
         </>
       )}
-      <div className="h-sec">Changes</div>
-      <div className="card change-list">
-        {changes.map((c) => (
-          <div key={c.path} className="change"><span className={`st ${c.kind === "added" ? "A" : c.kind === "deleted" ? "D" : "M"}`}><i>{c.kind === "added" ? "A" : c.kind === "deleted" ? "D" : "M"}</i></span><span className="mono">{c.path}{c.isDirectory ? "/" : ""}</span>{c.isCopy && <span className="tag green">copy</span>}</div>
-        ))}
-      </div>
-      {record.preview?.diffExcerpt && (
-        <details className="card"><summary>Diff{record.preview.diffTruncated ? " (excerpt)" : ""}</summary><pre className="diff selectable">{record.preview.diffExcerpt}</pre></details>
+
+      {record.preview && (
+        <>
+          <div className="h-sec">Changes to commit <span className="more" style={{ color: "var(--label-2)" }}>Your approval covers exactly this preview</span></div>
+          {changes.map((c) => <DiffBox key={c.path} change={c} lines={c.isDirectory || c.isCopy ? undefined : sectionFor(sections, c.path)} />)}
+          {record.preview.diffTruncated && <p className="hint">The diff was shortened for display; the commit contains every change.</p>}
+        </>
       )}
+
+      {excluded.length > 0 && (
+        <>
+          <div className="h-sec">Excluded from the release</div>
+          <div className="card rows">
+            {excluded.slice(0, 8).map((issue, i) => <div key={i} className="r"><span className="mono">{issue.path ?? "—"}</span><span className="right">{issue.message}</span></div>)}
+            {excluded.length > 8 && <div className="r"><span className="muted">{excluded.length - 8} more</span></div>}
+          </div>
+        </>
+      )}
+
       <div className="h-sec">Commit message</div>
       <div className="card"><pre className="mono selectable commit-msg">{record.preview?.commitMessage}</pre></div>
-      <div className="actions">
-        <button className="btn danger" onClick={onCancel}>Cancel Release</button>
-        <button className="btn blue" disabled={blocking} onClick={onPublish}>Approve & Publish…</button>
-      </div>
+
+      <ActionBar note={dryRun ? "Dry run: nothing will be committed." : "Approving publishes exactly this preview. If the working copy changes, you'll approve again."} symbol="✓">
+        {canGoBack && <button className="btn" onClick={onBack}>‹ Back</button>}
+        {canGoBack && <button className="btn" onClick={onCheckAgain}>↻ Check Again</button>}
+        {!canGoBack && <button className="btn danger" onClick={onCancel}>Cancel Release</button>}
+        {canGoBack && !dryRun && <button className="btn danger" onClick={onCancel}>Cancel Release</button>}
+        {!dryRun && (automatic
+          ? <button className="btn blue" disabled={blocking.length > 0} onClick={onPublishAutomatically}>Publish Automatically</button>
+          : <button className="btn blue" disabled={blocking.length > 0} title={details?.automationReasons.join("\n")} onClick={onPublish}>
+              {readme ? "Update Readme…" : `Publish ${record.version ?? ""}…`}<kbd>⌘↩</kbd></button>)}
+      </ActionBar>
+      {!dryRun && <PublishShortcut enabled={!automatic && blocking.length === 0} onPublish={onPublish} />}
     </>
   );
 }
 
-function Outcome({ record, onAnother }: { record: ReleaseRecord; onAnother: () => void }) {
+/** ⌘↩ (Ctrl+Enter elsewhere) opens the publish confirmation, as in Swift. */
+function PublishShortcut({ enabled, onPublish }: { enabled: boolean; onPublish: () => void }) {
+  useEffect(() => {
+    if (!enabled) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); onPublish(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [enabled, onPublish]);
+  return null;
+}
+
+/** Swift's publish confirmation sheet, verbatim (design-preview/new-release-safety.html, B). */
+function PublishConfirm({ record, onCancel, onPublish }: { record: ReleaseRecord; onCancel: () => void; onPublish: () => void }) {
+  const readme = record.releaseKind === "readmeUpdate";
+  const version = record.version ?? "";
+  const count = displayedChanges(record.preview?.changes ?? []).length;
+  const steps: [string, string][] = readme
+    ? [["▤", `Update the readme in trunk and tags/${version}`], ["✓", "Verify both readmes on the server"]]
+    : record.productType === "theme"
+      ? [["⊞", `Create /${version} from the previous version`], ["✓", "Verify the server copy with SHA-256"]]
+      : [["⇄", `Update trunk (${record.candidate?.entries.length ?? 0} files)`], ["⧉", `Copy trunk to tags/${version}`], ["✓", "Verify the server copy with SHA-256"]];
+  // Escape cancels. Return confirms only through the focused Publish button (Swift's default
+  // action), never through a window-wide key listener that a stray keypress could trigger.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); onCancel(); } };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onCancel]);
+  return (
+    <div className="scrim" onClick={onCancel}>
+      <div className="card confirm" onClick={(e) => e.stopPropagation()}>
+        <ProductIcon id={record.productID} type={record.productType} size={52} />
+        <h3>{readme ? `Update the readme of ${record.productName} ${version} on WordPress.org?` : `Publish ${record.productName} ${version} to WordPress.org?`}</h3>
+        <p className="muted">This commits {count} change(s) in a single revision. {readme ? "The released code is not touched." : "A released version can't be overwritten."}</p>
+        <div className="rows">{steps.map(([symbol, text]) => <div key={text} className="r"><span className="faint">{symbol}</span>{text}</div>)}</div>
+        <div className="two"><button className="btn" onClick={onCancel}>Cancel</button><button className="btn blue" autoFocus onClick={onPublish}>{readme ? "Update" : "Publish"}</button></div>
+      </div>
+    </div>
+  );
+}
+
+/** Swift's failed/cancelled screen (design-preview/new-release-safety.html, D). */
+function Stopped({ record, canGoBack, onBack, onCheckAgain, onRevert, onStartOver }: {
+  record: ReleaseRecord; canGoBack: boolean; onBack: () => void; onCheckAgain: () => void; onRevert: () => void; onStartOver: () => void;
+}) {
+  const [confirmRevert, setConfirmRevert] = useState(false);
+  const cancelled = record.state === "cancelled";
+  const changes = record.repository?.workingCopyChanges ?? [];
+  const problems = (record.validation?.results ?? []).filter((r) => r.status === "failed" || r.status === "warning");
+  const shown = displayedChanges(record.preview?.changes ?? []);
+  return (
+    <>
+      <div className="card status-card">
+        <span className={`sym ${cancelled ? "gray" : "red"}`}>{cancelled ? "×" : "!"}</span>
+        <div><h3>{cancelled ? "Release cancelled" : "Release stopped"}</h3>
+          <p className="muted">{cancelled ? "Nothing was committed and the working copy was restored." : "Nothing was committed. Fix the problems below and prepare again."}</p>
+          {record.errors.map((e, i) => <div key={i} className="mono selectable err-line">{e}</div>)}</div>
+      </div>
+      {changes.length > 0 && (
+        <div className="card status-card">
+          <span className="sym orange">⚠</span>
+          <div style={{ flex: 1 }}><h3>The working copy has {changes.length} local change(s)</h3>
+            <p className="muted">Releases start from a working copy that matches WordPress.org. ReleaseDock can copy everything changed into the Backups folder, revert, and run the checks again.</p>
+            <pre className="mono faint selectable wc-changes">{changes.slice(0, 5).join("\n") + (changes.length > 5 ? `\n… and ${changes.length - 5} more` : "")}</pre></div>
+          <button className="btn" style={{ flex: "none" }} onClick={() => setConfirmRevert(true)}>Back Up, Revert &amp; Check Again…</button>
+        </div>
+      )}
+      {problems.length > 0 && (
+        <>
+          <div className="h-sec">Checks</div>
+          <div className="card rows">
+            {problems.map((r, i) => (
+              <div key={i} className="r"><span className={`tag ${r.status === "failed" ? "red" : "orange"}`}>{r.status === "failed" ? "Blocks" : "Warning"}</span>
+                <div><b>{r.name}</b> — {r.message}{r.suggestion && <div className="muted">{r.suggestion}</div>}</div></div>
+            ))}
+          </div>
+        </>
+      )}
+      {shown.length > 0 && (
+        <>
+          <div className="h-sec">Changes</div>
+          <div className="card change-list">{shown.map((c) => <div key={c.path} className="change"><span className={`st ${changeLetter(c) === "R" ? "M" : changeLetter(c)}`}><i>{changeLetter(c)}</i></span><span className="mono">{c.path}{c.isDirectory ? "/" : ""}</span></div>)}</div>
+        </>
+      )}
+      <ActionBar note="Nothing was sent to WordPress.org." symbol="ⓘ">
+        {canGoBack && <button className="btn" onClick={onBack}>‹ Back</button>}
+        {canGoBack && <button className="btn blue" onClick={onCheckAgain}>↻ Check Again</button>}
+        {!canGoBack && <button className="btn blue" onClick={onStartOver}>Start Over</button>}
+      </ActionBar>
+      {confirmRevert && (
+        <div className="scrim" onClick={() => setConfirmRevert(false)}>
+          <div className="card sheet" onClick={(e) => e.stopPropagation()}>
+            <h3>Revert all local changes in the working copy?</h3>
+            <p className="muted">Every changed, added, unversioned and ignored file plus the svn diff is copied into the Backups folder first. If any backup step fails, nothing is reverted.</p>
+            <div className="actions"><button className="btn" onClick={() => setConfirmRevert(false)}>Cancel</button>
+              <button className="btn danger" onClick={() => { setConfirmRevert(false); onRevert(); }}>Back Up and Revert</button></div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Swift's recovery card (design-preview/new-release-safety.html, E). */
+function Recovery({ record, onInspect }: { record: ReleaseRecord; onInspect: () => void }) {
+  const verified = record.verifiedNotCommitted;
+  return (
+    <>
+      <div className="card status-card">
+        <span className="sym orange">↻</span>
+        <div><h3 style={{ color: "var(--orange)" }}>{verified ? "Verified: the commit is not in the repository" : "The commit outcome is uncertain"}</h3>
+          <p className="muted">{verified
+            ? "Nothing reached WordPress.org. You can publish again after reviewing the preview."
+            : "The connection ended during the commit. ReleaseDock never retries blindly: inspect the repository to find out whether it landed."}</p>
+          {record.errors.map((e, i) => <div key={i} className="mono faint selectable err-line">{e}</div>)}</div>
+      </div>
+      <ActionBar note="ReleaseDock decides from the repository, never by retrying." symbol="ⓘ">
+        <button className="btn blue" onClick={onInspect}>Inspect Repository</button>
+      </ActionBar>
+    </>
+  );
+}
+
+function Outcome({ record, onAnother, onViewHistory }: { record: ReleaseRecord; onAnother: () => void; onViewHistory?: () => void }) {
   const v = record.verification;
   const clean = v && v.missingFiles.length === 0 && v.unexpectedFiles.length === 0 && v.checksumMismatches.length === 0;
   return (
@@ -327,7 +750,10 @@ function Outcome({ record, onAnother }: { record: ReleaseRecord; onAnother: () =
       {v && <p className="muted">{clean ? "Every committed file matches the release (SHA-256)." : "Verification found differences — see the release in History."}</p>}
       {record.errors.length > 0 && <ul className="selectable">{record.errors.map((e, i) => <li key={i}>{e}</li>)}</ul>}
       {record.guidance.length > 0 && <ul className="muted">{record.guidance.map((g, i) => <li key={i}>{g}</li>)}</ul>}
-      <div className="actions"><button className="btn" onClick={onAnother}>New Release</button></div>
+      <div className="actions">
+        {record.state === "completed" && record.mode !== "dryRun" && onViewHistory && <button className="btn" onClick={onViewHistory}>View in History</button>}
+        <button className="btn blue" onClick={onAnother}>New Release</button>
+      </div>
     </div>
   );
 }
@@ -342,12 +768,12 @@ function Credentials({ product, onClose, onSaved }: { product: Product; onClose:
   return (
     <div className="scrim" onClick={onClose}>
       <div className="card sheet" onClick={(e) => e.stopPropagation()}>
-        <h3>WordPress.org SVN credentials</h3>
-        <p className="muted">Use your WordPress.org username and the SVN password from Profile → Account &amp; Security. It's stored in your system's credential store.</p>
+        <h3>SVN credentials for {product.name}</h3>
+        <p className="muted">Enter your WordPress.org username (case-sensitive) and the SVN password generated under Profile → Account &amp; Security → SVN credentials. The password is stored only in {IS_MAC ? "your macOS Keychain" : "your system's credential store"} and passed to svn through standard input.</p>
         <input className="field" placeholder="Username" value={username} onChange={(e) => setUsername(e.target.value)} />
         <input className="field" type="password" placeholder="SVN password" value={password} onChange={(e) => setPassword(e.target.value)} />
         {error && <p className="problem-text">{error}</p>}
-        <div className="actions"><button className="btn" onClick={onClose}>Cancel</button><button className="btn blue" disabled={!username || !password} onClick={save}>Save & Publish</button></div>
+        <div className="actions"><button className="btn" onClick={onClose}>Cancel</button><button className="btn blue" disabled={!username || !password} onClick={save}>{IS_MAC ? "Save to Keychain" : "Save"}</button></div>
       </div>
     </div>
   );

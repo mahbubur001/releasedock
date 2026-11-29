@@ -148,6 +148,44 @@ pub fn release(state: State<'_, AppState>, release_id: String) -> Result<Option<
     rd_store::ReleaseRepository::release(store.as_ref(), id(&release_id)?).map_err(|e| e.to_string().into())
 }
 
+/// What the Review screen shows beyond the record itself (Swift computes these in the view).
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewDetails {
+    /// Swift `ReleaseWizardModel.automationReasons`: why “Publish Automatically” isn't offered.
+    automation_reasons: Vec<String>,
+    /// The readme's changelog entry and upgrade notice for the released version.
+    whats_new: Option<String>,
+    upgrade_notice: Option<String>,
+}
+
+fn review_details(product: &rd_model::Product, record: &ReleaseRecord) -> ReviewDetails {
+    let fingerprint = record.preview.as_ref().map(|p| p.fingerprint.as_str());
+    let readme = record.detected.as_ref().and_then(|d| d.readme.as_ref());
+    let version = record.version.as_deref();
+    ReviewDetails {
+        automation_reasons: rd_records::AutomationGate::blocking_reasons(product, record, fingerprint),
+        whats_new: readme.zip(version).and_then(|(r, v)| r.changelog_entry(v)),
+        upgrade_notice: readme.zip(version).and_then(|(r, v)| r.upgrade_notice(v)),
+    }
+}
+
+#[tauri::command]
+pub fn release_review(state: State<'_, AppState>, release_id: String) -> Result<ReviewDetails> {
+    let store = state.store.as_ref().map_err(|e| CommandError::from(e.clone()))?;
+    let record = rd_store::ReleaseRepository::release(store.as_ref(), id(&release_id)?)
+        .map_err(|e| e.to_string())?
+        .ok_or("The release no longer exists.")?;
+    let product = store.product(record.product_id).map_err(|e| e.to_string())?.ok_or("The product no longer exists.")?;
+    Ok(review_details(&product, &record))
+}
+
+/// Swift `CommitMessageTemplate.problem`; an empty field means the default template.
+#[tauri::command]
+pub fn commit_template_problem(template: String) -> Option<String> {
+    if template.trim().is_empty() { None } else { rd_support::commit_template::problem(&template) }
+}
+
 /// Whether `path` is a ZIP file, a folder, or neither.
 #[tauri::command]
 pub fn source_kind(path: String) -> Option<&'static str> {
@@ -178,20 +216,48 @@ pub async fn prepare_release(
         None => return Err("Choose a ZIP file or a folder.".into()),
     };
     let template = commit_template.as_deref().map(str::trim).filter(|t| !t.is_empty());
-    let created = pipeline.create_release(id(&product_id)?, source, Some(mode), kind, template)?;
+    let product_id = id(&product_id)?;
+    let created = pipeline.create_release(product_id, source, Some(mode), kind, template)?;
+    remember_commit_template(&state, product_id, template);
     Ok(pipeline.prepare(created.id).await?)
 }
 
+/// Swift `rememberCommitTemplate`: the next release of this product starts with the same
+/// template. Best effort, as in Swift.
+fn remember_commit_template(state: &AppState, product_id: Id, template: Option<&str>) {
+    let Ok(store) = state.store.as_ref() else { return };
+    if let Ok(Some(mut product)) = store.product(product_id)
+        && product.commit_message_template.as_deref() != template
+    {
+        product.commit_message_template = template.map(str::to_owned);
+        let _ = store.save_product(&product);
+    }
+}
+
 #[tauri::command]
-pub async fn approve_and_publish(state: State<'_, AppState>, release_id: String) -> Result<ReleaseRecord> {
+pub async fn approve_and_publish(
+    state: State<'_, AppState>,
+    release_id: String,
+    automatic: Option<bool>,
+) -> Result<ReleaseRecord> {
     let pipeline = pipeline(&state)?;
     let id = id(&release_id)?;
     let current = rd_store::ReleaseRepository::release(state.store.as_ref().map_err(|e| CommandError::from(e.clone()))?.as_ref(), id)
         .map_err(|e| e.to_string())?;
     if current.is_some_and(|r| r.state != rd_records::ReleaseState::Approved) {
-        pipeline.approve(id, ApprovalKind::User).await?;
+        // Swift `approveAndPublish(automatic:)`: the pipeline checks the AutomationGate itself.
+        let kind = if automatic == Some(true) { ApprovalKind::Automatic } else { ApprovalKind::User };
+        pipeline.approve(id, kind).await?;
     }
-    Ok(pipeline.publish(id).await?)
+    let published = pipeline.publish(id).await?;
+    // Record the directory's starting point right away; the monitor follows up. Silent, as in
+    // Swift: a failed check must not read like a failed release.
+    if published.is_directory_tracked()
+        && let Ok(updated) = pipeline.refresh_directory_status(id).await
+    {
+        return Ok(updated);
+    }
+    Ok(published)
 }
 
 #[tauri::command]
@@ -244,6 +310,25 @@ mod tests {
         let mut record = ReleaseRecord::new(&product, ReleaseSource::folder("/tmp/src"), ReleaseMode::Assisted);
         record.state = state;
         record
+    }
+
+    #[test]
+    fn review_explains_why_automatic_publishing_is_not_offered() {
+        let product = Product::new("Sample", "sample", ProductType::Plugin, "file:///tmp/sample", "/tmp/wc");
+        let details = review_details(&product, &record(ReleaseState::Previewed));
+        assert!(
+            details.automation_reasons.iter().any(|r| r == "Automatic publishing is not explicitly enabled for Sample"),
+            "{:?}",
+            details.automation_reasons
+        );
+        assert_eq!(details.whats_new, None);
+    }
+
+    #[test]
+    fn an_empty_template_is_the_default_and_a_long_one_is_refused() {
+        assert_eq!(commit_template_problem("   ".into()), None);
+        assert_eq!(commit_template_problem("Release {name} {version}".into()), None);
+        assert!(commit_template_problem("x".repeat(500)).is_some());
     }
 
     /// As in Swift: only a release that now needs recovery raises the launch alert.

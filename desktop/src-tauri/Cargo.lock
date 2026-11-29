@@ -3537,6 +3537,7 @@ dependencies = [
  "rd-pipeline",
  "rd-records",
  "rd-store",
+ "rd-support",
  "rd-svn",
  "rd-versioning",
  "reqwest",

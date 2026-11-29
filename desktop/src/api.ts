@@ -18,6 +18,10 @@ export interface Product {
   assetsPath?: string;
   localDevelopmentPath?: string;
   svnUsername?: string;
+  /** Automatic publishing is allowed only when this is on and the mode is automatic. */
+  automationEnabled: boolean;
+  /** The last commit message template used for this product (Swift `rememberCommitTemplate`). */
+  commitMessageTemplate?: string;
 }
 
 export interface ReleaseRow {
@@ -34,6 +38,10 @@ export interface ReleaseRow {
   verifiedNotCommitted: boolean;
   /** Milliseconds since 1970. */
   createdAt: number;
+  updatedAt: number;
+  previewChanges?: number;
+  checksPassed?: number;
+  warnings?: number;
 }
 
 export interface AppInfo {
@@ -85,6 +93,12 @@ export interface PreviewChange {
   isCopy?: boolean;
 }
 
+export interface ReviewDetails {
+  automationReasons: string[];
+  whatsNew?: string;
+  upgradeNotice?: string;
+}
+
 /** The parts of a release record (rd_records::ReleaseRecord) the UI shows. */
 export interface ReleaseRecord {
   id: string;
@@ -92,6 +106,18 @@ export interface ReleaseRecord {
   source?: { zip?: { path: string }; folder?: { path: string } };
   productID: string;
   productName: string;
+  productType: "plugin" | "theme";
+  /** Absent in older records, where it means a version release. */
+  releaseKind?: ReleaseKind;
+  restoresVersion?: string;
+  inspection?: {
+    includedEntries: { path: string; kind: "file" | "directory" | string; size: number }[];
+    totalUncompressedSize: number;
+    issues: { path?: string; message: string; excluded: boolean }[];
+  };
+  build?: { command: string; exitCode: number; durationSeconds: number; outputTail: string };
+  candidate?: { entries: unknown[] };
+  repository?: { workingCopyChanges: string[] };
   state: string;
   mode: ReleaseMode;
   version?: string;
@@ -129,7 +155,14 @@ export const releases = {
   sourceKind: (path: string) => invoke<"zip" | "folder" | null>("source_kind", { path }),
   prepare: (args: { productId: string; sourcePath: string; mode: ReleaseMode; kind: ReleaseKind; commitTemplate?: string }) =>
     invoke<ReleaseRecord>("prepare_release", args),
-  approveAndPublish: (releaseId: string) => invoke<ReleaseRecord>("approve_and_publish", { releaseId }),
+  /** `automatic`: Swift “Publish Automatically”; the pipeline checks the AutomationGate itself. */
+  approveAndPublish: (releaseId: string, automatic = false) =>
+    invoke<ReleaseRecord>("approve_and_publish", { releaseId, automatic }),
+  get: (releaseId: string) => invoke<ReleaseRecord | null>("release", { releaseId }),
+  /** Automation reasons and What's new for the Review screen. */
+  review: (releaseId: string) => invoke<ReviewDetails>("release_review", { releaseId }),
+  /** Swift `CommitMessageTemplate.problem`; null when the template is fine (or empty). */
+  templateProblem: (template: string) => invoke<string | null>("commit_template_problem", { template }),
   cancel: (releaseId: string) => invoke<ReleaseRecord>("cancel_release", { releaseId }),
   /** Swift “Inspect Repository”: asks the server whether an interrupted commit landed. */
   recover: (releaseId: string) => invoke<ReleaseRecord>("recover_release", { releaseId }),

@@ -54,6 +54,11 @@ pub struct ReleaseRow {
     verified_not_committed: bool,
     /// Milliseconds since 1970, for JavaScript `Date`.
     created_at: f64,
+    updated_at: f64,
+    /// For Overview's waiting cards (Swift `ResumeCard`).
+    preview_changes: Option<usize>,
+    checks_passed: Option<usize>,
+    warnings: Option<usize>,
 }
 
 fn raw<T: Serialize>(value: &T) -> String {
@@ -80,6 +85,13 @@ pub fn releases(state: State<'_, AppState>, product_id: Option<String>) -> Comma
             committed_revision: r.committed_revision,
             verified_not_committed: r.verified_not_committed,
             created_at: r.created_at.unix_seconds() * 1000.0,
+            updated_at: r.updated_at.unix_seconds() * 1000.0,
+            preview_changes: r.preview.as_ref().map(|p| p.changes.len()),
+            checks_passed: r
+                .validation
+                .as_ref()
+                .map(|v| v.results.iter().filter(|x| x.status == rd_model::ValidationStatus::Passed).count()),
+            warnings: r.validation.as_ref().map(|v| v.warnings().len()),
         })
         .collect())
 }

@@ -40,6 +40,9 @@ export default function App() {
   const [testHooks, setTestHooks] = useState<{ restore?: { productId: string; auto: boolean } | null; bump?: { productId: string; folder: string } | null }>({});
   const [restoreRun, setRestoreRun] = useState<RestoreRequest>();
   const [bump, setBump] = useState<{ product: Product; folder: string; onApplied?: () => void }>();
+  /** A release to continue in New Release (Swift `AppModel.open(release)`). */
+  const [resumeId, setResumeId] = useState<string>();
+  const openRelease = useCallback((id: string) => { setResumeId(id); setSelection({ kind: "newRelease" }); }, []);
 
   const reload = useCallback(async () => {
     try {
@@ -119,12 +122,15 @@ export default function App() {
         </Toolbar>
         <div className="content">
           {error && <div className="pad"><div className="card"><b>Couldn't read ReleaseDock's data.</b><p className="muted selectable">{error}</p></div></div>}
-          {!error && selection.kind === "overview" && <Overview products={products} releases={releases} onOpenProduct={(id) => setSelection({ kind: "product", id })} />}
-          {!error && selection.kind === "history" && <History releases={releases} />}
-          {!error && selection.kind === "newRelease" && products.length > 0 && (
-            <NewRelease key={selection.productId ?? "any"}
-              products={products} initialProductId={selection.productId} onChanged={reload} autoRun={autoRun}
-              restore={restoreRun} onRestoreTaken={() => setRestoreRun(undefined)}
+          {!error && selection.kind === "overview" && <Overview products={products} releases={releases} onOpenProduct={(id) => setSelection({ kind: "product", id })} onOpenRelease={openRelease} />}
+          {!error && selection.kind === "history" && <History releases={releases} onChanged={reload} onOpenRelease={openRelease} />}
+          {/* Always mounted: a prepared release survives switching sections (Swift keeps it in AppModel). */}
+          {!error && products.length > 0 && (
+            <NewRelease visible={selection.kind === "newRelease"}
+              products={products} requestedProductId={selection.kind === "newRelease" ? selection.productId : undefined}
+              resumeId={resumeId} onResumeTaken={() => setResumeId(undefined)}
+              svnInstalled={!!svn?.version} onChanged={reload} onViewHistory={() => setSelection({ kind: "history" })}
+              autoRun={autoRun} restore={restoreRun} onRestoreTaken={() => setRestoreRun(undefined)}
               onBump={(p, folder, onApplied) => setBump({ product: p, folder, onApplied })} />
           )}
           {!error && product && tab === "overview" && <ProductView product={product} releases={releases.filter((r) => r.productId === product.id)} tab={tab}

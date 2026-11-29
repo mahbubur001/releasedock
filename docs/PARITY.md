@@ -8,34 +8,23 @@ Status: ✅ present · 🔶 partial · ❌ missing. Swift paths are under `App/S
 
 ## Release safety (blocks the switch-over, in this order)
 
-1. 🔶 **Recovery actions.** Inspect Repository, Abandon and Publish Again… in History and New Release
-   (`Views/ReleaseHistoryView.swift:195-201`, `Views/ReleaseWizardView.swift:349`). The backend (`recover_release`,
-   `abandon_release`) and the launch alert “A release needs recovery” are built. The buttons wait for the approval of
-   `design-preview/recovery.html`.
-2. ❌ ✔︎checked **A prepared release is lost when you leave New Release.** Its state is local to `NewRelease.tsx`
-   (`useState`, `:40-42`), so switching sections leaves a staged, dirty working copy that nothing in the UI can resume or
-   cancel. Swift keeps the wizard in `AppModel` and offers “Continue in New Release” from Overview and History
-   (`AppModel.swift:76,146`, `ReleaseHistoryView.swift:204`). This needs the waiting cards on Overview to be clickable.
-3. ❌ **Failed screen.** Swift shows the checks and changes, plus “Back Up, Revert & Check Again…” for a dirty working
-   copy, with a confirmation, and Back / Check Again / Start Over (`ReleaseWizardView.swift:283-360,538-556`). The
-   Tauri app shows only the state and the errors.
-4. ❌ ✔︎checked **Publish confirmation wording.** Swift's sheet says “This commits N change(s) in a single revision. A
-   released version can't be overwritten.” (or “The released code is not touched.” for a readme update), and the
-   button is labelled “Update Readme…” for readme updates, with ⌘↩ (`ReleaseWizardView.swift:633-650`). The Tauri app
-   uses `window.confirm` with different text.
-5. 🔶 **The Review screen shows less than Swift.** It is missing: summary tiles, What's New, build output, the list
-   of passed checks, excluded files, a diff for each file, and “Your approval covers exactly this preview”
-   (`ReleaseDetailViews.swift`).
-6. ❌ **Release mode follows the product**, the “Automatic publishing is not enabled for this product” note, and the
-   `AutomationGate` “Publish Automatically” path (`ReleaseWizardModel.swift:49,77`, `ReleaseWizardView.swift:157,362`).
-   The Tauri app sets the mode once when the screen mounts and always approves as the user.
+1. ✅ **Recovery actions.** Inspect Repository, Abandon and Publish Again… (with its confirmation) in History; the
+   recovery card with Inspect Repository in New Release; the launch alert.
+2. ✅ ✔︎checked **A prepared release survives leaving New Release.** The screen stays mounted; Overview shows
+   “Ready to approve” / “Recovery required” cards, and History offers “Continue in New Release”.
+3. ✅ **Failed screen.** Checks, changes, the dirty working-copy card with “Back Up, Revert & Check Again…” and its
+   confirmation, and Back / Check Again / Start Over.
+4. ✅ ✔︎checked **Publish confirmation.** Swift's sheet word for word, ⌘↩ opens it; Return confirms only on the
+   focused Publish button.
+5. ✅ **Review screen.** Tiles, What's new, Build, Checks with the passed list, a diff per file, Excluded, and
+   “Your approval covers exactly this preview”.
+6. ✅ **Release mode follows the product**, the automation note, and “Publish Automatically” through `AutomationGate`.
 7. ❌ **Working-copy problem cards.** Folder missing → Check Out Again / Edit. Offline → Try Again. Locked →
    Clean Up (`svn cleanup`). Not a working copy → Edit (`ProductsView.swift:460-480`, `AppModel.swift:319`). The
    Tauri app shows a generic error and has no cleanup command.
-8. ❌ **Checks before starting**: svn installed and a valid template (`canStart`, `ReleaseWizardModel.swift:70`).
-   Also the “Subversion isn't installed” and “needs an update” banners on Overview.
-9. 🔶 **Credentials.** Swift asks during prepare as well as on publish, and shows “WordPress.org rejected the SVN
-   credentials. Nothing was committed.” word for word.
+8. 🔶 **Checks before starting**: svn installed and a valid template are enforced. The Overview banners
+   “Subversion isn't installed” / “needs an update” are still missing.
+9. ✅ **Credentials.** Asked during prepare and publish, Swift's sheet text, and the verbatim rejection message.
 10. ❌ **History detail.** Status card, Timeline, Package section (source, SHA-256, files, git commit), the
     release's transcript with Copy, and Show Manifest (`ReleaseHistoryView.swift:137-300`).
 11. 🔶 **Conflict resolution file by file**, plus Use Server / Keep Mine for All. The sheet opens automatically after
@@ -44,8 +33,8 @@ Status: ✅ present · 🔶 partial · ❌ missing. Swift paths are under `App/S
 ## Daily workflow
 
 12. 🔶 **Done screen.** Missing: copyable tag URL, verification detail, “Waiting to go live” with Check Now, the
-    GitHub release row with Create / Try Again, Open Release Confirmation, and View in History.
-13. ❌ Commit message remembered per product, and recent templates for the product.
+    GitHub release row with Create / Try Again, and Open Release Confirmation. (View in History is built.)
+13. 🔶 Commit message remembered per product ✅; recent templates for the product ❌.
 14. ❌ Delete Product (no backend command either), and the Edit… / Delete… right-click menu.
 15. ❌ History search and filter chips for each product.
 16. ❌ Overview: drop area and Choose Folder… / Choose ZIP…, a New Release… button on product cards, the empty state
@@ -62,8 +51,8 @@ Status: ✅ present · 🔶 partial · ❌ missing. Swift paths are under `App/S
 ## Cosmetic
 
 22. Overview headline variants (“Ready to publish.”, “Welcome to ReleaseDock.”), sidebar toggle, svn problem
-    tooltip, a Quit button on the startup error, the backup shown in Finder after Revert, and the dry-run result
-    shown as a full review.
+    tooltip, a Quit button on the startup error, and the backup shown in Finder after Revert. (The dry-run result is now shown as a full
+    review.)
 
 ## Already at parity
 
