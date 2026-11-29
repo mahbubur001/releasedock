@@ -30,6 +30,8 @@ export interface ReleaseRow {
   kind: string;
   mode: ReleaseMode;
   committedRevision?: number;
+  /** Recovery proved the commit did not land: Abandon and Publish Again are offered. */
+  verifiedNotCommitted: boolean;
   /** Milliseconds since 1970. */
   createdAt: number;
 }
@@ -97,6 +99,7 @@ export interface ReleaseRecord {
   errors: string[];
   guidance: string[];
   committedRevision?: number;
+  verifiedNotCommitted: boolean;
   validation?: { results: ValidationResult[]; blockOnWarnings: boolean };
   preview?: { changes: PreviewChange[]; diffExcerpt: string; diffTruncated: boolean; commitMessage: string };
   verification?: {
@@ -128,6 +131,10 @@ export const releases = {
     invoke<ReleaseRecord>("prepare_release", args),
   approveAndPublish: (releaseId: string) => invoke<ReleaseRecord>("approve_and_publish", { releaseId }),
   cancel: (releaseId: string) => invoke<ReleaseRecord>("cancel_release", { releaseId }),
+  /** Swift “Inspect Repository”: asks the server whether an interrupted commit landed. */
+  recover: (releaseId: string) => invoke<ReleaseRecord>("recover_release", { releaseId }),
+  /** Only for a release verified as not committed. */
+  abandon: (releaseId: string) => invoke<ReleaseRecord>("abandon_release", { releaseId }),
   storeCredentials: (productId: string, username: string, password: string) =>
     invoke<void>("store_credentials", { productId, username, password }),
   /** Exports an older version, sets the new version and prepares it (stops at the review). */

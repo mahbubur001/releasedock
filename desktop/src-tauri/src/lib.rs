@@ -28,7 +28,7 @@ pub fn run() {
         .setup(|app| {
             let state = AppState::open(app.handle());
             if let Some(pipeline) = state.pipeline.clone() {
-                release::reconcile_on_launch(pipeline.clone());
+                release::reconcile_on_launch(app.handle().clone(), pipeline.clone());
                 release::forward_events(app.handle().clone(), pipeline.clone());
                 release::monitor_directory(app.handle().clone(), pipeline);
             }
@@ -57,6 +57,7 @@ pub fn run() {
             release::approve_and_publish,
             release::cancel_release,
             release::recover_release,
+            release::abandon_release,
             release::store_credentials,
             product_tabs::activity,
             product_tabs::released_versions,

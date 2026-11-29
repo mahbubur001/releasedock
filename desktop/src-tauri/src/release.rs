@@ -9,7 +9,7 @@ use rd_records::{ApprovalKind, ReleaseKind, ReleaseRecord, ReleaseSource};
 use rd_store::ProductRepository;
 use serde::Serialize;
 use std::sync::Arc;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 /// An error the UI can act on: `credentials` asks for the SVN password.
 #[derive(Debug, Serialize)]
@@ -95,12 +95,47 @@ pub fn monitor_directory(app: AppHandle, pipeline: Arc<ReleasePipelineService>) 
 }
 
 /// Releases interrupted by a quit or crash become recoverable before anything else runs.
-pub fn reconcile_on_launch(pipeline: Arc<ReleasePipelineService>) {
+/// Swift `AppModel` launch: an alert when one now needs recovery, or when the check failed.
+pub fn reconcile_on_launch(app: AppHandle, pipeline: Arc<ReleasePipelineService>) {
+    use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
     tauri::async_runtime::spawn(async move {
-        if let Err(error) = pipeline.reconcile_interrupted_releases().await {
-            log_error(&format!("Could not check interrupted releases: {error}"));
+        let (title, message) = match pipeline.reconcile_interrupted_releases().await {
+            Ok(reconciled) if needs_recovery_alert(&reconciled) => (
+                "A release needs recovery",
+                "ReleaseDock was closed while a release was publishing. Open Release History and choose \
+                 “Inspect Repository” to find out whether the commit reached WordPress.org."
+                    .to_owned(),
+            ),
+            Ok(_) => return,
+            Err(error) => {
+                log_error(&format!("Could not check interrupted releases: {error}"));
+                ("Could not check interrupted releases", error.to_string())
+            }
+        };
+        let _ = app.emit("releases-changed", ());
+        // Attached to the main window as a sheet: shown before the window exists, the alert
+        // never appears. The window is normally there already; wait briefly if not.
+        let mut window = app.get_webview_window("main");
+        for _ in 0..100 {
+            if window.is_some() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+            window = app.get_webview_window("main");
         }
+        if cfg!(debug_assertions) {
+            eprintln!("ReleaseDock alert: {title} — {message}");
+        }
+        let mut dialog = app.dialog().message(message).title(title).kind(MessageDialogKind::Warning);
+        if let Some(window) = &window {
+            dialog = dialog.parent(window);
+        }
+        dialog.show(|_| {});
     });
+}
+
+fn needs_recovery_alert(reconciled: &[ReleaseRecord]) -> bool {
+    reconciled.iter().any(|r| r.state == rd_records::ReleaseState::RecoveryRequired)
 }
 
 fn log_error(message: &str) {
@@ -169,6 +204,13 @@ pub async fn recover_release(state: State<'_, AppState>, release_id: String) -> 
     Ok(pipeline(&state)?.recover(id(&release_id)?).await?)
 }
 
+/// Swift History “Abandon”: only for a release whose repository inspection proved the commit
+/// did not land (`verified_not_committed`); the pipeline enforces that.
+#[tauri::command]
+pub async fn abandon_release(state: State<'_, AppState>, release_id: String) -> Result<ReleaseRecord> {
+    Ok(pipeline(&state)?.abandon(id(&release_id)?).await?)
+}
+
 /// Saves the SVN password in the OS credential store and the username on the product.
 #[tauri::command]
 pub fn store_credentials(state: State<'_, AppState>, product_id: String, username: String, password: String) -> Result<()> {
@@ -189,4 +231,29 @@ fn url_host(url: &str) -> Option<String> {
     let host = rest.split(['/', '?', '#']).next()?;
     let host = host.rsplit_once('@').map_or(host, |(_, h)| h);
     Some(host.split(':').next()?.to_owned()).filter(|h| !h.is_empty())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rd_model::{Product, ProductType};
+    use rd_records::ReleaseState;
+
+    fn record(state: ReleaseState) -> ReleaseRecord {
+        let product = Product::new("Sample", "sample", ProductType::Plugin, "file:///tmp/sample", "/tmp/wc");
+        let mut record = ReleaseRecord::new(&product, ReleaseSource::folder("/tmp/src"), ReleaseMode::Assisted);
+        record.state = state;
+        record
+    }
+
+    /// As in Swift: only a release that now needs recovery raises the launch alert.
+    #[test]
+    fn launch_alert_only_for_releases_needing_recovery() {
+        assert!(!needs_recovery_alert(&[]));
+        assert!(!needs_recovery_alert(&[record(ReleaseState::Cancelled)]));
+        assert!(needs_recovery_alert(&[
+            record(ReleaseState::Cancelled),
+            record(ReleaseState::RecoveryRequired)
+        ]));
+    }
 }

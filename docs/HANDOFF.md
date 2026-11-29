@@ -9,7 +9,7 @@ work can resume at exactly this point, with the same files and the same design.
 |---|---|
 | **Swift macOS app** (`App/`, `Packages/ReleaseDockKit`) | Shipping. Latest release **0.3.0 (build 9)**, 2026-11-26. Stays the production app on Mac until the Tauri app reaches parity. |
 | **Rust core** (`rust/`) | **Done** (Phase 3). 11 crates, about 375 tests, CI green on macOS, Windows and Linux (`.github/workflows/rust.yml`). Reads and writes the Swift app's database and files unchanged. |
-| **Tauri app** (`desktop/`) | **Phase 4, in progress.** Shell, Overview, product page, History and **New Release (prepare → review → publish → verify)** work on real data. The product tabs, transcript drawer and working-copy actions are written but **not yet verified in the app** (see §5). |
+| **Tauri app** (`desktop/`) | **Phase 4, in progress.** Shell, Overview, product page, History and **New Release (prepare → review → publish → verify)** work on real data. **Not at parity yet:** `docs/PARITY.md` lists 22 gaps against the Swift app, release safety first. Those come before the Phase 6 switch-over. |
 | **Design** | Layout v2 approved: `design-preview/layout-v2.html` (open it in a browser). Its CSS is ported into `desktop/src/styles/app.css`. |
 | **Plan** | `docs/plans/2026-11-26-layout-v2-and-cross-platform.md`. Phases 1–3 are done; Phase 4 is in progress. |
 | **Research** | `docs/research/SVN_CLIENTS_RESEARCH.md` (Versions and SmartSVN study, P1–P3 feature list). |
@@ -157,6 +157,10 @@ real data.
 **Small known glitch:** the toolbar sometimes read "Refreshed 5 minutes ago" right after a refresh. The `ago()` helper is correct (checked in Node), so the cause is elsewhere and still unknown.
 
 ## 6. Next steps (Phase 4, in order)
+**Current order (2026-11-29):** clear `docs/PARITY.md` from the top. Each UI gap gets an HTML preview in
+`design-preview/` first. Item 1 (recovery) has its backend and launch alert built; `design-preview/recovery.html`
+is waiting for approval. The history of what was built so far:
+
 1. Finish verifying the product tabs (§5): the Files actions, and all tabs on a copy of real data (read-only svn log against WordPress.org is fine).
 2. ~~Settings window~~ **Built 2026-11-27** from the approved `design-preview/settings.html`: `desktop/src/settings/Settings.tsx`
    and `desktop/src-tauri/src/settings.rs`. A separate window (label `settings`, `index.html?window=settings`), opened
@@ -209,6 +213,11 @@ real data.
    Swift app, unsigned on Windows, no Apple Developer ID yet. **Next:** set up the updater key (§4b), run a test
    build, install each platform's build by hand, then publish 0.4.0-beta.1 and check an update from beta.1 to beta.2.
    Then Phase 6: migration (see the plan).
+
+**Dev mode can't show native sheets.** Under `npm run tauri dev`, the app runs as a bare binary, and macOS never puts
+its alert sheets on screen. Test native dialogs in a bundle instead: `npx tauri build --debug --bundles app`, then run
+`src-tauri/target/debug/bundle/macos/ReleaseDock.app/Contents/MacOS/releasedock-desktop` (with `RELEASEDOCK_DATA_DIR`
+if needed). This is how the launch recovery alert was checked. Debug builds log `ReleaseDock alert: …` too.
 
 ## 7. Conventions to keep
 - **Behaviour parity with Swift:** user-facing messages are copied verbatim, and release safety rules never change. These are: one commit per release, approval bound to the preview fingerprint, release-ID marker plus log lookup instead of retries, backup before revert, and SHA-256 verification.

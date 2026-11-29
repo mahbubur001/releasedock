@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReleaseDock — Release Recovery Preview</title>
+<!-- Uses the Tauri app's own styles, so this is exactly what would be built. -->
+<link rel="stylesheet" href="../desktop/src/styles/app.css">
+<link rel="stylesheet" href="../desktop/src/styles/extra.css">
+<style>
+  body { background: var(--content); color: var(--label); font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; padding: 24px; }
+  .pv { max-width: 900px; margin: 0 auto 36px; }
+  .pv > h1 { font-size: 13px; font-weight: 600; color: var(--label-2); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
+  .pv > p.note { color: var(--label-2); margin-bottom: 12px; max-width: 70ch; line-height: 1.45; }
+  .frame { border-radius: 10px; box-shadow: var(--card-ring); background: var(--content); padding: 12px 0; position: relative; }
+  .table td.acts { text-align: right; }
+  .acts .btn { margin-left: 6px; }
+  .stage { position: relative; min-height: 230px; border-radius: 10px; overflow: hidden; box-shadow: var(--card-ring); }
+  .stage .scrim { position: absolute; }
+  .alert { width: 260px; text-align: center; padding: 18px 16px 14px; }
+  .alert .icon { width: 44px; height: 44px; margin: 0 auto 8px; border-radius: 10px; background: var(--orange); color: #fff; display: grid; place-items: center; font-size: 24px; font-weight: 700; }
+  .alert h3 { font-size: 13px; margin-bottom: 6px; }
+  .alert p { font-size: 11.5px; color: var(--label-2); line-height: 1.4; }
+  .alert .btn { width: 100%; margin-top: 12px; }
+  .theme { position: fixed; top: 12px; right: 16px; }
+</style>
+</head>
+<body>
+<button class="btn sm theme" onclick="document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'">Light / Dark</button>
+
+<section class="pv">
+  <h1>1 · Release History — a release that needs recovery</h1>
+  <p class="note">Same table as today, with a last column for actions. Only “Needs recovery” rows get buttons, as in
+    the Swift app's History. <b>Inspect Repository</b> asks the server whether the commit landed.</p>
+  <div class="frame">
+    <div class="tbl-wrap">
+      <table class="table">
+        <thead><tr><th>Release</th><th>State</th><th>Kind</th><th>Revision</th><th>When</th><th></th></tr></thead>
+        <tbody>
+          <tr>
+            <td><b>Sample Plugin 1.2.0</b><span class="faint"> from 1.1.0</span></td>
+            <td><span class="tag orange">Needs recovery</span></td>
+            <td>Version</td><td class="num"></td><td>3 minutes ago</td>
+            <td class="acts"><button class="btn sm blue">Inspect Repository</button></td>
+          </tr>
+          <tr>
+            <td><b>Sample Plugin 1.1.0</b><span class="faint"> from 1.0.0</span></td>
+            <td><span class="tag green">Completed</span></td>
+            <td>Version</td><td class="num">r2</td><td>Yesterday</td><td></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="pv">
+  <h1>2 · After inspection: the commit did not land</h1>
+  <p class="note">When the inspection proves nothing was committed (<code>verifiedNotCommitted</code>), Swift adds
+    <b>Abandon</b> (resets the working copy and marks the release failed) and <b>Publish Again…</b>.</p>
+  <div class="frame">
+    <div class="tbl-wrap">
+      <table class="table">
+        <thead><tr><th>Release</th><th>State</th><th>Kind</th><th>Revision</th><th>When</th><th></th></tr></thead>
+        <tbody>
+          <tr>
+            <td><b>Sample Plugin 1.2.0</b><span class="faint"> from 1.1.0</span></td>
+            <td><span class="tag orange">Needs recovery</span></td>
+            <td>Version</td><td class="num"></td><td>4 minutes ago</td>
+            <td class="acts">
+              <button class="btn sm danger">Abandon</button>
+              <button class="btn sm">Publish Again…</button>
+              <button class="btn sm blue">Inspect Repository</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="pv">
+  <h1>3 · Publish Again… confirmation</h1>
+  <p class="note">Swift's wording. Publishing approves the same preview again and commits once.</p>
+  <div class="stage">
+    <div class="scrim">
+      <div class="card sheet">
+        <h3>Publish Sample Plugin 1.2.0 again?</h3>
+        <p class="muted">The repository was inspected and the previous commit did not land.</p>
+        <div class="actions"><button class="btn">Cancel</button><button class="btn blue">Publish</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="pv">
+  <h1>4 · New Release — the end screen when publishing was interrupted</h1>
+  <p class="note">The existing outcome card; <b>Inspect Repository</b> is added beside New Release, as in Swift's
+    wizard.</p>
+  <div class="card outcome" style="max-width: 560px">
+    <span class="tag orange">Needs recovery</span>
+    <h2>Needs recovery</h2>
+    <ul class="selectable"><li>The commit timed out. ReleaseDock could not confirm whether it reached the server.</li></ul>
+    <div class="actions"><button class="btn">New Release</button><button class="btn blue">Inspect Repository</button></div>
+  </div>
+</section>
+
+<section class="pv">
+  <h1>5 · At launch (native alert, already built)</h1>
+  <p class="note">A system alert, not part of the web UI; the text is Swift's, verbatim.</p>
+  <div class="stage">
+    <div class="scrim">
+      <div class="card alert">
+        <div class="icon">!</div>
+        <h3>A release needs recovery</h3>
+        <p>ReleaseDock was closed while a release was publishing. Open Release History and choose “Inspect Repository” to find out whether the commit reached WordPress.org.</p>
+        <button class="btn blue">OK</button>
+      </div>
+    </div>
+  </div>
+</section>
+</body>
+</html>

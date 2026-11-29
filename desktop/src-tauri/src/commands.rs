@@ -50,6 +50,8 @@ pub struct ReleaseRow {
     kind: String,
     mode: String,
     committed_revision: Option<i64>,
+    /// Recovery proved the commit did not land, so Abandon and Publish Again are offered.
+    verified_not_committed: bool,
     /// Milliseconds since 1970, for JavaScript `Date`.
     created_at: f64,
 }
@@ -76,6 +78,7 @@ pub fn releases(state: State<'_, AppState>, product_id: Option<String>) -> Comma
             kind: raw(&r.kind()),
             mode: raw(&r.mode),
             committed_revision: r.committed_revision,
+            verified_not_committed: r.verified_not_committed,
             created_at: r.created_at.unix_seconds() * 1000.0,
         })
         .collect())
