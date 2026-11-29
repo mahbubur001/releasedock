@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.4.0-beta.2",
+    "channel": "beta",
+    "notes": "See the ReleaseDock changelog for details.",
+    "date": "Sun, 29 Nov 2026 07:02:07 GMT",
+    "html": "<h3>Added</h3><ul><li>A <b>Working Copy</b> section on each product's page: the checked-out revision, Clean or the number of local changes (with the file list), and Update and Revert right there.</li><li>ReleaseDock checks whether WordPress.org has changes your working copy doesn't have yet (one read-only <code>svn info</code> on launch and when you press \u21bb). The product shows \u201c\u2193 Newer changes on WordPress.org\u201d and a \u2193 in the sidebar; Update brings them in. Commits by other plugins in the shared repository don't count.</li></ul><h3>Fixed</h3><ul><li>Add Product failed with \u201cmissing field <code>product_type</code>\u201d when checking out or using an existing working copy.</li></ul>"
+  },
+  {
     "version": "0.4.0-beta.1",
     "channel": "beta",
     "notes": "See the ReleaseDock changelog for details.",
