@@ -1,4 +1,5 @@
-import { AppInfo, Product, settingsApi, SvnStatus } from "../api";
+import { Menu } from "@tauri-apps/api/menu";
+import { AppInfo, Product, ReleaseRow, settingsApi, SvnStatus } from "../api";
 import { GearIcon, HistoryIcon, OverviewIcon, PlusIcon, ReleaseIcon } from "./Icons";
 import { ProductIcon } from "./ProductIcon";
 import type { Selection } from "../App";
@@ -10,14 +11,33 @@ interface Props {
   svn?: SvnStatus;
   info?: AppInfo;
   onAddProduct: () => void;
+  /** For Swift's badges: releases waiting for approval, and recoveries. */
+  releases: ReleaseRow[];
+  onEditProduct: (id: string) => void;
+  onDeleteProduct: (product: Product) => void;
 }
 
-export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct }: Props) {
+export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct, releases, onEditProduct, onDeleteProduct }: Props) {
+  // Swift `Sidebar.badge`: New Release counts releases awaiting approval, History counts recoveries.
+  const badges: Partial<Record<Selection["kind"], number>> = {
+    newRelease: releases.filter((r) => r.state === "previewed" || r.state === "approved").length,
+    history: releases.filter((r) => r.state === "recoveryRequired").length,
+  };
   const nav = (key: Selection["kind"], label: string, Icon: typeof OverviewIcon) => (
     <li className={selection.kind === key ? "sel" : ""} onClick={() => onSelect({ kind: key } as Selection)}>
-      <Icon />{label}
+      <Icon />{label}{!!badges[key] && <span className="badge">{badges[key]}</span>}
     </li>
   );
+  // A native context menu, like Swift's product list.
+  async function productMenu(event: React.MouseEvent, product: Product) {
+    event.preventDefault();
+    const menu = await Menu.new({ items: [
+      { text: "Edit…", action: () => onEditProduct(product.id) },
+      { item: "Separator" },
+      { text: "Delete…", action: () => onDeleteProduct(product) },
+    ] });
+    await menu.popup();
+  }
   return (
     <aside className="sidebar">
       <div className="traffic" data-tauri-drag-region />
@@ -30,7 +50,7 @@ export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct
         <div className="side-head">Products <span>{products.length}</span></div>
         <ul className="nav">
           {products.map((p) => (
-            <li key={p.id} className={`prod ${selection.kind === "product" && selection.id === p.id ? "sel" : ""}`} onClick={() => onSelect({ kind: "product", id: p.id })}>
+            <li key={p.id} className={`prod ${selection.kind === "product" && selection.id === p.id ? "sel" : ""}`} onClick={() => onSelect({ kind: "product", id: p.id })} onContextMenu={(e) => productMenu(e, p)}>
               <ProductIcon id={p.id} type={p.type} />
               <div className="txt">
                 <div className="n">{shortName(p.name)}</div>

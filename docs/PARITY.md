@@ -34,16 +34,17 @@ Status: ✅ present · 🔶 partial · ❌ missing. Swift paths are under `App/S
 12. 🔶 **Done screen.** Missing: copyable tag URL, verification detail, “Waiting to go live” with Check Now, the
     GitHub release row with Create / Try Again, and Open Release Confirmation. (View in History is built.)
 13. 🔶 Commit message remembered per product ✅; recent templates for the product ❌.
-14. ❌ Delete Product (no backend command either), and the Edit… / Delete… right-click menu.
+14. ✅ Delete Product (Swift's confirmation and wording; the svn password is removed too), and the Edit… / Delete…
+    right-click menu on sidebar products.
 15. ✅ History search (“Version or state”) and a filter chip for each product, with arrow-key selection.
 16. ❌ Overview: drop area and Choose Folder… / Choose ZIP…, a New Release… button on product cards, the empty state
     “Add your first product”, and Show All links. 🔶 The “Released this week” count uses `createdAt`, not the
     completion date.
-17. ❌ ⌘N New Release (the tooltip mentions it), ⌘1–⌘4 for each section, and a “Check for Updates…” menu item.
+17. 🔶 ⌘N New Release and ⌘1–⌘4 ✅. The “Check for Updates…” menu item is still missing.
 18. ❌ Open With and dropping a package on the Dock icon (document types in Info.plist).
 19. 🔶 Product page: Show in Finder, Copy SVN URL, “Saved in Keychain” status, Build / Assets / GitHub rows,
     history rows you can click, and Restore disabled while a release runs.
-20. 🔶 Sidebar badges for releases waiting for approval and for recoveries.
+20. ✅ Sidebar badges for releases waiting for approval (New Release) and for recoveries (History).
 21. 🔶 New Release when there are no products: “Add Product…” (the Tauri app shows nothing), and the alert “A
     release is in progress”.
 

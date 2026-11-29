@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { api, AppInfo, bumpApi, Product, productsApi, ReleaseRow, restoreApi, SvnStatus, UiTestRelease } from "./api";
 import { Sidebar, shortName } from "./components/Sidebar";
@@ -25,6 +25,8 @@ export default function App() {
   const [info, setInfo] = useState<AppInfo>();
   const [svn, setSvn] = useState<SvnStatus>();
   const [products, setProducts] = useState<Product[]>([]);
+  const firstProduct = useRef<string | undefined>(undefined);
+  firstProduct.current = products[0]?.id;
   const [releases, setReleases] = useState<ReleaseRow[]>([]);
   const [error, setError] = useState<string>();
   const [refreshedAt, setRefreshedAt] = useState<number>();
@@ -42,6 +44,8 @@ export default function App() {
   const [bump, setBump] = useState<{ product: Product; folder: string; onApplied?: () => void }>();
   /** A release to continue in New Release (Swift `AppModel.open(release)`). */
   const [resumeId, setResumeId] = useState<string>();
+  const [confirmDelete, setConfirmDelete] = useState<Product>();
+  const [deleteError, setDeleteError] = useState<string>();
   const openRelease = useCallback((id: string) => { setResumeId(id); setSelection({ kind: "newRelease" }); }, []);
 
   const reload = useCallback(async () => {
@@ -79,12 +83,18 @@ export default function App() {
       else setSheet({ kind: "add", screen: test.screen as "chooser" | "checkout" | "existing" | "manual", path: test.argument ?? undefined });
     });
     const timer = setInterval(() => tick((n) => n + 1), 30_000);
-    // ⇧⌘N (Shift+Ctrl+N elsewhere) adds a product, as in the Swift app.
+    // Swift's menu shortcuts (Ctrl elsewhere): ⇧⌘N adds a product, ⌘N opens New Release,
+    // ⌘1–⌘4 pick Overview, Products, New Release and History.
     const onKey = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() === "n" && e.shiftKey && (e.metaKey || e.ctrlKey)) {
-        e.preventDefault();
-        setSheet((s) => s ?? { kind: "add" });
-      }
+      if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
+      const key = e.key.toLowerCase();
+      if (key === "n" && e.shiftKey) { e.preventDefault(); setSheet((s) => s ?? { kind: "add" }); return; }
+      if (e.shiftKey) return;
+      if (key === "n") { e.preventDefault(); setSelection((s) => ({ kind: "newRelease", productId: s.kind === "product" ? s.id : undefined })); }
+      else if (key === "1") { e.preventDefault(); setSelection({ kind: "overview" }); }
+      else if (key === "2") { e.preventDefault(); setSelection((s) => s.kind === "product" ? s : firstProduct.current ? { kind: "product", id: firstProduct.current } : s); }
+      else if (key === "3") { e.preventDefault(); setSelection({ kind: "newRelease" }); }
+      else if (key === "4") { e.preventDefault(); setSelection({ kind: "history" }); }
     };
     window.addEventListener("keydown", onKey);
     // The WordPress.org directory check found a release that is now live (src-tauri/src/release.rs).
@@ -107,7 +117,8 @@ export default function App() {
 
   return (
     <div className={`window platform-${info?.platform ?? "unknown"}`}>
-      <Sidebar products={products} selection={selection} onSelect={(s) => { setSelection(s); setTab("overview"); }} svn={svn} info={info} onAddProduct={() => setSheet({ kind: "add" })} />
+      <Sidebar products={products} selection={selection} onSelect={(s) => { setSelection(s); setTab("overview"); }} svn={svn} info={info} onAddProduct={() => setSheet({ kind: "add" })}
+        releases={releases} onEditProduct={(id) => setSheet({ kind: "edit", productId: id })} onDeleteProduct={setConfirmDelete} />
       <section className="main">
         <Toolbar title={title} subtitle={fresh}>
           {product && <ProductTabs tab={tab} onChange={setTab} />}
@@ -136,13 +147,34 @@ export default function App() {
           {!error && product && tab === "overview" && <ProductView product={product} releases={releases.filter((r) => r.productId === product.id)} tab={tab}
             onEdit={() => setSheet({ kind: "edit", productId: product.id })}
             onBump={(folder) => setBump({ product, folder })}
-            onRestore={() => setRestoreFor(product)} />}
+            onRestore={() => setRestoreFor(product)} onDelete={() => setConfirmDelete(product)} />}
           {!error && product && tab === "activity" && <ActivityTab key={product.id} product={product} />}
           {!error && product && tab === "releases" && <ReleasesTab key={product.id} product={product} />}
           {!error && product && tab === "files" && <FilesTab key={product.id} product={product} onChanged={reload} onEdit={() => setSheet({ kind: "edit", productId: product.id })} />}
         </div>
         <TranscriptDrawer productId={product?.id} open={transcriptOpen && !!product} onClose={() => setTranscriptOpen(false)} />
       </section>
+      {confirmDelete && (
+        <div className="scrim" onClick={() => { setConfirmDelete(undefined); setDeleteError(undefined); }}>
+          <div className="card sheet" onClick={(e) => e.stopPropagation()}>
+            <h3>Delete {confirmDelete.name}?</h3>
+            <p className="muted">The product, its release history and its stored SVN password are removed. The SVN working copy and release manifests on disk are kept.</p>
+            {deleteError && <p className="problem-text selectable">{deleteError}</p>}
+            <div className="actions">
+              <button className="btn" onClick={() => { setConfirmDelete(undefined); setDeleteError(undefined); }}>Cancel</button>
+              <button className="btn danger" onClick={async () => {
+                const doomed = confirmDelete;
+                try {
+                  await productsApi.delete(doomed.id);
+                  setConfirmDelete(undefined); setDeleteError(undefined);
+                  setSelection((s) => (s.kind === "product" && s.id === doomed.id ? { kind: "overview" } : s));
+                  reload();
+                } catch (e) { setDeleteError(String(e)); }
+              }}>Delete Product and History</button>
+            </div>
+          </div>
+        </div>
+      )}
       {restoreFor && (
         <RestoreSheet product={restoreFor} canStart={!!svn?.version && !svn.problem} autoStart={restoreAuto} onClose={() => setRestoreFor(undefined)}
           onStart={(request) => {

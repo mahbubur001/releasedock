@@ -367,6 +367,8 @@ export type AddSource =
   | { kind: "existing"; repository: Repository; productType: ProductType; path: string };
 
 export const productsApi = {
+  /** Swift “Delete Product and History”: the working copy and manifests on disk are kept. */
+  delete: (productId: string) => invoke<void>("delete_product", { productId }),
   draft: (productId?: string) => invoke<ProductDraft>("product_draft", { productId }),
   fillDefaults: (draft: ProductDraft) => invoke<ProductDraft>("fill_product_defaults", { draft }),
   detect: (draft: ProductDraft, folder: string) => invoke<ProductDraft>("detect_product", { draft, folder }),

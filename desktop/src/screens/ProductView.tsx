@@ -20,13 +20,14 @@ export function useProductTab() {
   return useState<Tab>("overview");
 }
 
-export function ProductView({ product, releases, tab, onEdit, onBump, onRestore }: {
+export function ProductView({ product, releases, tab, onEdit, onBump, onRestore, onDelete }: {
   product: Product;
   releases: ReleaseRow[];
   tab: Tab;
   onEdit?: () => void;
   onBump?: (folder: string) => void;
   onRestore?: () => void;
+  onDelete?: () => void;
 }) {
   if (tab !== "overview") {
     return (
@@ -74,7 +75,9 @@ export function ProductView({ product, releases, tab, onEdit, onBump, onRestore 
           </div>
         </div>
         <div>
-          <div className="h-sec">Repository{onEdit && <button className="btn sm" style={{ float: "right" }} onClick={onEdit}>Edit…</button>}</div>
+          <div className="h-sec">Repository<span style={{ float: "right", display: "flex", gap: 6 }}>
+            {onEdit && <button className="btn sm" onClick={onEdit}>Edit…</button>}
+            {onDelete && <button className="btn sm danger" onClick={onDelete}>Delete Product…</button>}</span></div>
           <div className="card">
             <dl className="kv selectable">
               <dt>SVN</dt><dd className="mono">{product.svnRepositoryURL.replace("https://", "")}</dd>

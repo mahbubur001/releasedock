@@ -331,3 +331,7 @@ details.card summary { cursor: default; font-weight: 600; }
 .rows .r .time { width: 80px; flex: none; color: var(--label-2); font-size: 11.5px; font-variant-numeric: tabular-nums; }
 .transcript-list { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 11.5px; line-height: 1.6; overflow-x: auto; }
 .empty-state { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 40px 16px; text-align: center; }
+
+/* Sidebar badges (Swift `Sidebar.badge`). */
+.nav li .badge { margin-left: auto; min-width: 18px; padding: 0 6px; border-radius: 9px; background: var(--fill-2); color: var(--label-2); font-size: 11px; font-weight: 600; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+.nav li.sel .badge { background: rgba(255, 255, 255, .25); color: #fff; }
