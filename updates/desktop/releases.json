@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.4.0-beta.8",
+    "channel": "beta",
+    "notes": "See the ReleaseDock changelog for details.",
+    "date": "Sun, 29 Nov 2026 12:15:38 GMT",
+    "html": "<h3>Added</h3><ul><li><b>Compare versions</b> on the Releases tab: each version compares with trunk or with the version before it, listing the files that differ (read from the server), with <b>Open Full Diff in Trac</b>. <b>Trac \u2197</b> browses that version on WordPress.org Trac.</li><li><b>Free Space</b> in the Working Copy section runs <code>svn cleanup --vacuum-pristines</code>, removing stored copies of file versions nothing uses any more. Your files don't change.</li><li>Keyboard shortcuts: <b>\u2318R</b> refreshes (including the WordPress.org checks) and <b>\u2325\u2318U</b> updates the working copy of the product on screen.</li><li>The Review diff colours PHP, JavaScript, CSS and JSON (comments, strings, numbers, keywords, variables) and readme headings.</li></ul>"
+  },
+  {
     "version": "0.4.0-beta.7",
     "channel": "beta",
     "notes": "See the ReleaseDock changelog for details.",
