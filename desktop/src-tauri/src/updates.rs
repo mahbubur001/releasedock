@@ -183,12 +183,19 @@ fn save_prefs(state: &AppState, prefs: &UpdatePrefs) -> Result<(), String> {
     store.set_setting(prefs, PREFS_KEY).map_err(|e| e.to_string())
 }
 
-fn channel(state: &AppState) -> String {
-    state
+/// The channel to check. `updateChannel` is shared with the Swift app, so it is often Stable;
+/// a beta build of this app still follows the beta feed, since no stable feed exists for it yet.
+fn channel(app: &AppHandle, state: &AppState) -> String {
+    let setting = state
         .store
         .as_ref()
         .map(|s| AppSettings::load(s.as_ref()).update_channel)
-        .unwrap_or_else(|_| "stable".into())
+        .unwrap_or_else(|_| "stable".into());
+    effective_channel(&setting, &app.package_info().version.to_string())
+}
+
+fn effective_channel(setting: &str, current_version: &str) -> String {
+    if current_version.contains('-') { "beta".into() } else { setting.into() }
 }
 
 fn disabled_reason() -> Option<String> {
@@ -201,7 +208,7 @@ pub fn status(app: &AppHandle) -> UpdateStatus {
     let state = app.state::<AppState>();
     let updates = app.state::<Updates>();
     let inner = updates.lock();
-    let channel = channel(&state);
+    let channel = channel(app, &state);
     UpdateStatus {
         configured: disabled_reason().is_none(),
         disabled_reason: disabled_reason(),
@@ -237,9 +244,11 @@ pub async fn check_for_updates(app: AppHandle, user_initiated: bool) -> Result<(
         return Err(reason);
     }
     let state = app.state::<AppState>();
-    let channel = channel(&state);
+    let channel = channel(&app, &state);
     if user_initiated {
         set_phase(&app, Phase::Checking);
+        // Like Sparkle: a check you asked for always shows its result (also from Settings' Check Now).
+        open_update_window(app.clone()).await?;
     }
     let result = async {
         let url = feed_url(&channel).parse().map_err(|e| format!("{e}"))?;
@@ -476,7 +485,7 @@ pub fn newer_notes(mut all: Vec<ReleaseNotes>, current: &str, channel: &str) -> 
 #[tauri::command]
 pub async fn update_history(app: AppHandle) -> Result<Vec<ReleaseNotes>, String> {
     let state = app.state::<AppState>();
-    let channel = channel(&state);
+    let channel = channel(&app, &state);
     let current = app.package_info().version.to_string();
     let all: Vec<ReleaseNotes> = reqwest::get(history_url())
         .await
@@ -537,6 +546,13 @@ pub fn schedule_background_checks(app: AppHandle) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn beta_builds_follow_the_beta_feed() {
+        assert_eq!(super::effective_channel("stable", "0.4.0-beta.2"), "beta");
+        assert_eq!(super::effective_channel("stable", "0.4.0"), "stable");
+        assert_eq!(super::effective_channel("beta", "0.4.0"), "beta");
+    }
+
     use super::*;
 
     fn notes(version: &str, channel: &str) -> ReleaseNotes {

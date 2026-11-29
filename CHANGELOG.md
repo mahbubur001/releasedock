@@ -4,6 +4,10 @@ All notable changes to ReleaseDock are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+### Fixed
+- Check for Updates found nothing when the update channel (shared with the Mac app) was Stable: a beta build now always follows the beta feed.
+- Check Now in Settings now shows the result (up to date, the new version, or what went wrong) in the Software Update window.
+
 ## [0.4.0-beta.2] - 2026-11-29
 
 ### Added

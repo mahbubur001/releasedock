@@ -267,7 +267,7 @@ function Updates({ settings, update }: { settings?: AppSettings; update: Update 
             <Row label="Download updates in the background">
               <Switch on={status.prefs.automaticDownloads} disabled={!status.prefs.automaticChecks} onChange={(on) => updatesApi.setPrefs({ automaticDownloads: on })} />
             </Row>
-            <Row label="Channel">
+            <Row label="Channel" detail={status.currentVersion.includes("-") ? "This is a beta build, so it gets beta updates until a stable version is released." : undefined}>
               <span className="seg-ctl">
                 {(["stable", "beta"] as const).map((c) => (
                   <button key={c} className={(settings?.updateChannel ?? "stable") === c ? "on" : ""} onClick={() => update({ updateChannel: c })}>{c === "stable" ? "Stable" : "Beta"}</button>
