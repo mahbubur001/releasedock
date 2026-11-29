@@ -3,6 +3,7 @@
 //! turns results into JSON for the UI.
 
 mod commands;
+mod notifications;
 mod product_tabs;
 mod products;
 mod release;
@@ -19,16 +20,19 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(match updates::public_key() {
             Some(key) => tauri_plugin_updater::Builder::new().pubkey(key).build(),
             None => tauri_plugin_updater::Builder::new().build(),
         })
         .setup(|app| {
-            let state = AppState::open();
+            let state = AppState::open(app.handle());
             if let Some(pipeline) = state.pipeline.clone() {
                 release::reconcile_on_launch(pipeline.clone());
-                release::forward_events(app.handle().clone(), pipeline);
+                release::forward_events(app.handle().clone(), pipeline.clone());
+                release::monitor_directory(app.handle().clone(), pipeline);
             }
+            notifications::request_on_launch(state.notifications.clone());
             app.manage(state);
             app.manage(restore_bump::BumpPlans::default());
             app.manage(updates::Updates::new());

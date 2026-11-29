@@ -1,3 +1,4 @@
+use crate::notifications::OsNotifications;
 use crate::settings::{AppSettings, DEFAULT_COMMIT_TIMEOUT_MINUTES};
 use rd_integrations::{
     BuildService, CodeCheckConfiguration, CodeCheckConfigurationStore, CodeCheckService, GitHubService, GitService,
@@ -21,10 +22,12 @@ pub struct AppState {
     pub pipeline: Option<Arc<ReleasePipelineService>>,
     /// Shared with the pipeline's code checks, so a new Plugin Check path applies at once.
     pub code_checks: CodeCheckConfigurationStore,
+    /// OS notifications, shared with the pipeline; also used for the app-update notification.
+    pub notifications: Arc<OsNotifications>,
 }
 
 impl AppState {
-    pub fn open() -> Self {
+    pub fn open(app: &tauri::AppHandle) -> Self {
         let paths = AppPaths::default_root().map(AppPaths::new).ok();
         let store = match &paths {
             Some(paths) => paths
@@ -52,6 +55,7 @@ impl AppState {
         }
         let svn = Arc::new(svn);
         let keychain = Arc::new(NativeKeychain);
+        let notifications = Arc::new(OsNotifications::new(app.clone(), store.as_ref().ok().cloned()));
         let code_checks = CodeCheckConfigurationStore::new(CodeCheckConfiguration::new(settings.plugin_check_path()));
         let pipeline = match (&store, &paths) {
             (Ok(store), Some(paths)) => {
@@ -68,6 +72,7 @@ impl AppState {
                 .with_code_checker(Some(Arc::new(code_checks)))
                 .with_builder(Some(Arc::new(BuildService::new())))
                 .with_github_releaser(GitHubService::new().ok().map(|s| Arc::new(s) as _))
+                .with_notifications(notifications.clone())
                 .with_generator(format!("ReleaseDock {} (desktop)", env!("CARGO_PKG_VERSION")));
                 Some(Arc::new(ReleasePipelineService::new(dependencies)))
             }
@@ -81,6 +86,7 @@ impl AppState {
             keychain,
             pipeline,
             code_checks,
+            notifications,
         }
     }
 }

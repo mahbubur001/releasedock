@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { api, AppInfo, bumpApi, Product, productsApi, ReleaseRow, restoreApi, SvnStatus, UiTestRelease } from "./api";
 import { Sidebar, shortName } from "./components/Sidebar";
 import { Toolbar } from "./components/Toolbar";
@@ -83,7 +84,9 @@ export default function App() {
       }
     };
     window.addEventListener("keydown", onKey);
-    return () => { clearInterval(timer); window.removeEventListener("keydown", onKey); };
+    // The WordPress.org directory check found a release that is now live (src-tauri/src/release.rs).
+    const offLive = listen("releases-changed", () => reload());
+    return () => { clearInterval(timer); window.removeEventListener("keydown", onKey); offLive.then((f) => f()); };
   }, [reload]);
 
   // Debug launch hooks: open Restore or Bump once the products are loaded.

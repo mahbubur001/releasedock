@@ -165,7 +165,14 @@ real data.
      `npm run tauri dev -- --config '{"plugins":{"updater":{"pubkey":"","dangerousInsecureTransportProtocol":true}}}'`
      and `RELEASEDOCK_UI_TEST_UPDATE=1`): the check found the test version and the window loaded its history.
      **Still to check by eye:** the window's look, Download → verify → Ready to install, Skip, Later, and the toolbar.
-6. Notifications, for "release is live" and "approval needed".
+6. ~~Notifications~~ **Built 2026-11-29:** `desktop/src-tauri/src/notifications.rs` (`tauri-plugin-notification`).
+   The pipeline's own messages are delivered as in Swift: dry run complete, released, failed, GitHub release failed,
+   and "… is live", from a WordPress.org check every 10 minutes (`release::monitor_directory`, which also refreshes
+   the window on `releases-changed`). A background update check announces each new version once, using the
+   `update.notifiedVersion` key shared with Swift. Delivery is gated by Settings → notifications. Debug builds log
+   `ReleaseDock notification: …` to stderr. Verified with the e2e publish (“Sample Plugin 1.1.0 released”).
+   **Still to check by eye:** the macOS banner itself, and the "is live" notification against a real WordPress.org release.
+   Note: `desktop/src-tauri` has no rustfmt.toml, so run `cargo fmt -- --config-path ../../rust/rustfmt.toml` there.
 7. Then Phase 5: signed installers for macOS, Windows and Linux, and CI builds. Then Phase 6: migration (see the plan).
 
 ## 7. Conventions to keep

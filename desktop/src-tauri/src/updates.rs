@@ -264,6 +264,13 @@ pub async fn check_for_updates(app: AppHandle, user_initiated: bool) -> Result<(
                 inner.install_on_quit = false;
             }
             set_phase(&app, Phase::Found);
+            if !user_initiated && let Ok(store) = state.store.as_ref() {
+                let version = app.state::<Updates>().lock().update.as_ref().map(|u| u.version.clone());
+                if let Some(version) = version {
+                    let current = app.package_info().version.to_string();
+                    crate::notifications::notify_about_update(&state.notifications, store, &version, &current).await;
+                }
+            }
             if user_initiated {
                 open_update_window(app.clone()).await?;
             } else if automatic_download {

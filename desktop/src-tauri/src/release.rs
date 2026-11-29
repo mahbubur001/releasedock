@@ -79,6 +79,21 @@ pub fn forward_events(app: AppHandle, pipeline: Arc<ReleasePipelineService>) {
     });
 }
 
+/// Swift `startDirectoryMonitor`: every 10 minutes, asks WordPress.org whether recent releases
+/// are offered to sites; the pipeline sends "… is live" notifications. Windows refresh on
+/// `releases-changed`.
+pub fn monitor_directory(app: AppHandle, pipeline: Arc<ReleasePipelineService>) {
+    tauri::async_runtime::spawn(async move {
+        loop {
+            let refreshed = pipeline.refresh_awaiting_directory_releases(rd_model::SwiftDate::now()).await;
+            if !refreshed.is_empty() {
+                let _ = app.emit("releases-changed", ());
+            }
+            tokio::time::sleep(std::time::Duration::from_secs(600)).await;
+        }
+    });
+}
+
 /// Releases interrupted by a quit or crash become recoverable before anything else runs.
 pub fn reconcile_on_launch(pipeline: Arc<ReleasePipelineService>) {
     tauri::async_runtime::spawn(async move {
