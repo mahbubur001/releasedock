@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.4.0",
+    "channel": "",
+    "notes": "See the ReleaseDock changelog for details.",
+    "date": "Sun, 29 Nov 2026 12:53:11 GMT",
+    "html": "<p>ReleaseDock is now one app for macOS, Windows and Linux. It uses the same data folder, products, release history and saved passwords as the earlier Mac app, so there is nothing to move: on a Mac, drag the new ReleaseDock to Applications and choose Replace.</p><h3>Added</h3><ul><li>Everything the earlier Mac app does, with the same release safety: approval covers exactly the reviewed preview, one commit per release, SHA-256 verification, and recovery that inspects the repository instead of retrying.</li><li><b>Working Copy</b> on the product page: local changes, whether WordPress.org has newer commits, what Update would bring, Update, Revert, Clean Up and Free Space.</li><li>Status marks in the sidebar (local changes, new commits, server ahead, can't reach the server) and a notification for commits made outside ReleaseDock.</li><li><b>Activity</b> with unread commits and Mark All Read; <b>Releases</b> compares any version with trunk or the previous one, with links to WordPress.org Trac.</li><li><b>Review</b> shows changed <code>/assets</code> images side by side with what's live, and colours the code in the diff.</li><li>The plugin's banner on the product page; credentials can be changed or the saved password removed.</li><li><code>http://</code> WordPress.org SVN addresses are switched to <code>https://</code>, including existing working copies.</li><li>Shortcuts: \u2318N, \u21e7\u2318N, \u23181\u2013\u23184, \u2318R and \u2325\u2318U. Open a ZIP with ReleaseDock, or drop it on Overview, to start a release.</li></ul><h3>Known limitations</h3><ul><li>Not signed with a developer certificate: macOS Gatekeeper and Windows SmartScreen warn on first launch. Updates are still verified with ReleaseDock's own key.</li></ul>"
+  },
+  {
     "version": "0.4.0-beta.9",
     "channel": "beta",
     "notes": "See the ReleaseDock changelog for details.",
