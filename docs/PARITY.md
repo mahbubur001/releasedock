@@ -42,7 +42,7 @@ Status: ✅ present · 🔶 partial · ❌ missing. Swift paths are under `App/S
 16. ✅ Overview: drop area with Choose Folder… / Choose ZIP…, New Release… on product cards, “Add your first
     product”, and “released this week” by completion date. (“Show All” has no target: layout v2 has no Products
     section; the sidebar lists them.)
-17. 🔶 ⌘N New Release and ⌘1–⌘4 ✅. The “Check for Updates…” menu item is still missing.
+17. ✅ ⌘N New Release, ⌘1–⌘4, and “Check for Updates…” in the macOS app menu.
 18. ❌ Open With and dropping a package on the Dock icon (document types in Info.plist).
 19. 🔶 Product page: Show in Finder, Copy SVN URL, “Saved in Keychain” status, Build / Assets / GitHub rows,
     history rows you can click, and Restore disabled while a release runs.

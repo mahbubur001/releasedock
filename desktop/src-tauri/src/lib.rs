@@ -37,6 +37,8 @@ pub fn run() {
             app.manage(restore_bump::BumpPlans::default());
             app.manage(updates::Updates::new());
             updates::schedule_background_checks(app.handle().clone());
+            #[cfg(target_os = "macos")]
+            app_menu(app)?;
             if settings::ui_test_settings_tab().is_some() {
                 tauri::async_runtime::spawn(settings::open_settings(app.handle().clone()));
             }
@@ -120,4 +122,27 @@ pub fn run() {
                 app.state::<updates::Updates>().install_pending();
             }
         });
+}
+
+/// Swift's app menu item “Check for Updates…” (after About). macOS only: elsewhere the app has
+/// no menu bar and the toolbar button and Settings offer the same check.
+#[cfg(target_os = "macos")]
+fn app_menu(app: &mut tauri::App) -> tauri::Result<()> {
+    use tauri::menu::{Menu, MenuItem, MenuItemKind};
+    let menu = Menu::default(app.handle())?;
+    if let Some(MenuItemKind::Submenu(app_submenu)) = menu.items()?.into_iter().next() {
+        let item = MenuItem::with_id(app, "check-for-updates", "Check for Updates…", true, None::<&str>)?;
+        app_submenu.insert(&item, 1)?;
+    }
+    app.set_menu(menu)?;
+    app.on_menu_event(|app, event| {
+        if event.id() == "check-for-updates" {
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move {
+                let _ = updates::open_update_window(app.clone()).await;
+                let _ = updates::check_for_updates(app, true).await;
+            });
+        }
+    });
+    Ok(())
 }
