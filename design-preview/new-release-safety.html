@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReleaseDock — New Release Safety Preview</title>
+<!-- Built on the Tauri app's own styles and the approved Review layout from layout-v2.html. -->
+<link rel="stylesheet" href="../desktop/src/styles/app.css">
+<link rel="stylesheet" href="../desktop/src/styles/extra.css">
+<style>
+  body { background: var(--content); color: var(--label); font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; padding: 24px; }
+  .pv { max-width: 980px; margin: 0 auto 40px; }
+  .pv > h1 { font-size: 13px; font-weight: 600; color: var(--label-2); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
+  .pv > p.note { color: var(--label-2); margin-bottom: 12px; max-width: 76ch; line-height: 1.45; }
+  .pv > p.note b { color: var(--label); }
+  .win { border-radius: 10px; box-shadow: var(--card-ring); background: var(--content); overflow: hidden; }
+  .win .review { height: auto; }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .tile { display: flex; gap: 12px; align-items: center; padding: 12px 14px; }
+  .tile .sym { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; font-weight: 700; font-size: 14px; flex: none; }
+  .tile b { display: block; font-size: 12.5px; } .tile small { color: var(--label-2); font-size: 11.5px; }
+  .sym.green { background: color-mix(in srgb, var(--green) 16%, transparent); color: var(--green); }
+  .sym.blue { background: color-mix(in srgb, var(--blue) 16%, transparent); color: var(--blue); }
+  .sym.orange { background: color-mix(in srgb, var(--orange) 16%, transparent); color: var(--orange); }
+  .sym.red { background: color-mix(in srgb, var(--red) 16%, transparent); color: var(--red); }
+  .sym.gray { background: var(--fill-2); color: var(--label-2); }
+  .rows { padding: 0; }
+  .rows .r { display: flex; align-items: center; gap: 10px; padding: 8px 14px; font-size: 12.5px; }
+  .rows .r + .r { border-top: .5px solid var(--separator); }
+  .rows .r .right { margin-left: auto; color: var(--label-2); font-size: 11.5px; }
+  .passed { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; padding: 4px 14px 12px 36px; font-size: 11.5px; color: var(--label-2); }
+  .passed span::before { content: "✓ "; color: var(--green); font-weight: 700; }
+  .actionbar { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-top: .5px solid var(--separator); background: var(--group); }
+  .actionbar .say { color: var(--label-2); font-size: 12px; margin-right: auto; }
+  .actionbar .btn { white-space: nowrap; flex: none; }
+  .actionbar kbd { font: 11px -apple-system; color: var(--label-3); margin-left: 4px; }
+  .stage { position: relative; min-height: 330px; border-radius: 10px; overflow: hidden; box-shadow: var(--card-ring); background: var(--content); }
+  .stage .scrim { position: absolute; }
+  .confirm { width: 440px; padding: 22px; display: flex; flex-direction: column; gap: 12px; }
+  .confirm .glyph { width: 52px; height: 52px; border-radius: 12px; background: var(--blue); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 22px; }
+  .confirm h3 { font-size: 14px; }
+  .confirm .rows { box-shadow: var(--card-ring); border-radius: 9px; }
+  .confirm .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .confirm .two .btn { padding: 6px 12px; }
+  .status { display: flex; gap: 12px; align-items: flex-start; }
+  .status h3 { font-size: 13.5px; margin-bottom: 2px; }
+  .status p { color: var(--label-2); line-height: 1.4; }
+  .status .mono { font-size: 11.5px; margin-top: 6px; display: block; }
+  .stack > * + * { margin-top: 12px; }
+  .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .mode { padding: 12px 14px; } .mode b { display: block; margin-bottom: 2px; } .mode small { color: var(--label-2); }
+  .mode.on { box-shadow: 0 0 0 2px var(--blue); }
+  .hint { color: var(--label-2); font-size: 11.5px; margin-top: 8px; }
+  .resume { display: flex; flex-direction: column; gap: 10px; max-width: 460px; }
+  .resume .top { display: flex; gap: 12px; align-items: center; }
+  .resume .glyph { width: 34px; height: 34px; border-radius: 8px; background: var(--blue); color: #fff; display: grid; place-items: center; font-weight: 700; }
+  .resume .bottom { display: flex; align-items: center; }
+  .resume .bottom .btn { margin-left: auto; }
+  .theme { position: fixed; top: 12px; right: 16px; z-index: 50; }
+</style>
+</head>
+<body>
+<button class="btn sm theme" onclick="document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'">Light / Dark</button>
+
+<!-- ───────────────────────── A. Review ───────────────────────── -->
+<section class="pv">
+  <h1>A · Review — everything Swift shows before you approve (PARITY 5)</h1>
+  <p class="note">The step rail, a diff for each file and the commit message row come from the approved
+    <b>layout-v2</b>. Added from Swift: <b>summary tiles</b>, <b>What's new</b>, the <b>build</b> result,
+    <b>Checks</b> with the list of passed checks you can expand, <b>“Your approval covers exactly this preview”</b>,
+    <b>Excluded from the release</b>, and an action bar with <b>Back / Check Again / Cancel Release /
+    Publish 1.2.0…</b> (⌘↩).</p>
+  <div class="win">
+    <div class="review">
+      <div class="steps">
+        <div class="st-i done"><span class="n">✓</span>Package</div>
+        <div class="st-i done"><span class="n">✓</span>Checks</div>
+        <div class="st-i cur"><span class="n">3</span>Review</div>
+        <div class="st-i"><span class="n">4</span>Publish</div>
+      </div>
+      <div class="review-main">
+        <div class="card hero"><div><h2>Sample Plugin 1.1.0 → 1.2.0</h2><div class="meta"><span>Plugin · sample-plugin</span><span>Assisted</span></div></div></div>
+
+        <div class="tiles" style="margin-top:12px">
+          <div class="card tile"><span class="sym green">✓</span><div><b>18 of 18 checks passed</b><small>1 warning(s)</small></div></div>
+          <div class="card tile"><span class="sym blue">▣</span><div><b>42 files · 318 KB</b><small>3 excluded automatically</small></div></div>
+          <div class="card tile"><span class="sym orange">⇄</span><div><b>5 SVN change(s)</b><small>trunk + tags/1.2.0</small></div></div>
+        </div>
+
+        <div class="h-sec">What's new in 1.2.0</div>
+        <div class="card"><ul style="margin:0; padding-left:18px; line-height:1.6"><li>Added: block editor support.</li><li>Fixed: settings page on PHP 8.3.</li></ul></div>
+
+        <div class="h-sec">Build</div>
+        <div class="card status"><span class="sym green" style="width:30px;height:30px;border-radius:8px;display:grid;place-items:center">✓</span><div><span class="mono">Built with npm run build</span><small class="muted">Exit code 0 in 4.2 s</small></div></div>
+
+        <div class="h-sec">Checks</div>
+        <div class="card rows">
+          <div class="r"><span class="tag orange">Warning</span><div><b>Tested up to</b> — readme.txt says 6.6; WordPress 6.7 is current.<div class="muted">Raise “Tested up to” after testing.</div></div></div>
+          <div class="r"><span class="faint">▾</span><b class="muted">17 passed</b><span class="right">All required checks passed</span></div>
+          <div class="passed"><span>Version matches in plugin header and readme</span><span>Stable tag points to 1.2.0</span><span>No PHP syntax errors</span><span>Text domain matches the slug</span><span>No development files in the package</span><span>Changelog entry for 1.2.0</span></div>
+        </div>
+
+        <div class="h-sec">Changes to commit <span class="more" style="color:var(--label-2)">Your approval covers exactly this preview</span></div>
+        <div class="diffbox">
+          <div class="fh"><span class="st M"><i>M</i></span><b class="mono">trunk/sample-plugin.php</b><span class="muted" style="margin-left:auto">+1 −1</span></div>
+          <div class="ln"><span>3</span><span>3</span><code> * Plugin Name: Sample Plugin</code></div>
+          <div class="ln del"><span>4</span><span></span><code>- * Version: 1.1.0</code></div>
+          <div class="ln add"><span></span><span>4</span><code>+ * Version: 1.2.0</code></div>
+        </div>
+        <div class="diffbox">
+          <div class="fh"><span class="st A"><i>A</i></span><b class="mono">tags/1.2.0/</b><span class="muted" style="margin-left:auto">copy of trunk</span></div>
+        </div>
+
+        <div class="h-sec">Excluded from the release</div>
+        <div class="card rows">
+          <div class="r"><span class="mono">.git/</span><span class="right">Version control folder</span></div>
+          <div class="r"><span class="mono">node_modules/</span><span class="right">Development dependency</span></div>
+          <div class="r"><span class="mono">.DS_Store</span><span class="right">System file</span></div>
+        </div>
+
+        <div class="h-sec">Commit message</div>
+        <div class="card" style="display:flex; align-items:center; gap:10px"><span class="mono" style="flex:1">Release Sample Plugin 1.2.0</span><button class="btn sm">History ▾</button><button class="btn sm">Templates ▾</button></div>
+      </div>
+    </div>
+    <div class="actionbar">
+      <span class="say">✓ Approving publishes exactly this preview. If the working copy changes, you'll approve again.</span>
+      <button class="btn">‹ Back</button><button class="btn">↻ Check Again</button><button class="btn danger">Cancel Release</button><button class="btn blue">Publish 1.2.0…<kbd>⌘↩</kbd></button>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────────────────── B. Publish confirmation ───────────────────────── -->
+<section class="pv">
+  <h1>B · Publish confirmation (PARITY 4)</h1>
+  <p class="note">This replaces the browser's <code>confirm()</code> with Swift's sheet, using its exact wording and steps. For a readme
+    update, the title is “Update the readme of … on WordPress.org?”, the text ends with “The released code is not
+    touched.”, the steps are the two readme steps, and the button reads <b>Update</b>.</p>
+  <div class="stage">
+    <div class="scrim">
+      <div class="card confirm">
+        <div class="glyph">S</div>
+        <h3>Publish Sample Plugin 1.2.0 to WordPress.org?</h3>
+        <p class="muted">This commits 5 change(s) in a single revision. A released version can't be overwritten.</p>
+        <div class="rows">
+          <div class="r"><span class="faint">⇄</span>Update trunk (42 files)</div>
+          <div class="r"><span class="faint">⧉</span>Copy trunk to tags/1.2.0</div>
+          <div class="r"><span class="faint">✓</span>Verify the server copy with SHA-256</div>
+        </div>
+        <div class="two"><button class="btn">Cancel</button><button class="btn blue">Publish</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────────────────── C. Mode ───────────────────────── -->
+<section class="pv">
+  <h1>C · Mode follows the product, with Swift's automatic-publishing rules (PARITY 6)</h1>
+  <p class="note">The mode is taken from the selected product each time the product changes, not once. If you
+    choose Automatic for a product without automatic publishing, Swift's note appears and publishing still asks you
+    to confirm. When every automation condition holds, the publish button becomes <b>Publish Automatically</b>.
+    Otherwise its tooltip lists the reasons.</p>
+  <div class="card">
+    <div class="modes">
+      <div class="card mode"><b>Assisted</b><small>You approve the exact SVN preview before anything is committed.</small></div>
+      <div class="card mode"><b>Dry Run</b><small>Run every check and build the preview. Never commits.</small></div>
+      <div class="card mode on"><b>Automatic</b><small>Publishes without asking when every condition holds.</small></div>
+    </div>
+    <p class="hint">ⓘ Automatic publishing is not enabled for this product; you will be asked to confirm.</p>
+  </div>
+  <div class="actionbar" style="border-radius:10px; margin-top:10px; box-shadow:var(--card-ring)">
+    <span class="say">✓ Approving publishes exactly this preview. If the working copy changes, you'll approve again.</span>
+    <button class="btn">‹ Back</button><button class="btn">↻ Check Again</button><button class="btn danger">Cancel Release</button><button class="btn blue">Publish Automatically</button>
+  </div>
+</section>
+
+<!-- ───────────────────────── D. Failed ───────────────────────── -->
+<section class="pv">
+  <h1>D · Release stopped (PARITY 3)</h1>
+  <p class="note">Instead of only a state label, the screen shows Swift's status card and the checks and changes it got
+    to. When the working copy has local changes, the card offers <b>Back Up, Revert &amp; Check Again…</b>, which asks
+    for confirmation first. Actions: <b>Back</b> and <b>Check Again</b>. “Release cancelled” uses the same layout,
+    with “Nothing was committed and the working copy was restored.”</p>
+  <div class="win">
+    <div class="review-main stack" style="padding:18px 20px">
+      <div class="card status"><span class="sym red" style="width:30px;height:30px;border-radius:8px;display:grid;place-items:center">!</span>
+        <div><h3>Release stopped</h3><p>Nothing was committed. Fix the problems below and prepare again.</p><span class="mono selectable">The working copy has local changes. Releases start from a clean working copy.</span></div></div>
+      <div class="card status"><span class="sym orange" style="width:30px;height:30px;border-radius:8px;display:grid;place-items:center">⚠</span>
+        <div style="flex:1"><h3>The working copy has 3 local change(s)</h3>
+          <p>Releases start from a working copy that matches WordPress.org. ReleaseDock can copy everything changed into the Backups folder, revert, and run the checks again.</p>
+          <span class="mono faint">M trunk/readme.txt<br>? trunk/debug.log<br>M trunk/includes/admin.php</span></div>
+        <button class="btn" style="flex:none">Back Up, Revert &amp; Check Again…</button></div>
+      <div class="h-sec" style="margin-top:4px">Checks</div>
+      <div class="card rows"><div class="r"><span class="tag red">Blocks</span><div><b>Working copy</b> — 3 local change(s) in the working copy.</div></div></div>
+    </div>
+    <div class="actionbar"><span class="say">ⓘ Nothing was sent to WordPress.org.</span><button class="btn">‹ Back</button><button class="btn blue">↻ Check Again</button></div>
+  </div>
+  <div class="stage" style="min-height:250px; margin-top:12px">
+    <div class="scrim">
+      <div class="card sheet">
+        <h3>Revert all local changes in the working copy?</h3>
+        <p class="muted">Every changed, added, unversioned and ignored file plus the svn diff is copied into the Backups folder first. If any backup step fails, nothing is reverted.</p>
+        <div class="actions"><button class="btn">Cancel</button><button class="btn danger">Back Up and Revert</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────────────────── E. Recovery in New Release ───────────────────────── -->
+<section class="pv">
+  <h1>E · Recovery inside New Release (replaces section 4 of recovery.html)</h1>
+  <p class="note">Swift's recovery card, with both texts. Before inspection: the outcome is uncertain. After inspection
+    proves nothing landed: “Verified: the commit is not in the repository”. Swift's History then also offers Abandon
+    and Publish Again… (see recovery.html, sections 1–3).</p>
+  <div class="win">
+    <div class="review-main stack" style="padding:18px 20px">
+      <div class="card status"><span class="sym orange" style="width:30px;height:30px;border-radius:8px;display:grid;place-items:center">↻</span>
+        <div><h3 style="color:var(--orange)">The commit outcome is uncertain</h3><p>The connection ended during the commit. ReleaseDock never retries blindly: inspect the repository to find out whether it landed.</p><span class="mono faint selectable">svn: E170013: Unable to connect to a repository at URL 'https://plugins.svn.wordpress.org/sample-plugin'</span></div></div>
+      <div class="card status"><span class="sym orange" style="width:30px;height:30px;border-radius:8px;display:grid;place-items:center">↻</span>
+        <div><h3 style="color:var(--orange)">Verified: the commit is not in the repository</h3><p>Nothing reached WordPress.org. You can publish again after reviewing the preview.</p></div></div>
+    </div>
+    <div class="actionbar"><span class="say">ⓘ ReleaseDock decides from the repository, never by retrying.</span><button class="btn blue">Inspect Repository</button></div>
+  </div>
+</section>
+
+<!-- ───────────────────────── F. Leaving and coming back ───────────────────────── -->
+<section class="pv">
+  <h1>F · A prepared release survives leaving New Release (PARITY 2)</h1>
+  <p class="note">There's nothing new to look at in the screen itself: the release lives in the app, not in the
+    screen, so going to Overview and back shows the same Review. Overview's “Waiting for you” rows become Swift's cards,
+    and their button opens the release in New Release. History rows for an unfinished release get <b>Continue in New
+    Release</b>.</p>
+  <div style="display:flex; gap:12px; flex-wrap:wrap">
+    <div class="card resume">
+      <div class="top"><span class="glyph">S</span><div><b>Sample Plugin 1.2.0</b><div class="muted" style="font-size:11.5px">Prepared 5 minutes ago · 5 SVN change(s)</div></div><span class="tag blue" style="margin-left:auto">Ready to approve</span></div>
+      <div class="bottom"><span class="muted" style="font-size:11.5px">17 checks passed · 1 warning(s)</span><button class="btn blue">Review &amp; Publish</button></div>
+    </div>
+    <div class="card resume">
+      <div class="top"><span class="glyph">S</span><div><b>Sample Plugin 1.2.0</b><div class="muted" style="font-size:11.5px">Updated 2 minutes ago</div></div><span class="tag orange" style="margin-left:auto">Recovery required</span></div>
+      <div class="bottom"><span class="muted" style="font-size:11.5px">17 checks passed · 1 warning(s)</span><button class="btn blue">Inspect…</button></div>
+    </div>
+  </div>
+  <div class="win" style="margin-top:12px; padding:8px 0">
+    <div class="tbl-wrap"><table class="table">
+      <thead><tr><th>Release</th><th>State</th><th>Kind</th><th>Revision</th><th>When</th><th></th></tr></thead>
+      <tbody><tr><td><b>Sample Plugin 1.2.0</b><span class="faint"> from 1.1.0</span></td><td><span class="tag blue">Previewed</span></td><td>Version</td><td></td><td>5 minutes ago</td><td style="text-align:right"><button class="btn sm blue">Continue in New Release</button></td></tr></tbody>
+    </table></div>
+  </div>
+</section>
+</body>
+</html>
