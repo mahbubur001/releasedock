@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.4.0-beta.7",
+    "channel": "beta",
+    "notes": "See the ReleaseDock changelog for details.",
+    "date": "Sun, 29 Nov 2026 09:45:35 GMT",
+    "html": "<h3>Changed</h3><ul><li>WordPress.org SVN URLs always use <b>https</b>. A typed <code>http://plugins.svn.wordpress.org/\u2026</code> (or <code>themes.</code>) URL is converted instead of refused; adopting a working copy checked out over http, or a product saved with an http URL, switches it to https and relocates the working copy (<code>svn relocate</code>), so the SVN password is never sent unencrypted. A release relocates such a working copy too, instead of stopping on a URL mismatch. Other servers are left as they are.</li></ul>"
+  },
+  {
     "version": "0.4.0-beta.6",
     "channel": "beta",
     "notes": "See the ReleaseDock changelog for details.",
