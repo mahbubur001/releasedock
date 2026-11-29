@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReleaseDock — Beta 5 Preview</title>
+<link rel="stylesheet" href="../desktop/src/styles/app.css">
+<link rel="stylesheet" href="../desktop/src/styles/extra.css">
+<style>
+  body { background: var(--content); color: var(--label); font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; padding: 24px; }
+  .pv { max-width: 920px; margin: 0 auto 40px; }
+  .pv > h1 { font-size: 13px; font-weight: 600; color: var(--label-2); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
+  .pv > p.note { color: var(--label-2); margin-bottom: 12px; max-width: 80ch; line-height: 1.45; }
+  .fake-img { height: 90px; border-radius: 6px; display: grid; place-items: center; color: #fff; font-weight: 600; }
+  .side { width: 250px; background: var(--sidebar, #252527); border-radius: 10px; padding: 8px; }
+</style>
+</head>
+<body>
+
+<section class="pv">
+  <h1>1 · Review: assets side by side</h1>
+  <p class="note">Above “Changes to commit”, for every changed image in /assets. Left is what's live on WordPress.org now
+    (read from the server), right is what this release commits. Pixel size comes from the image; when the file name
+    promises a size (banner-772x250) and the image differs, it says so.</p>
+  <div class="h-sec">Assets<span class="more" style="color:var(--label-2)">2 images change on the plugin page</span></div>
+  <div class="card asset-cmp">
+    <div class="asset-head"><span class="mono">assets/banner-1544x500.png</span><span class="tag blue">Modified</span></div>
+    <div class="asset-pair">
+      <figure><div class="asset-img"><div class="fake-img" style="background:#3a4b6b">old banner</div></div><figcaption>Live now · 1544×500 · 212 KB</figcaption></figure>
+      <figure><div class="asset-img"><div class="fake-img" style="background:#2f6fd6">new banner</div></div><figcaption>This release · 1544×500 · 198 KB</figcaption></figure>
+    </div>
+  </div>
+  <div class="card asset-cmp">
+    <div class="asset-head"><span class="mono">assets/icon-256x256.png</span><span class="tag green">Added</span></div>
+    <div class="asset-pair">
+      <figure><div class="asset-img empty">Not on WordPress.org yet</div><figcaption>Live now</figcaption></figure>
+      <figure><div class="asset-img"><div class="fake-img" style="background:#2f6fd6;width:90px;margin:auto">icon</div></div>
+        <figcaption>This release · 512×512 · 40 KB <span style="color:var(--orange)">· the name says 256×256</span></figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="pv">
+  <h1>2 · Activity: unread and Mark All Read</h1>
+  <p class="note">Commits newer than the last one you've seen, and not made by ReleaseDock, have a blue dot. Checked on
+    launch and every 30 minutes; a notification says “New commits to Classified Listing: 2 commit(s) by plugin-review
+    made outside ReleaseDock.” once per commit.</p>
+  <div class="activity-bar"><span><b>2 new commits</b> since you last looked</span><button class="btn sm">Mark All Read</button></div>
+  <div class="commits">
+    <div class="commit unread"><div class="line1"><span class="r">r3833001</span> by plugin-review · 10:42</div><div class="msg">Fix readme typo</div></div>
+    <div class="commit"><div class="line1"><span class="r">r3820133</span> by radius · Nov 24 <span class="tag green">tags/6.3.1</span><span class="tag blue">ReleaseDock</span></div><div class="msg">Release Classified Listing 6.3.1</div></div>
+  </div>
+</section>
+
+<section class="pv">
+  <h1>3 · Working Copy: what Update would bring</h1>
+  <p class="note">When the server is ahead, “Show incoming changes” lists the files Update changes (svn status
+    --show-updates, read-only). Files you've also changed are marked, since Update merges them.</p>
+  <div class="card"><dl class="kv">
+    <dt>Server</dt><dd><span style="color:var(--blue)">↓ Newer changes on WordPress.org (r3833001)</span><button class="link" style="margin-left:8px">Show incoming changes</button></dd>
+  </dl>
+    <table class="table" style="margin-top:10px"><thead><tr><th>Path</th><th>On the server</th></tr></thead><tbody>
+      <tr><td class="mono">trunk/readme.txt</td><td><span class="st M"><i>M</i>modified</span> <span class="tag orange">also changed here</span></td></tr>
+      <tr><td class="mono">assets/screenshot-3.png</td><td><span class="st A"><i>A</i>added</span></td></tr>
+    </tbody></table>
+  </div>
+</section>
+
+<section class="pv">
+  <h1>4 · Sidebar: status at a glance</h1>
+  <p class="note">Right-aligned marks per product: ✎ local changes (orange), ● new commits (blue), ↓ server ahead
+    (blue), ! can't reach the server (red, the error as tooltip). Each has a tooltip.</p>
+  <div class="side">
+    <ul style="list-style:none;margin:0;padding:0">
+      <li class="prod"><div class="txt"><div class="n">Classified Listing</div><div class="s">6.3.1 · live</div></div>
+        <span class="marks"><span class="mark orange" title="9 local changes">✎9</span><span class="mark blue" title="2 new commits">●2</span><span class="mark blue">↓</span></span></li>
+      <li class="prod"><div class="txt"><div class="n">Booking</div><div class="s">2.1.0 · live</div></div>
+        <span class="marks"><span class="mark red" title="Can't reach plugins.svn.wordpress.org">!</span></span></li>
+      <li class="prod"><div class="txt"><div class="n">Directory Theme</div><div class="s">1.4.0 · live</div></div></li>
+    </ul>
+  </div>
+</section>
+
+</body>
+</html>

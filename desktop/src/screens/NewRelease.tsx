@@ -4,7 +4,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
-  errorText, needsCredentials, PipelineEvent, PreviewChange, Product, productTabs, ReleaseKind, ReleaseMode, ReleaseRecord, ReleaseRow,
+  AssetImage, errorText, needsCredentials, PipelineEvent, PreviewChange, Product, productTabs, ReleaseKind, ReleaseMode, ReleaseRecord, ReleaseRow,
   releases, ReviewDetails, swiftDate, UiTestRelease,
 } from "../api";
 import { ProductIcon } from "../components/ProductIcon";
@@ -641,6 +641,8 @@ export function ReleaseSections({ record, details, approval }: { record: Release
         </>
       )}
 
+      {record.preview && (record.state === "previewed" || record.state === "approved") && <AssetCompare releaseId={record.id} />}
+
       {record.preview && (
         <>
           <div className="h-sec">{approval ? "Changes to commit" : "Changes"}{approval && <span className="more" style={{ color: "var(--label-2)" }}>Your approval covers exactly this preview</span>}</div>
@@ -660,6 +662,47 @@ export function ReleaseSections({ record, details, approval }: { record: Release
       )}
 
     </>
+  );
+}
+
+/** Research P1 #6: changed banners, icons and screenshots, live now vs. this release. */
+function AssetCompare({ releaseId }: { releaseId: string }) {
+  const [images, setImages] = useState<AssetImage[]>();
+  useEffect(() => {
+    let live = true;
+    releases.assetImages(releaseId).then((i) => live && setImages(i), () => live && setImages([]));
+    return () => { live = false; };
+  }, [releaseId]);
+  if (!images || images.length === 0) return null;
+  return (
+    <>
+      <div className="h-sec">Assets<span className="more" style={{ color: "var(--label-2)" }}>{images.length} image{images.length === 1 ? "" : "s"} change on the WordPress.org page</span></div>
+      {images.map((image) => (
+        <div key={image.path} className="card asset-cmp">
+          <div className="asset-head"><span className="mono selectable">{image.path}</span>
+            <span className={`tag ${!image.before && image.after ? "green" : !image.after ? "red" : "blue"}`}>{!image.before && image.after ? "Added" : !image.after ? "Deleted" : "Modified"}</span></div>
+          <div className="asset-pair">
+            <AssetSide label="Live now" src={image.before} bytes={image.beforeBytes} path={image.path} empty="Not on WordPress.org yet" />
+            <AssetSide label="This release" src={image.after} bytes={image.afterBytes} path={image.path} empty="Removed by this release" />
+          </div>
+        </div>
+      ))}
+    </>
+  );
+}
+
+function AssetSide({ label, src, bytes, path, empty }: { label: string; src?: string; bytes?: number; path: string; empty: string }) {
+  const [size, setSize] = useState<[number, number]>();
+  // banner-772x250.png promises 772×250; say so when the image differs.
+  const named = /-(\d+)x(\d+)\.[a-z]+$/i.exec(path);
+  const mismatch = size && named && (size[0] !== Number(named[1]) || size[1] !== Number(named[2])) && !path.toLowerCase().endsWith(".svg");
+  return (
+    <figure>
+      {src ? <div className="asset-img"><img src={src} alt={`${label}: ${path}`} onLoad={(e) => setSize([e.currentTarget.naturalWidth, e.currentTarget.naturalHeight])} /></div>
+        : <div className="asset-img empty">{bytes != null ? "Too large to show" : empty}</div>}
+      <figcaption>{label}{size ? ` · ${size[0]}×${size[1]}` : ""}{bytes != null ? ` · ${formatBytes(bytes)}` : ""}
+        {mismatch && <span style={{ color: "var(--orange)" }}> · the name says {named![1]}×{named![2]}</span>}</figcaption>
+    </figure>
   );
 }
 

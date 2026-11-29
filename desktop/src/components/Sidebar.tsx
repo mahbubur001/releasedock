@@ -15,11 +15,11 @@ interface Props {
   releases: ReleaseRow[];
   onEditProduct: (id: string) => void;
   onDeleteProduct: (product: Product) => void;
-  /** WordPress.org has changes the working copy doesn't have yet. */
-  behind?: (productId: string) => boolean;
+  /** Status at a glance (research P1 #1): local changes, unread commits, server ahead, server unreachable. */
+  marks?: (productId: string) => { local: number; unread: number; behind: boolean; problem?: string };
 }
 
-export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct, releases, onEditProduct, onDeleteProduct, behind }: Props) {
+export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct, releases, onEditProduct, onDeleteProduct, marks }: Props) {
   // Swift `Sidebar.badge`: New Release counts releases awaiting approval, History counts recoveries.
   const badges: Partial<Record<Selection["kind"], number>> = {
     newRelease: releases.filter((r) => r.state === "previewed" || r.state === "approved").length,
@@ -56,9 +56,9 @@ export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct
               <ProductIcon id={p.id} type={p.type} />
               <div className="txt">
                 <div className="n">{shortName(p.name)}</div>
-                <div className="s">{p.currentVersion ? `${p.currentVersion} · live` : "Not released yet"}
-                  {behind?.(p.id) && <span className="behind" title="WordPress.org has newer changes. Update the working copy from the product page."> ↓</span>}</div>
+                <div className="s">{p.currentVersion ? `${p.currentVersion} · live` : "Not released yet"}</div>
               </div>
+              <Marks m={marks?.(p.id)} />
             </li>
           ))}
         </ul>
@@ -83,4 +83,16 @@ export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct
 /** "Radius Booking - AI-Powered …" → "Radius Booking", as the preview shows. */
 export function shortName(name: string): string {
   return name.split(/\s[–-]\s/)[0];
+}
+
+function Marks({ m }: { m?: { local: number; unread: number; behind: boolean; problem?: string } }) {
+  if (!m || (!m.local && !m.unread && !m.behind && !m.problem)) return null;
+  return (
+    <span className="marks">
+      {m.problem && <span className="mark red" title={`Can't check WordPress.org: ${m.problem}`}>!</span>}
+      {m.local > 0 && <span className="mark orange" title={`${m.local} local change(s) in the working copy`}>✎{m.local}</span>}
+      {m.unread > 0 && <span className="mark blue" title={`${m.unread} new commit(s) made outside ReleaseDock. See Activity.`}>●{m.unread}</span>}
+      {m.behind && <span className="mark blue" title="WordPress.org has newer changes. Update the working copy from the product page.">↓</span>}
+    </span>
+  );
 }

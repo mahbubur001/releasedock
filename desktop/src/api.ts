@@ -189,6 +189,8 @@ export const releases = {
   get: (releaseId: string) => invoke<ReleaseRecord | null>("release", { releaseId }),
   /** Automation reasons and What's new for the Review screen. */
   review: (releaseId: string) => invoke<ReviewDetails>("release_review", { releaseId }),
+  /** Changed images in /assets: live now vs. this release (only before publishing). */
+  assetImages: (releaseId: string) => invoke<AssetImage[]>("release_asset_images", { releaseId }),
   /** Swift `CommitMessageTemplate.problem`; null when the template is fine (or empty). */
   templateProblem: (template: string) => invoke<string | null>("commit_template_problem", { template }),
   cancel: (releaseId: string) => invoke<ReleaseRecord>("cancel_release", { releaseId }),
@@ -268,6 +270,23 @@ export interface ServerComparison {
   serverRevision?: number;
   behind: boolean;
   problem?: string;
+  /** For example `network` or `authenticationFailed`. */
+  problemKind?: string;
+}
+
+export interface IncomingChange {
+  path: string;
+  status: string;
+  /** Also changed locally: Update merges it. */
+  local: boolean;
+}
+
+export interface AssetImage {
+  path: string;
+  before?: string;
+  beforeBytes?: number;
+  after?: string;
+  afterBytes?: number;
 }
 
 export interface TranscriptEntry {
@@ -291,6 +310,11 @@ export const productTabs = {
   revert: (productId: string) => invoke<string | null>("revert_working_copy", { productId }),
   cleanUp: (productId: string) => invoke<void>("clean_up_working_copy", { productId }),
   /** One read-only `svn info`: whether `svn update` would bring changes from WordPress.org. */
+  /** Unread commits (not by ReleaseDock, newer than the last seen); also notifies about new ones. */
+  activityStatus: (productId: string) => invoke<{ seen: number; unread: number[] }>("activity_status", { productId }),
+  markActivityRead: (productId: string, revision: number) => invoke<void>("mark_activity_read", { productId, revision }),
+  /** What Update would bring (`svn status --show-updates`). */
+  incoming: (productId: string) => invoke<IncomingChange[]>("incoming_changes", { productId }),
   compareWithServer: (productId: string) => invoke<ServerComparison>("compare_working_copy_with_server", { productId }),
   resolve: (productId: string, paths: string[], keeping: "server" | "mine") =>
     invoke<WorkingCopyState & { backup?: string }>("resolve_conflicts", { productId, paths, keeping }),

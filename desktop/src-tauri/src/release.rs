@@ -179,6 +179,85 @@ fn review_details(product: &rd_model::Product, record: &ReleaseRecord) -> Review
     }
 }
 
+/// The image type of a WordPress.org asset, by extension; other files aren't compared.
+fn image_mime(path: &str) -> Option<&'static str> {
+    let lower = path.to_lowercase();
+    let ext = lower.rsplit_once('.')?.1;
+    Some(match ext {
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "svg" => "image/svg+xml",
+        "webp" => "image/webp",
+        _ => return None,
+    })
+}
+
+/// Changed images in `/assets` (banners, icons, screenshots) shown side by side in Review.
+fn compared_assets(changes: &[rd_records::PreviewChange]) -> Vec<(String, rd_records::ChangeKind)> {
+    changes
+        .iter()
+        .filter(|c| !c.is_directory && c.path.starts_with("assets/") && image_mime(&c.path).is_some())
+        .map(|c| (c.path.clone(), c.kind))
+        .collect()
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AssetImage {
+    path: String,
+    /// What is live on WordPress.org now (absent for a new image).
+    before: Option<String>,
+    before_bytes: Option<u64>,
+    /// What this release commits (absent for a deleted image).
+    after: Option<String>,
+    after_bytes: Option<u64>,
+}
+
+/// Images are sent as data URLs; larger files aren't shown (WordPress.org's own limit is 10 MB).
+const MAX_IMAGE_BYTES: usize = 10 * 1024 * 1024;
+
+fn data_url(mime: &str, bytes: &[u8]) -> Option<String> {
+    use base64::Engine;
+    (bytes.len() <= MAX_IMAGE_BYTES)
+        .then(|| format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
+}
+
+/// Swift has no equivalent; research P1 #6. Only before publishing: afterwards the server has the new files.
+#[tauri::command]
+pub async fn release_asset_images(state: State<'_, AppState>, release_id: String) -> Result<Vec<AssetImage>> {
+    use rd_svn::SvnServicing;
+    let store = state.store.as_ref().map_err(|e| CommandError::from(e.clone()))?;
+    let record = rd_store::ReleaseRepository::release(store.as_ref(), id(&release_id)?)
+        .map_err(|e| e.to_string())?
+        .ok_or("The release no longer exists.")?;
+    if !matches!(record.state, rd_records::ReleaseState::Previewed | rd_records::ReleaseState::Approved) {
+        return Ok(Vec::new());
+    }
+    let Some(preview) = record.preview.as_ref() else { return Ok(Vec::new()) };
+    let product = store.product(record.product_id).map_err(|e| e.to_string())?.ok_or("The product no longer exists.")?;
+    let wc = product.working_copy_dir();
+    let base = product.svn_repository_url.trim_end_matches('/').to_owned();
+    let mut images = Vec::new();
+    for (path, kind) in compared_assets(&preview.changes) {
+        let mime = image_mime(&path).unwrap_or("application/octet-stream");
+        let after_bytes = if kind == rd_records::ChangeKind::Deleted { None } else { std::fs::read(wc.join(&path)).ok() };
+        let before_bytes = if kind == rd_records::ChangeKind::Added {
+            None
+        } else {
+            state.svn.cat(&format!("{base}/{path}")).await.ok()
+        };
+        images.push(AssetImage {
+            before: before_bytes.as_deref().and_then(|b| data_url(mime, b)),
+            before_bytes: before_bytes.as_ref().map(|b| b.len() as u64),
+            after: after_bytes.as_deref().and_then(|b| data_url(mime, b)),
+            after_bytes: after_bytes.as_ref().map(|b| b.len() as u64),
+            path,
+        });
+    }
+    Ok(images)
+}
+
 #[tauri::command]
 pub fn release_review(state: State<'_, AppState>, release_id: String) -> Result<ReviewDetails> {
     let store = state.store.as_ref().map_err(|e| CommandError::from(e.clone()))?;
@@ -322,6 +401,22 @@ fn url_host(url: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_changed_images_in_assets_are_compared() {
+        use rd_records::{ChangeKind, PreviewChange};
+        let change = |path: &str, kind, is_directory| PreviewChange { path: path.into(), kind, is_directory, is_copy: false };
+        let changes = vec![
+            change("assets/banner-772x250.png", ChangeKind::Modified, false),
+            change("assets/icon.SVG", ChangeKind::Added, false),
+            change("assets/screenshot-1.jpg", ChangeKind::Deleted, false),
+            change("assets/blueprints", ChangeKind::Added, true),
+            change("assets/blueprints/blueprint.json", ChangeKind::Added, false),
+            change("trunk/images/logo.png", ChangeKind::Modified, false),
+        ];
+        let paths: Vec<String> = super::compared_assets(&changes).into_iter().map(|(p, _)| p).collect();
+        assert_eq!(paths, vec!["assets/banner-772x250.png", "assets/icon.SVG", "assets/screenshot-1.jpg"]);
+    }
+
     use super::*;
     use rd_model::{Product, ProductType};
     use rd_records::ReleaseState;

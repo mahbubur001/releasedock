@@ -217,6 +217,8 @@ pub struct ServerComparison {
     behind: bool,
     /// Why the server couldn't be asked, if it couldn't.
     problem: Option<String>,
+    /// The svn error kind of `problem` (for example `network` or `authenticationFailed`).
+    problem_kind: Option<rd_svn::SvnErrorKind>,
 }
 
 /// WordPress.org keeps every plugin in one repository, so its head revision moves with every
@@ -244,12 +246,14 @@ pub async fn compare_working_copy_with_server(state: State<'_, AppState>, produc
                 server_revision,
                 behind: compare_with_server(local_revision, server_revision),
                 problem: None,
+                problem_kind: None,
             }
         }
         Err(error) => ServerComparison {
             local_revision,
             server_revision: None,
             behind: false,
+            problem_kind: error.kind(),
             problem: Some(error.to_string()),
         },
     })
@@ -268,5 +272,203 @@ mod server_tests {
         assert!(compare_with_server(Some(3_804_283), Some(3_820_133)));
         assert!(!compare_with_server(None, Some(3_820_133)));
         assert!(!compare_with_server(Some(3_804_283), None));
+    }
+}
+
+// MARK: Activity read state (research P1 #3)
+
+/// Per product: the newest revision the user has seen, and the newest one already announced.
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Deserialize, Serialize)]
+struct Seen {
+    seen: i64,
+    notified: i64,
+}
+
+const ACTIVITY_KEY: &str = "desktop.activity";
+/// Serializes read-modify-write of the activity settings (launch checks run in parallel).
+static ACTIVITY_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+type SeenMap = std::collections::HashMap<String, Seen>;
+
+fn load_seen(state: &AppState) -> SeenMap {
+    use rd_store::SettingsRepository;
+    state.store.as_ref().ok().and_then(|s| s.setting::<SeenMap>(ACTIVITY_KEY).ok().flatten()).unwrap_or_default()
+}
+
+fn save_seen(state: &AppState, map: &SeenMap) {
+    use rd_store::SettingsRepository;
+    if let Ok(store) = state.store.as_ref() {
+        let _ = store.set_setting(map, ACTIVITY_KEY);
+    }
+}
+
+/// Commits the user hasn't seen: newer than `seen` and not made by ReleaseDock (those are the user's releases).
+fn unread_revisions(entries: &[(i64, bool)], seen: i64) -> Vec<i64> {
+    entries.iter().filter(|(rev, by_release_dock)| *rev > seen && !by_release_dock).map(|(rev, _)| *rev).collect()
+}
+
+/// What to remember for a product after reading its log: the first look marks everything as seen.
+fn next_seen(previous: Option<Seen>, newest: Option<i64>) -> Seen {
+    match previous {
+        Some(seen) => seen,
+        None => {
+            let newest = newest.unwrap_or(0);
+            Seen { seen: newest, notified: newest }
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ActivityStatus {
+    /// The newest revision the user has seen; newer commits not by ReleaseDock are unread.
+    seen: i64,
+    /// Unread commits, newest first.
+    unread: Vec<i64>,
+}
+
+/// Reads the last commits to this product (scoped log, 20 entries), says which are unread, and
+/// announces new commits made outside ReleaseDock once each.
+#[tauri::command]
+pub async fn activity_status(state: State<'_, AppState>, product_id: String) -> Result<ActivityStatus> {
+    let product = product(&state, &product_id)?;
+    let entries = state.svn.log(&product.svn_repository_url, 20).await.map_err(|e| e.to_string())?;
+    let pairs: Vec<(i64, bool)> = entries.iter().map(|e| (e.revision, e.message.contains(MARKER))).collect();
+    let (seen, announce) = {
+        let _guard = ACTIVITY_LOCK.lock().map_err(|_| "Activity state is unavailable.".to_owned())?;
+        let mut map = load_seen(&state);
+        let mut seen = next_seen(map.get(&product_id).copied(), pairs.iter().map(|(r, _)| *r).max());
+        let fresh: Vec<i64> = unread_revisions(&pairs, seen.seen.max(seen.notified));
+        let announce = if fresh.is_empty() {
+            None
+        } else {
+            seen.notified = fresh.iter().copied().max().unwrap_or(seen.notified);
+            let mut authors: Vec<String> = entries
+                .iter()
+                .filter(|e| fresh.contains(&e.revision))
+                .filter_map(|e| e.author.clone())
+                .collect();
+            authors.sort();
+            authors.dedup();
+            Some((fresh.len(), authors, seen.notified))
+        };
+        map.insert(product_id.clone(), seen);
+        save_seen(&state, &map);
+        (seen, announce)
+    };
+    if let Some((count, authors, revision)) = announce {
+        use rd_pipeline::NotificationServicing;
+        let by = if authors.is_empty() { String::new() } else { format!(" by {}", authors.join(", ")) };
+        state
+            .notifications
+            .notify(
+                &format!("New commits to {}", product.name),
+                &format!("{count} commit(s){by} made outside ReleaseDock. Look at Activity before your next release."),
+                &format!("activity-{product_id}-{revision}"),
+            )
+            .await;
+    }
+    Ok(ActivityStatus { seen: seen.seen, unread: unread_revisions(&pairs, seen.seen) })
+}
+
+/// Mark All Read: everything up to `revision` has been seen.
+#[tauri::command]
+pub fn mark_activity_read(state: State<'_, AppState>, product_id: String, revision: i64) -> Result<()> {
+    let _guard = ACTIVITY_LOCK.lock().map_err(|_| "Activity state is unavailable.".to_owned())?;
+    let mut map = load_seen(&state);
+    let entry = map.entry(product_id).or_default();
+    entry.seen = entry.seen.max(revision);
+    entry.notified = entry.notified.max(revision);
+    save_seen(&state, &map);
+    Ok(())
+}
+
+// MARK: Incoming changes (research P2 #12)
+
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IncomingChange {
+    /// Relative to the working copy.
+    path: String,
+    /// What the server has: added, deleted, modified or replaced.
+    status: rd_model::SvnItemStatus,
+    /// The file also has local changes, so Update merges (and may conflict).
+    local: bool,
+}
+
+fn incoming(entries: Vec<rd_svn::SvnStatusEntry>, root: &str) -> Vec<IncomingChange> {
+    use rd_model::SvnItemStatus as S;
+    let mut changes: Vec<IncomingChange> = entries
+        .into_iter()
+        .filter_map(|e| {
+            let status = e.repository_item.filter(|s| !matches!(s, S::None | S::Normal))?;
+            let path = e.path.strip_prefix(root).unwrap_or(&e.path).trim_start_matches('/').to_owned();
+            let local = !matches!(e.item, S::None | S::Normal | S::Unversioned | S::Ignored);
+            Some(IncomingChange { path, status, local })
+        })
+        .filter(|c| !c.path.is_empty())
+        .collect();
+    changes.sort_by(|a, b| a.path.cmp(&b.path));
+    changes
+}
+
+/// "Show Remote Changes": what Update would bring, from `svn status --show-updates` (read-only).
+#[tauri::command]
+pub async fn incoming_changes(state: State<'_, AppState>, product_id: String) -> Result<Vec<IncomingChange>> {
+    let product = product(&state, &product_id)?;
+    let wc = product.working_copy_dir();
+    let entries = state.svn.status(&wc, true).await.map_err(|e| CommandError::from(rd_pipeline::ReleaseError::Svn(e)))?;
+    Ok(incoming(entries, &wc.display().to_string()))
+}
+
+#[cfg(test)]
+mod activity_tests {
+    use super::*;
+
+    #[test]
+    fn unread_skips_seen_and_release_dock_commits() {
+        let entries = [(105, false), (104, true), (103, false), (101, false)];
+        assert_eq!(unread_revisions(&entries, 102), vec![105, 103]);
+        assert!(unread_revisions(&entries, 105).is_empty());
+    }
+
+    #[test]
+    fn the_first_look_marks_everything_seen() {
+        assert_eq!(next_seen(None, Some(105)), Seen { seen: 105, notified: 105 });
+        assert_eq!(next_seen(None, None), Seen { seen: 0, notified: 0 });
+        let kept = Seen { seen: 100, notified: 103 };
+        assert_eq!(next_seen(Some(kept), Some(105)), kept);
+    }
+
+    #[test]
+    fn incoming_lists_server_changes_relative_to_the_working_copy() {
+        use rd_model::SvnItemStatus as S;
+        let entry = |path: &str, item, repo| rd_svn::SvnStatusEntry {
+            path: path.into(),
+            item,
+            props: S::None,
+            copied: false,
+            is_tree_conflict: false,
+            repository_item: repo,
+            repository_props: None,
+            working_revision: None,
+        };
+        let root = "/wc/sample";
+        let changes = incoming(
+            vec![
+                entry("/wc/sample/trunk/readme.txt", S::Modified, Some(S::Modified)),
+                entry("/wc/sample/trunk/new.php", S::None, Some(S::Added)),
+                entry("/wc/sample/trunk/local-only.php", S::Modified, None),
+                entry("/wc/sample", S::Normal, Some(S::Modified)),
+            ],
+            root,
+        );
+        assert_eq!(
+            changes,
+            vec![
+                IncomingChange { path: "trunk/new.php".into(), status: S::Added, local: false },
+                IncomingChange { path: "trunk/readme.txt".into(), status: S::Modified, local: true },
+            ]
+        );
     }
 }

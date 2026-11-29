@@ -64,8 +64,27 @@ export default function App() {
       (c) => setServer((old) => ({ ...old, [id]: { ...c, checkedAt: Date.now() } })),
       (e) => setServer((old) => ({ ...old, [id]: { behind: false, problem: errorText(e), checkedAt: Date.now() } })));
   }, []);
+  // Sidebar marks: local changes (local `svn status`) and unread commits (scoped `svn log`, which also notifies).
+  const [localChanges, setLocalChanges] = useState<Record<string, number>>({});
+  const [unread, setUnread] = useState<Record<string, number>>({});
+  const checkLocal = useCallback((id: string) => {
+    productTabs.workingCopy(id).then((s) => setLocalChanges((old) => ({ ...old, [id]: s.exists ? s.changes.length : 0 })), () => {});
+  }, []);
+  const checkActivity = useCallback((id: string) => {
+    productTabs.activityStatus(id).then((s) => setUnread((old) => ({ ...old, [id]: s.unread.length })), () => {});
+  }, []);
+  const checkProduct = useCallback((id: string) => { checkServer(id); checkLocal(id); checkActivity(id); }, [checkServer, checkLocal, checkActivity]);
   const productIds = products.map((p) => p.id).join(",");
-  useEffect(() => { productIds.split(",").filter(Boolean).forEach(checkServer); }, [productIds, checkServer]);
+  useEffect(() => {
+    const ids = productIds.split(",").filter(Boolean);
+    ids.forEach(checkProduct);
+    // Preparing updates the working copy and publishing commits, so the marks change at these steps.
+    const settled = ["previewed", "completed", "failed", "cancelled", "recoveryRequired"];
+    const offPipeline = listen<{ state: string }>("pipeline-event", (e) => { if (settled.includes(e.payload.state)) ids.forEach(checkProduct); });
+    // Every 30 minutes, like the research's polled activity feed; each check is one read-only svn call.
+    const timer = setInterval(() => ids.forEach(checkProduct), 30 * 60_000);
+    return () => { clearInterval(timer); offPipeline.then((f) => f()); };
+  }, [productIds, checkProduct]);
 
   const reload = useCallback(async () => {
     try {
@@ -142,7 +161,7 @@ export default function App() {
     <div className={`window platform-${info?.platform ?? "unknown"}`}>
       <Sidebar products={products} selection={selection} onSelect={(s) => { setSelection(s); setTab("overview"); setHistoryFocus(undefined); }} svn={svn} info={info} onAddProduct={() => setSheet({ kind: "add" })}
         releases={releases} onEditProduct={(id) => setSheet({ kind: "edit", productId: id })} onDeleteProduct={setConfirmDelete}
-        behind={(id) => !!server[id]?.behind} />
+        marks={(id) => ({ local: localChanges[id] ?? 0, unread: unread[id] ?? 0, behind: !!server[id]?.behind, problem: server[id]?.problem })} />
       <section className="main">
         <Toolbar title={title} subtitle={fresh}>
           {product && <ProductTabs tab={tab} onChange={setTab} />}
@@ -182,8 +201,8 @@ export default function App() {
             onBump={(folder) => setBump({ product, folder })}
             onRestore={() => setRestoreFor(product)} onDelete={() => setConfirmDelete(product)}
             onOpenHistory={(id) => { setHistoryFocus(id); setSelection({ kind: "history" }); }}
-            onChanged={reload} server={server[product.id]} onCheckServer={() => checkServer(product.id)} />}
-          {!error && product && tab === "activity" && <ActivityTab key={product.id} product={product} />}
+            onChanged={reload} server={server[product.id]} onCheckServer={() => { checkServer(product.id); checkLocal(product.id); }} />}
+          {!error && product && tab === "activity" && <ActivityTab key={product.id} product={product} onRead={() => checkActivity(product.id)} />}
           {!error && product && tab === "releases" && <ReleasesTab key={product.id} product={product} />}
           {!error && product && tab === "files" && <FilesTab key={product.id} product={product} onChanged={reload} onEdit={() => setSheet({ kind: "edit", productId: product.id })} />}
         </div>

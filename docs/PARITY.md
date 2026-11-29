@@ -64,3 +64,14 @@ and its alert, svn detection, ⇧⌘N, ⌘,.
 23. ✅ Working Copy section on the product page (Swift `workingCopySection`), plus a new Server row: whether
     WordPress.org has changes for this product the working copy lacks (product last-changed revision vs. the copy's
     revision). Preview: `design-preview/working-copy-section.html`.
+
+## Beyond parity: gaps from `docs/research/SVN_CLIENTS_RESEARCH.md` (reviewed 2026-11-29)
+
+Built for beta.5 (preview `design-preview/beta5-gaps.html`):
+1. Side-by-side image compare for `/assets` in Review (research P1 #6).
+2. Activity: unread markers, Mark All Read, and a notification for commits made outside ReleaseDock (P1 #3).
+3. Preview incoming changes before Update (P2 #12).
+4. Sidebar: local-changes count and a red state for unreachable / login failed (P1 #1).
+
+Later: Releases tab Compare with trunk / previous and Open in Trac (P1 #4); Test Login (P2 #18); ⌘R and
+⌥⌘U; Vacuum (P2 #19); syntax-coloured review diff (P2 #14); rename detection (P2 #15).

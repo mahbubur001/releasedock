@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ActivityEntry, api, errorText, Product, productTabs, ServerComparison, svnKind, TagRow, WorkingCopyChange, WorkingCopyState } from "../api";
+import { ActivityEntry, api, errorText, IncomingChange, Product, productTabs, ServerComparison, svnKind, TagRow, WorkingCopyChange, WorkingCopyState } from "../api";
 
 /** Loads `load()` when `key` changes; returns [data, error, reload]. */
 function useLoad<T>(load: () => Promise<T>, key: string): [T | undefined, string | undefined, () => void] {
@@ -27,8 +27,21 @@ const dayFormat = new Intl.DateTimeFormat(undefined, { weekday: "long", day: "nu
 const timeFormat = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
 
 /** Commits to this product, grouped by day, newest first. */
-export function ActivityTab({ product }: { product: Product }) {
+export function ActivityTab({ product, onRead }: { product: Product; onRead?: () => void }) {
   const [entries, error] = useLoad(() => productTabs.activity(product.id), product.id);
+  // Commits newer than the last one seen, not made by ReleaseDock, are unread (blue dot).
+  const [unread, setUnread] = useState<Set<number>>(new Set());
+  useEffect(() => {
+    let live = true;
+    setUnread(new Set());
+    productTabs.activityStatus(product.id).then((s) => live && setUnread(new Set(s.unread)), () => {});
+    return () => { live = false; };
+  }, [product.id]);
+  const markAllRead = () => {
+    const newest = entries?.[0]?.revision;
+    if (newest == null) return;
+    productTabs.markActivityRead(product.id, newest).then(() => { setUnread(new Set()); onRead?.(); }, () => {});
+  };
   if (error) return <Problem text={error} />;
   if (!entries) return <Loading text="Reading the SVN log…" />;
   if (entries.length === 0) return <div className="pad muted">No commits yet.</div>;
@@ -37,14 +50,19 @@ export function ActivityTab({ product }: { product: Product }) {
     const day = e.date ? dayFormat.format(e.date) : "Unknown date";
     days.set(day, [...(days.get(day) ?? []), e]);
   }
+  const unreadCount = entries.filter((e) => unread.has(e.revision)).length;
   return (
     <div>
+      {unreadCount > 0 && (
+        <div className="activity-bar"><span><b>{unreadCount} new commit{unreadCount === 1 ? "" : "s"}</b> since you last looked</span>
+          <button className="btn sm" onClick={markAllRead}>Mark All Read</button></div>
+      )}
       {[...days].map(([day, commits]) => (
         <div key={day}>
           <div className="day">{day}<span className="sum">{commits.length} commit{commits.length > 1 ? "s" : ""}{commits.some((c) => c.tag) ? ` · ${commits.filter((c) => c.tag).length} release` : ""}</span></div>
           <div className="commits">
             {commits.map((c) => (
-              <div key={c.revision} className={`commit ${c.tag ? "release" : ""}`}>
+              <div key={c.revision} className={`commit ${c.tag ? "release" : ""} ${unread.has(c.revision) ? "unread" : ""}`}>
                 <div className="line1">
                   <span className="r">r{c.revision}</span> by {c.author ?? "unknown"}{c.date ? ` · ${timeFormat.format(c.date)}` : ""}
                   {c.tag && <span className="tag green">tags/{c.tag}</span>}
@@ -272,7 +290,14 @@ export function WorkingCopySection({ product, onChanged, onEdit, server, onCheck
   const wc = useWorkingCopy(product, () => { onChanged(); onCheckServer(); }, onEdit);
   const { state, loadError, problem } = wc;
   const [showChanges, setShowChanges] = useState(false);
-  useEffect(() => setShowChanges(false), [product.id]);
+  // "Show incoming changes": what Update would bring (read-only `svn status --show-updates`).
+  const [incoming, setIncoming] = useState<{ loading?: boolean; changes?: IncomingChange[]; error?: string }>();
+  useEffect(() => { setShowChanges(false); setIncoming(undefined); }, [product.id, server?.checkedAt]);
+  const toggleIncoming = () => {
+    if (incoming) { setIncoming(undefined); return; }
+    setIncoming({ loading: true });
+    productTabs.incoming(product.id).then((changes) => setIncoming({ changes }), (e) => setIncoming({ error: errorText(e) }));
+  };
   const count = state?.changes.length ?? 0;
   const conflicts = state?.changes.filter((c) => c.isConflict || c.isTreeConflict).length ?? 0;
   return (
@@ -294,19 +319,42 @@ export function WorkingCopySection({ product, onChanged, onEdit, server, onCheck
               </>}
               <span style={{ marginLeft: "auto", display: "flex", gap: 6, flex: "none" }}>{wc.actions}</span></dd>
             <dt>Server</dt>
-            <dd><ServerStatus server={server} /></dd>
+            <dd><ServerStatus server={server} />
+              {server?.behind && state?.exists && <button className="link" style={{ marginLeft: 8, flex: "none" }} onClick={toggleIncoming}>{incoming ? "Hide incoming changes" : "Show incoming changes"}</button>}</dd>
             {count > 0 && <>
               <dt>Changes</dt>
               <dd><button className="link" onClick={() => setShowChanges((v) => !v)}>{showChanges ? "⌄ Hide" : "› Show"} {count} changed file{count === 1 ? "" : "s"}</button></dd>
             </>}
           </dl>
-          {showChanges && state && <ChangesTable changes={state.changes} />}
+          {incoming?.loading && <p className="progress-head" style={{ marginTop: 10 }}><span className="spinner" />Asking WordPress.org what Update would change…</p>}
+          {incoming?.error && <p className="selectable" style={{ color: "var(--red)", marginTop: 10 }}>{incoming.error}</p>}
+          {incoming?.changes && (incoming.changes.length === 0
+            ? <p className="muted" style={{ marginTop: 10 }}>Update changes no files in this working copy (the newer commits touch folders it doesn't check out).</p>
+            : <><p className="sub-head">Update brings these from WordPress.org</p><IncomingTable changes={incoming.changes} /></>)}
+          {showChanges && state && <><p className="sub-head">Changed here, not on WordPress.org</p><ChangesTable changes={state.changes} /></>}
         </div>
       )}
       {wc.message && <div className="card" style={{ marginTop: 10 }}><p className="muted selectable">{wc.message}</p></div>}
       {wc.conflictCard}
       {wc.sheets}
     </>
+  );
+}
+
+function IncomingTable({ changes }: { changes: IncomingChange[] }) {
+  return (
+    <table className="table" style={{ marginTop: 10 }}>
+      <thead><tr><th>Path</th><th>On the server</th></tr></thead>
+      <tbody>
+        {changes.slice(0, 200).map((c) => (
+          <tr key={c.path}>
+            <td className="mono selectable">{c.path}</td>
+            <td><span className={`st ${statusLetter[c.status] === "A" ? "A" : statusLetter[c.status] === "D" ? "D" : "M"}`}><i>{statusLetter[c.status] ?? "M"}</i>{c.status}</span>
+              {c.local && <span className="tag orange" style={{ marginLeft: 6 }} title="You changed this file too; Update merges the two and may report a conflict.">also changed here</span>}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

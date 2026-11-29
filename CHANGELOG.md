@@ -4,6 +4,12 @@ All notable changes to ReleaseDock are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+### Added
+- **Assets side by side in Review:** every changed banner, icon and screenshot in `/assets` is shown as it is live on WordPress.org now and as this release commits it, with pixel and file size. When the file name promises a size (`banner-772x250.png`) and the image differs, Review says so.
+- **New commits made outside ReleaseDock:** Activity marks commits you haven't seen with a blue dot, with **Mark All Read**. ReleaseDock checks on launch and every 30 minutes and sends a notification once per new commit (for example from a co-maintainer or the plugin review team), so you see them before releasing.
+- **Show incoming changes:** when WordPress.org is ahead, the Working Copy section lists the files Update would change, and marks those you've changed too.
+- **Sidebar status:** each product shows ✎ local changes, ● new commits, ↓ server ahead, and a red ! when WordPress.org can't be reached, each with a tooltip.
+
 ## [0.4.0-beta.4] - 2026-11-29
 
 ### Added

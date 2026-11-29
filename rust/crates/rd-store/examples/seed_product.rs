@@ -23,6 +23,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut product = Product::new(name, slug, ProductType::Plugin, &args[1], &args[2]);
     product.local_development_path = Some(args[3].clone());
     product.current_version = Some(args.get(6).cloned().unwrap_or_else(|| "1.0.0".into()));
+    // Optional 8th argument: the product's assets folder (desktop/scripts/make-e2e.sh with RD_E2E_ASSETS=1).
+    product.assets_path = args.get(7).cloned();
     store.save_product(&product)?;
     println!("{}", product.id);
     Ok(())

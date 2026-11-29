@@ -52,4 +52,7 @@ svn import -q -m "Initial" "$E/seed" "file://$E/repo"
 cp -R "$E/plugin-1.0.0" "$E/plugin-1.1.0"
 perl -pi -e 's/Version: 1.0.0/Version: 1.1.0/' "$E/plugin-1.1.0/sample-plugin.php"
 perl -0pi -e 's/Stable tag: 1.0.0/Stable tag: 1.1.0/; s/== Changelog ==\n/== Changelog ==\n\n= 1.1.0 =\n* Faster bookings.\n/' "$E/plugin-1.1.0/readme.txt"
-cd "$ROOT/rust" && cargo run -q -p rd-store --example seed_product -- "$E/data" "file://$E/repo" "$E/wc" "$E/plugin-1.1.0"
+# RD_E2E_ASSETS=1 also gives the product an (empty) assets folder at <dir>/assets-src.
+EXTRA=()
+if [ -n "${RD_E2E_ASSETS:-}" ]; then mkdir -p "$E/assets-src"; EXTRA=(sample-plugin "Sample Plugin" 1.0.0 "$E/assets-src"); fi
+cd "$ROOT/rust" && cargo run -q -p rd-store --example seed_product -- "$E/data" "file://$E/repo" "$E/wc" "$E/plugin-1.1.0" "${EXTRA[@]+"${EXTRA[@]}"}"
