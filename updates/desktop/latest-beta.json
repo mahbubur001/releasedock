@@ -1,23 +1,23 @@
 {
-  "version": "0.4.0-beta.3",
-  "notes": "### Fixed\n- Check for Updates found nothing when the update channel (shared with the Mac app) was Stable: a beta build now always follows the beta feed.\n- Check Now in Settings now shows the result (up to date, the new version, or what went wrong) in the Software Update window.",
-  "pub_date": "2026-11-29T07:23:18Z",
+  "version": "0.4.0-beta.4",
+  "notes": "### Added\n- The Credentials row on a product's page has **Change\u2026** (edit the WordPress.org username or SVN password) and **Remove Saved Password\u2026**. The confirmation names the other products that use the same password.\n\n### Fixed\n- Deleting a product, or switching it to another username, no longer removes a saved SVN password that other products with the same username still use.",
+  "pub_date": "2026-11-29T07:48:29Z",
   "platforms": {
     "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbnpLS2M4L2xjZDNTS20wcmV1bENUNjFGeHRKbWtGQmZ4UEpiRjlRWU5CS2tvYWh2bytHbzFyc2VFUTdoUWd4citFTy9oOE02S1VtT3QwV2ZTWTZIclFvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1OTM2NzQxCWZpbGU6UmVsZWFzZURvY2suYXBwLnRhci5negl2ZXJzaW9uOjAuNC4wLWJldGEuMwprZUhmQk0yWklXUHNVSzBvTTRMUVFnbGVOQ01WbFJkenRVUVFWRnhlQmg5VGswby9zNDhRRjJYVHA0b1p4UGV5SlBCbGMwS3BZeEhETW5abENxay9EUT09Cg==",
-      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.4.0-beta.3/ReleaseDock-0.4.0-beta.3-macos-universal.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbjNuZmlidk5PUjlEQjUwSlEzWGJ4ei8xM3JQWlgzZlRBK0s1WVdmeFRXTDFwMUZEdTk1S0FyNU5uNWd5TXBuTFpYNWdSTmtoYXBxZC9rRlFDcHY1NWdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1OTM4NDgzCWZpbGU6UmVsZWFzZURvY2suYXBwLnRhci5negl2ZXJzaW9uOjAuNC4wLWJldGEuNAo0SU11UDNOR0FLMFgvK09Kc1IwSzhHU1RqMkVlUW8wd3JhTEpOZ1phR0RyMnM2b1VTTGp0bVdZOFJ6OWUwSTNWbENEWEdOOWdmc0I5TnFHWGlLeThCQT09Cg==",
+      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.4.0-beta.4/ReleaseDock-0.4.0-beta.4-macos-universal.app.tar.gz"
     },
     "darwin-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbnpLS2M4L2xjZDNTS20wcmV1bENUNjFGeHRKbWtGQmZ4UEpiRjlRWU5CS2tvYWh2bytHbzFyc2VFUTdoUWd4citFTy9oOE02S1VtT3QwV2ZTWTZIclFvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1OTM2NzQxCWZpbGU6UmVsZWFzZURvY2suYXBwLnRhci5negl2ZXJzaW9uOjAuNC4wLWJldGEuMwprZUhmQk0yWklXUHNVSzBvTTRMUVFnbGVOQ01WbFJkenRVUVFWRnhlQmg5VGswby9zNDhRRjJYVHA0b1p4UGV5SlBCbGMwS3BZeEhETW5abENxay9EUT09Cg==",
-      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.4.0-beta.3/ReleaseDock-0.4.0-beta.3-macos-universal.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbjNuZmlidk5PUjlEQjUwSlEzWGJ4ei8xM3JQWlgzZlRBK0s1WVdmeFRXTDFwMUZEdTk1S0FyNU5uNWd5TXBuTFpYNWdSTmtoYXBxZC9rRlFDcHY1NWdnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1OTM4NDgzCWZpbGU6UmVsZWFzZURvY2suYXBwLnRhci5negl2ZXJzaW9uOjAuNC4wLWJldGEuNAo0SU11UDNOR0FLMFgvK09Kc1IwSzhHU1RqMkVlUW8wd3JhTEpOZ1phR0RyMnM2b1VTTGp0bVdZOFJ6OWUwSTNWbENEWEdOOWdmc0I5TnFHWGlLeThCQT09Cg==",
+      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.4.0-beta.4/ReleaseDock-0.4.0-beta.4-macos-universal.app.tar.gz"
     },
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbncyVVFIVTdXZlVOaEZMenN4SnRIVXltNUlkOFhQa1FJdmh6RUEvdEplSktIaFVoZGZxQzNlZjVDTXptWGxHSk1YWm5PMTdIbTdRQjhvQkx6VWpFcGc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1OTM2OTc2CWZpbGU6UmVsZWFzZURvY2tfMC40LjAtYmV0YS4zX3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjQuMC1iZXRhLjMKdTJjRkVMZWI2bHo5ejNtNHlFUnZHTnJGSnBqWk5ENGRpVFdSMlZSYzhsamVBb2ZEcHhEZjhtdnJCWnRuZTIxTG1ueVIzRnh0VnZLS3NiZEJYZ0hqQVE9PQo=",
-      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.4.0-beta.3/ReleaseDock-0.4.0-beta.3-windows-x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbnhvd1NmeldiQ1dsOUlmeTNZdHZhSUxjamYzQzdEMVlFU05XR0s1SmJsbUg3N1R1SzJCSVVWYlFCTSs0dFFYWWJYNWJHMlhRNXAvd0JKYW53WXJRWGdBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1OTM4MzIxCWZpbGU6UmVsZWFzZURvY2tfMC40LjAtYmV0YS40X3g2NC1zZXR1cC5leGUJdmVyc2lvbjowLjQuMC1iZXRhLjQKeTM4T0xIbWZZeW1ORnM0NlZHOHNJVVMrNnlnNDRTMUZLL0NLUjlTbEFvVTlHNUZ6RGNUS0RZNCs1VGVmRFJPVW5Uc0VGKzJSaEQyMllOYjhRQVpGQ0E9PQo=",
+      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.4.0-beta.4/ReleaseDock-0.4.0-beta.4-windows-x64-setup.exe"
     },
     "linux-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbitJWkJZbzVlcHpIN1RKcGo3UHBtV0VrcGtJbm9pNDUvY25rVnRTM2dub251M0ZBVnpvTUE0TmJXVFkySzV3OEVFZEVtZll3WHYvVEtKa01OZlJKOUEwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1OTM2NzM0CWZpbGU6UmVsZWFzZURvY2tfMC40LjAtYmV0YS4zX2FtZDY0LkFwcEltYWdlCXZlcnNpb246MC40LjAtYmV0YS4zCmRpU1hOYTZZM2dJZEcvaFlMVkJ4bnNyeW50eU15OUQ2d2NoTFpTK3ZERkxpSGJZVHU0ME5WWmIwTlFFNUJYaWdYcUVDeXZrdkhZN2Vwb3VnWHZ1dEFRPT0K",
-      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.4.0-beta.3/ReleaseDock-0.4.0-beta.3-linux-x86_64.AppImage"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbjRadHNRRHFYamg1VmFhVlNreWZhaGllcks0N25aU25PMlNKTEtybEhFeUwzdnNrTkhnN3FObHZyZ0F3c3lOZVJ4MlkxcWdpaDJZWFhhaFJ0YlFhWHc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1OTM4MTMwCWZpbGU6UmVsZWFzZURvY2tfMC40LjAtYmV0YS40X2FtZDY0LkFwcEltYWdlCXZlcnNpb246MC40LjAtYmV0YS40CmxaYzZVcTJpTitPU1lRMWs2UkVmZHI4WVo0VjA3TzhTUFdMNnQydDR2YWlGMk12SVNnSUk5MnZwWWFxK1RybWFkM2xIMFZFODlaUWxDcW4za0xTZ0NnPT0K",
+      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.4.0-beta.4/ReleaseDock-0.4.0-beta.4-linux-x86_64.AppImage"
     }
   }
 }
