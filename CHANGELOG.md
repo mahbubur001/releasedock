@@ -4,6 +4,28 @@ All notable changes to ReleaseDock are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-01
+
+A new product screen that tells you what needs doing, a right-click menu for every product, and a much faster way to add products. Your data, products and saved passwords carry over as they are.
+
+### Added
+- **Overview** for each product: the live version with a freshness line (your working copy, commits on the server, local changes, last checked), **Needs attention** with one button per problem, and WordPress.org numbers — installs, downloads, rating, support threads and compatibility with the current WordPress.
+- **Activity**: search and filters (Not released yet, New on server, Mine, Releases, Reviews & support), where your working copy is and which version is live, new WordPress.org reviews and support threads, and each commit's diff.
+- **Releases**: the live release with its path to sites and *What's new*, downloads with releases marked, install share per version, release checks (Stable tag, tag readme, Tested up to), every version, and **Compare** with the files and commits between two versions.
+- **Files**: the working copy as a tree or just its changes, filters with counts, what's new on the server, code diffs inline or side by side, image compare (2-up, swipe, onion skin), and readme and asset checks.
+- **Add Product**: search WordPress.org or paste a plugin page or SVN URL, list every product of your WordPress.org username and add several at once, or drop a working copy, development folder or ZIP. The setup — working copy location, development folder, assets folder, build command, GitHub repository and account — is filled in for you.
+- **Product menu** (right-click, or ⋯ in the toolbar): refresh, update, release, Update Readme & Assets, restore, Download Version as a ZIP, working-copy actions, Show in Finder, Open in Terminal, Open on WordPress.org, copy the SVN URL, slug or path. ⌘-click several products to refresh or update them together.
+- **Commit to Trunk**: save work in progress to trunk without releasing it; refused when the Stable tag is trunk.
+- **Fresh Checkout**: backs up local changes and checks the working copy out again, keeping the old one in the Trash.
+- **Remove from ReleaseDock** can also move the working copy to the Trash.
+
+### Fixed
+- A readme named `README.txt` (any capitalisation) is found for the Stable tag and release checks.
+- The app icon is back in the sidebar footer.
+
+### Known limitations
+- Not signed with a developer certificate: macOS Gatekeeper and Windows SmartScreen warn on first launch. Updates are still verified with ReleaseDock's own key.
+
 ## [0.5.0-beta.1] - 2026-12-01
 
 ### Added
