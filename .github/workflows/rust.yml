@@ -35,6 +35,12 @@ jobs:
       - name: Rust toolchain
         run: rustup toolchain install stable --profile minimal --component clippy,rustfmt && rustup default stable
 
+      # Compiled dependencies are reused between runs; only changed crates are rebuilt.
+      - name: Cache Rust builds
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust -> target
+
       - name: Subversion (integration tests skip without it) and D-Bus headers (Linux keychain)
         shell: bash
         run: |

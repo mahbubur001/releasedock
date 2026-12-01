@@ -121,6 +121,14 @@ jobs:
           rustup toolchain install stable --profile minimal && rustup default stable
           if [ "$RUNNER_OS" = macOS ]; then rustup target add aarch64-apple-darwin x86_64-apple-darwin; fi
 
+      # Compiled dependencies are reused between releases; only changed crates are rebuilt.
+      - name: Cache Rust builds
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri -> target
+          key: ${{ matrix.name }}
+          cache-on-failure: true
+
       - name: Linux packages
         if: runner.os == 'Linux'
         run: |
