@@ -1,6 +1,6 @@
 # Handoff: where the work stands and how to continue
 
-Last updated: 2026-12-01 (product screen v3, product menu, Fresh Checkout and Commit to Trunk built; not committed yet). Read this first on a new computer. It is written so that
+Last updated: 2026-12-01 (0.5.0 released: product screen v3, product menu, Add Product v2). Read this first on a new computer. It is written so that
 work can resume at exactly this point, with the same files and the same design.
 
 ## 1. Where things stand
@@ -9,7 +9,7 @@ work can resume at exactly this point, with the same files and the same design.
 |---|---|
 | **Swift macOS app** (`App/`, `Packages/ReleaseDockKit`) | **Retiring.** Last release **0.3.1 (build 10)**, 2026-11-29: shows a notice pointing users to the new app (Phase 6, option A). Its releases no longer take the repository's Latest release. Building it needs Xcode. |
 | **Rust core** (`rust/`) | **Done** (Phase 3). 11 crates, about 375 tests, CI green on macOS, Windows and Linux (`.github/workflows/rust.yml`). Reads and writes the Swift app's database and files unchanged. |
-| **Tauri app** (`desktop/`) | **Stable 0.4.0** published 2026-11-29 (`desktop-v0.4.0`, the repository's Latest release), after beta.1–9. Release it with `desktop-release.yml`: `X.Y.Z-beta.N` for a beta, `X.Y.Z` (needs a CHANGELOG section) for stable. |
+| **Tauri app** (`desktop/`) | **Stable 0.5.0** published 2026-12-01 (`desktop-v0.5.0`, the repository's Latest release; beta `0.5.0-beta.1` the same day): product screen v3, product menu, Add Product v2. Release it with `desktop-release.yml`: `X.Y.Z-beta.N` for a beta, `X.Y.Z` (needs a CHANGELOG section) for stable. Builds now cache Rust (`Swatinem/rust-cache`); GitHub's macOS runners can queue for a long time — re-run the failed job (`gh run rerun <id> --failed`). |
 | **Design** | Layout v2 approved: `design-preview/layout-v2.html` (open it in a browser). Its CSS is ported into `desktop/src/styles/app.css`. |
 | **Plan** | `docs/plans/2026-11-26-layout-v2-and-cross-platform.md`. Phases 1–3 are done; Phase 4 is in progress. |
 | **Research** | `docs/research/SVN_CLIENTS_RESEARCH.md` (Versions and SmartSVN study, P1–P3 feature list); `docs/research/PRODUCT_SCREEN_RESEARCH.md` (product screen, WordPress.org APIs and directory rules). |
@@ -132,9 +132,9 @@ The public key is a repository **variable**, not a secret: it is built into the 
 
 ## 5. Exactly where work stopped
 
-**2026-12-01:** product screen v3, the product context menu (an in-app HTML menu: native macOS popup menus on this
-Mac show no item icons), Fresh Checkout, Commit to Trunk and Download Version are built and tested (all Rust, desktop
-and frontend checks green) but **not committed**. Add Product v2 is a preview waiting for approval.
+**2026-12-01: 0.5.0 released** (stable, after 0.5.0-beta.1): product screen v3, the product context menu (an in-app
+HTML menu: native macOS popup menus on this Mac show no item icons), Fresh Checkout, Commit to Trunk, Download Version
+and Add Product v2, all tested. Next: retake README screenshots without the pointer; watch for 0.5.0 feedback.
 Dev note: `npm run tauri dev` sometimes quits the app by itself; running Vite (`npm run dev`) and
 `src-tauri/target/debug/releasedock-desktop` separately keeps it up. Test on a copy of the data (`RELEASEDOCK_DATA_DIR`).
 
