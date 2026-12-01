@@ -1,127 +1,6 @@
-import { useEffect, useState } from "react";
-import { ActivityEntry, api, errorText, IncomingChange, Product, productTabs, ServerComparison, svnKind, TagRow, tracBase, VersionChange, WorkingCopyChange, WorkingCopyState } from "../api";
-import { openUrl } from "@tauri-apps/plugin-opener";
-
-/** Loads `load()` when `key` changes; returns [data, error, reload]. */
-function useLoad<T>(load: () => Promise<T>, key: string): [T | undefined, string | undefined, () => void] {
-  const [data, setData] = useState<T>();
-  const [error, setError] = useState<string>();
-  const [version, setVersion] = useState(0);
-  useEffect(() => {
-    let live = true;
-    setError(undefined);
-    load().then((d) => live && setData(d), (e) => live && setError(errorText(e)));
-    return () => { live = false; };
-  }, [key, version]);
-  return [data, error, () => setVersion((v) => v + 1)];
-}
-
-function Problem({ text }: { text: string }) {
-  return <div className="pad"><div className="card problem"><b>Couldn't reach the SVN repository.</b><p className="selectable">{text}</p></div></div>;
-}
-
-function Loading({ text }: { text: string }) {
-  return <div className="pad"><div className="progress-head"><span className="spinner" />{text}</div></div>;
-}
-
-const dayFormat = new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "short", year: "numeric" });
-const timeFormat = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
-
-/** Commits to this product, grouped by day, newest first. */
-export function ActivityTab({ product, onRead }: { product: Product; onRead?: () => void }) {
-  const [entries, error] = useLoad(() => productTabs.activity(product.id), product.id);
-  // Commits newer than the last one seen, not made by ReleaseDock, are unread (blue dot).
-  const [unread, setUnread] = useState<Set<number>>(new Set());
-  useEffect(() => {
-    let live = true;
-    setUnread(new Set());
-    productTabs.activityStatus(product.id).then((s) => live && setUnread(new Set(s.unread)), () => {});
-    return () => { live = false; };
-  }, [product.id]);
-  const markAllRead = () => {
-    const newest = entries?.[0]?.revision;
-    if (newest == null) return;
-    productTabs.markActivityRead(product.id, newest).then(() => { setUnread(new Set()); onRead?.(); }, () => {});
-  };
-  if (error) return <Problem text={error} />;
-  if (!entries) return <Loading text="Reading the SVN log…" />;
-  if (entries.length === 0) return <div className="pad muted">No commits yet.</div>;
-  const days = new Map<string, ActivityEntry[]>();
-  for (const e of entries) {
-    const day = e.date ? dayFormat.format(e.date) : "Unknown date";
-    days.set(day, [...(days.get(day) ?? []), e]);
-  }
-  const unreadCount = entries.filter((e) => unread.has(e.revision)).length;
-  return (
-    <div>
-      {unreadCount > 0 && (
-        <div className="activity-bar"><span><b>{unreadCount} new commit{unreadCount === 1 ? "" : "s"}</b> since you last looked</span>
-          <button className="btn sm" onClick={markAllRead}>Mark All Read</button></div>
-      )}
-      {[...days].map(([day, commits]) => (
-        <div key={day}>
-          <div className="day">{day}<span className="sum">{commits.length} commit{commits.length > 1 ? "s" : ""}{commits.some((c) => c.tag) ? ` · ${commits.filter((c) => c.tag).length} release` : ""}</span></div>
-          <div className="commits">
-            {commits.map((c) => (
-              <div key={c.revision} className={`commit ${c.tag ? "release" : ""} ${unread.has(c.revision) ? "unread" : ""}`}>
-                <div className="line1">
-                  <span className="r">r{c.revision}</span> by {c.author ?? "unknown"}{c.date ? ` · ${timeFormat.format(c.date)}` : ""}
-                  {c.tag && <span className="tag green">tags/{c.tag}</span>}
-                  {c.byReleaseDock && <span className="tag blue">ReleaseDock</span>}
-                </div>
-                <div className="msg selectable">{c.message || <span className="faint">No message</span>}</div>
-                <div className="chips">
-                  {c.paths.slice(0, 6).map((p) => <span key={p.path} className="fchip"><i className={p.action}>{p.action}</i>{p.path}</span>)}
-                  {c.paths.length > 6 && <span className="fchip more">+ {c.paths.length - 6} files</span>}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      ))}
-      <div className="feed-end">Showing the last {entries.length} commits to this plugin only</div>
-    </div>
-  );
-}
-
-const dateFormat = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
-
-/** Every released version (tags/), with the Stable tag marked. */
-export function ReleasesTab({ product }: { product: Product }) {
-  const [data, error] = useLoad(() => productTabs.releasedVersions(product.id), product.id);
-  const [comparing, setComparing] = useState<{ from: string; to: string }>();
-  if (error) return <Problem text={error} />;
-  if (!data) return <Loading text="Listing tags…" />;
-  const trac = tracBase(product.svnRepositoryURL);
-  return (
-    <div className="tbl-wrap" style={{ paddingTop: 10 }}>
-      <table className="table">
-        <thead><tr><th>Version</th><th>Released</th><th>Revision</th><th>By</th><th>Compare</th></tr></thead>
-        <tbody>
-          {data.tags.map((t: TagRow, i: number) => (
-            <tr key={t.version}>
-              <td><b>{t.version}</b> {t.version === data.stableTag && <span className="tag green">Stable</span>}</td>
-              <td>{t.date ? dateFormat.format(t.date) : ""}</td>
-              <td className="num">{t.revision ? `r${t.revision}` : ""}</td>
-              <td>{t.author ?? ""} {t.byReleaseDock && <span className="tag blue">ReleaseDock</span>}</td>
-              <td className="row-actions">
-                <button className="link" title={`What changed in trunk since ${t.version}`} onClick={() => setComparing({ from: t.version, to: "trunk" })}>With Trunk</button>
-                {data.tags[i + 1] && <button className="link" title={`What changed from ${data.tags[i + 1].version} to ${t.version}`} onClick={() => setComparing({ from: data.tags[i + 1].version, to: t.version })}>With {data.tags[i + 1].version}</button>}
-                {trac && <button className="link web" title="Browse this version on WordPress.org Trac" onClick={() => openUrl(`${trac.host}/browser/${trac.slug}/tags/${t.version}`)}>Trac ↗</button>}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="faint" style={{ fontSize: 11.5, margin: "10px 10px 24px" }}>
-        {data.tags.length} versions in tags/, newest first (PHP version_compare). Stable tag from trunk/readme.txt: {data.stableTag ?? "not set"}.
-      </p>
-      {comparing && <CompareSheet product={product} from={comparing.from} to={comparing.to} onClose={() => setComparing(undefined)} />}
-    </div>
-  );
-}
-
-const statusLetter: Record<string, string> = { modified: "M", added: "A", deleted: "D", unversioned: "?", missing: "!", conflicted: "C", replaced: "R" };
+import { useEffect, useRef, useState } from "react";
+import { api, errorText, Product, productMenuApi, productTabs, svnKind, WorkingCopyChange, WorkingCopyState } from "../api";
+import { takeWorkingCopyAction, trashName } from "./workingCopyRequests";
 
 /** `/Users/me/x` → `~/x`, as Swift's `abbreviatingWithTildeInPath`. */
 function tilde(path: string): string {
@@ -133,15 +12,17 @@ function host(url: string): string | undefined {
   try { return new URL(url).host || undefined; } catch { return undefined; }
 }
 
-/** Local changes in the working copy, with Update, Revert, Clean Up and conflict resolution. */
-/** The working copy's state and actions, shared by the Files tab and the product page's Working Copy section. */
-function useWorkingCopy(product: Product, onChanged: () => void, onEdit?: () => void) {
+/** The working copy's state and actions (Update, Revert, Clean Up, Fresh Checkout, conflicts) for the Files tab. */
+export function useWorkingCopy(product: Product, onChanged: () => void, onEdit?: () => void, onIncoming?: () => void) {
   const [state, setState] = useState<WorkingCopyState>();
   const [loadError, setLoadError] = useState<{ text: string; kind?: string }>();
   const [busy, setBusy] = useState<string>();
   const [message, setMessage] = useState<string>();
   const [confirmRevert, setConfirmRevert] = useState(false);
   const [resolving, setResolving] = useState(false);
+  const [confirmFresh, setConfirmFresh] = useState(false);
+  /** The section's heading, scrolled into view when the product menu asks for an action. */
+  const anchor = useRef<HTMLDivElement>(null);
 
   async function load() {
     try { setState(await productTabs.workingCopy(product.id)); setLoadError(undefined); }
@@ -154,6 +35,7 @@ function useWorkingCopy(product: Product, onChanged: () => void, onEdit?: () => 
     try {
       const result = await action();
       if (result === "vacuumed") setMessage("Freed the space taken by unused pristine copies.");
+      else if (result && typeof result === "object" && "message" in result) setMessage((result as { message: string }).message);
       else if (typeof result === "string") { setMessage(`Backed up to ${result}`); api.reveal(result).catch(() => {}); }
       if (result && typeof result === "object" && "changes" in result) {
         const next = result as WorkingCopyState;
@@ -219,8 +101,24 @@ function useWorkingCopy(product: Product, onChanged: () => void, onEdit?: () => 
     </div>
   );
 
+  const freshCheckout = () => run("Checking Out Again", async () => {
+    const { backup, kept } = await productMenuApi.freshCheckout(product.id);
+    const old = kept ? ` The old working copy couldn't be moved to the ${trashName()}; it is at ${kept}.` : ` The old working copy is in the ${trashName()}.`;
+    return { message: `Checked out again from WordPress.org.${backup ? ` Local changes were backed up to ${backup}.` : ""}${old}` };
+  }, "Could not check out again");
+
   const sheets = (
     <>
+      {confirmFresh && (
+        <div className="scrim" onClick={() => setConfirmFresh(false)}>
+          <div className="card sheet" onClick={(e) => e.stopPropagation()}>
+            <h3>Replace the working copy with a fresh checkout?</h3>
+            <p className="muted">Use this when the working copy is damaged or far behind. Every changed, added, unversioned and ignored file plus the svn diff is copied into the Backups folder first, the old working copy goes to the {trashName()}, and trunk and the tag list are checked out again from WordPress.org. Nothing on the server changes.</p>
+            <div className="actions"><button className="btn" onClick={() => setConfirmFresh(false)}>Cancel</button>
+              <button className="btn danger" onClick={() => { setConfirmFresh(false); freshCheckout(); }}>Back Up and Check Out Again</button></div>
+          </div>
+        </div>
+      )}
       {confirmRevert && (
         <div className="scrim" onClick={() => setConfirmRevert(false)}>
           <div className="card sheet" onClick={(e) => e.stopPropagation()}>
@@ -247,148 +145,34 @@ function useWorkingCopy(product: Product, onChanged: () => void, onEdit?: () => 
     return () => { window.removeEventListener("rd-refresh", refresh); window.removeEventListener("rd-update-working-copy", updateNow); };
   });
 
-  return { state, loadError, busy, message, problem, actions, conflictCard, sheets, load, run };
-}
+  // Product menu requests (workingCopyRequests.ts), taken once the working copy has been read.
+  useEffect(() => {
+    const take = () => {
+      if (!state || busy) return;
+      const action = takeWorkingCopyAction(product.id);
+      if (!action) return;
+      anchor.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+      if (action === "update") update();
+      else if (action === "revert") { if (state.exists && state.changes.length > 0) setConfirmRevert(true); else setMessage("There are no local changes to revert."); }
+      else if (action === "cleanUp") run("Cleaning Up", () => productTabs.cleanUp(product.id), "Could not clean up the working copy");
+      else if (action === "vacuum") run("Freeing Space", () => productTabs.vacuum(product.id).then(() => "vacuumed"), "Could not free space");
+      else if (action === "freshCheckout") setConfirmFresh(true);
+      else if (action === "incoming") onIncoming?.();
+    };
+    take();
+    window.addEventListener("rd-working-copy-request", take);
+    return () => window.removeEventListener("rd-working-copy-request", take);
+  });
 
-function ChangesTable({ changes }: { changes: WorkingCopyChange[] }) {
-  return (
-    <>
-      <table className="table" style={{ marginTop: 10 }}>
-        <thead><tr><th>Path</th><th>Status</th></tr></thead>
-        <tbody>
-          {changes.slice(0, 200).map((c) => (
-            <tr key={c.path}>
-              <td className="mono selectable">{c.path}</td>
-              <td>{c.isConflict || c.isTreeConflict
-                ? <span className="tag red">conflict</span>
-                : <span className={`st ${statusLetter[c.status] === "A" ? "A" : statusLetter[c.status] === "D" ? "D" : statusLetter[c.status] === "?" ? "U" : "M"}`}><i>{statusLetter[c.status] ?? "M"}</i>{c.status}</span>}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {changes.length > 200 && <p className="hint">… and {changes.length - 200} more</p>}
-    </>
-  );
-}
-
-export function FilesTab({ product, onChanged, onEdit }: { product: Product; onChanged: () => void; onEdit?: () => void }) {
-  const wc = useWorkingCopy(product, onChanged, onEdit);
-  const { state, loadError, problem } = wc;
-  if (!state && !loadError) return <Loading text="Reading the working copy…" />;
-  if (!state && loadError && !problem) return <Problem text={loadError.text} />;
-  return (
-    <div className="pad">
-      {problem}
-      {state && (
-        <div className="card wc-head" style={problem ? { marginTop: 12 } : undefined}>
-          <div>
-            <b>{!state.exists ? "Not checked out yet" : state.changes.length === 0 ? "Clean" : `${state.changes.length} local change(s)`}</b>
-            <div className="muted mono selectable">{product.workingCopyPath}{state.revision ? ` · r${state.revision}` : ""}</div>
-          </div>
-          <span className="spacer" />
-          {wc.actions}
-        </div>
-      )}
-      {wc.message && <div className="card" style={{ marginTop: 10 }}><p className="muted selectable">{wc.message}</p></div>}
-      {wc.conflictCard}
-      {state && state.changes.length > 0 && <ChangesTable changes={state.changes} />}
-      {wc.sheets}
-    </div>
-  );
-}
-
-/** The product page's Working Copy section: Swift's status row, plus how the copy compares with WordPress.org. */
-export function WorkingCopySection({ product, onChanged, onEdit, server, onCheckServer }: {
-  product: Product;
-  onChanged: () => void;
-  onEdit?: () => void;
-  server?: ServerComparison & { checkedAt: number };
-  /** Asks the server again (one read-only `svn info`). */
-  onCheckServer: () => void;
-}) {
-  const wc = useWorkingCopy(product, () => { onChanged(); onCheckServer(); }, onEdit);
-  const { state, loadError, problem } = wc;
-  const [showChanges, setShowChanges] = useState(false);
-  // "Show incoming changes": what Update would bring (read-only `svn status --show-updates`).
-  const [incoming, setIncoming] = useState<{ loading?: boolean; changes?: IncomingChange[]; error?: string }>();
-  useEffect(() => { setShowChanges(false); setIncoming(undefined); }, [product.id, server?.checkedAt]);
-  const toggleIncoming = () => {
-    if (incoming) { setIncoming(undefined); return; }
-    setIncoming({ loading: true });
-    productTabs.incoming(product.id).then((changes) => setIncoming({ changes }), (e) => setIncoming({ error: errorText(e) }));
+  const cleanUp = () => run("Cleaning Up", () => productTabs.cleanUp(product.id), "Could not clean up the working copy");
+  const vacuum = () => run("Freeing Space", () => productTabs.vacuum(product.id).then(() => "vacuumed"), "Could not free space");
+  return {
+    state, loadError, busy, message, problem, actions, conflictCard, sheets, load, run, anchor,
+    update, cleanUp, vacuum,
+    askRevert: () => setConfirmRevert(true),
+    askFreshCheckout: () => setConfirmFresh(true),
+    resolve: () => setResolving(true),
   };
-  const count = state?.changes.length ?? 0;
-  const conflicts = state?.changes.filter((c) => c.isConflict || c.isTreeConflict).length ?? 0;
-  return (
-    <>
-      <div className="h-sec" style={{ marginTop: 14 }}>Working Copy<span style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
-        {state?.exists && <button className="btn sm" title="svn cleanup --vacuum-pristines: removes stored copies of file versions nothing uses any more. Your files don't change."
-          disabled={!!wc.busy} onClick={() => wc.run("Freeing Space", () => productTabs.vacuum(product.id).then(() => "vacuumed"), "Could not free space")}>Free Space</button>}
-        <button className="btn sm" title="Refresh the status (⌘R)" disabled={!!wc.busy} onClick={() => { wc.load(); onCheckServer(); }}>↻</button></span></div>
-      {problem}
-      {!state && loadError && !problem && <div className="card problem"><p className="selectable">{loadError.text}</p></div>}
-      {(state || !loadError) && (
-        <div className="card" style={problem ? { marginTop: 10 } : undefined}>
-          <dl className="kv">
-            <dt>Status</dt>
-            <dd>{!state ? <span className="progress-head"><span className="spinner" />Reading the working copy…</span>
-              : !state.exists ? <span className="muted">Not checked out yet</span>
-              : <>
-                {state.revision != null && <span className="mono muted">r{state.revision}</span>}
-                <span className={`tag ${conflicts ? "red" : count ? "orange" : "green"}`} style={{ marginLeft: 6 }}>
-                  {conflicts ? `${conflicts} conflict(s)` : count ? `${count} local change(s)` : "Clean"}</span>
-              </>}
-              <span style={{ marginLeft: "auto", display: "flex", gap: 6, flex: "none" }}>{wc.actions}</span></dd>
-            <dt>Server</dt>
-            <dd><ServerStatus server={server} />
-              {server?.behind && state?.exists && <button className="link" style={{ marginLeft: 8, flex: "none" }} onClick={toggleIncoming}>{incoming ? "Hide incoming changes" : "Show incoming changes"}</button>}</dd>
-            {count > 0 && <>
-              <dt>Changes</dt>
-              <dd><button className="link" onClick={() => setShowChanges((v) => !v)}>{showChanges ? "⌄ Hide" : "› Show"} {count} changed file{count === 1 ? "" : "s"}</button></dd>
-            </>}
-          </dl>
-          {incoming?.loading && <p className="progress-head" style={{ marginTop: 10 }}><span className="spinner" />Asking WordPress.org what Update would change…</p>}
-          {incoming?.error && <p className="selectable" style={{ color: "var(--red)", marginTop: 10 }}>{incoming.error}</p>}
-          {incoming?.changes && (incoming.changes.length === 0
-            ? <p className="muted" style={{ marginTop: 10 }}>Update changes no files in this working copy (the newer commits touch folders it doesn't check out).</p>
-            : <><p className="sub-head">Update brings these from WordPress.org</p><IncomingTable changes={incoming.changes} /></>)}
-          {showChanges && state && <><p className="sub-head">Changed here, not on WordPress.org</p><ChangesTable changes={state.changes} /></>}
-        </div>
-      )}
-      {wc.message && <div className="card" style={{ marginTop: 10 }}><p className="muted selectable">{wc.message}</p></div>}
-      {wc.conflictCard}
-      {wc.sheets}
-    </>
-  );
-}
-
-function IncomingTable({ changes }: { changes: IncomingChange[] }) {
-  return (
-    <table className="table" style={{ marginTop: 10 }}>
-      <thead><tr><th>Path</th><th>On the server</th></tr></thead>
-      <tbody>
-        {changes.slice(0, 200).map((c) => (
-          <tr key={c.path}>
-            <td className="mono selectable">{c.path}</td>
-            <td><span className={`st ${statusLetter[c.status] === "A" ? "A" : statusLetter[c.status] === "D" ? "D" : "M"}`}><i>{statusLetter[c.status] ?? "M"}</i>{c.status}</span>
-              {c.local && <span className="tag orange" style={{ marginLeft: 6 }} title="You changed this file too; Update merges the two and may report a conflict.">also changed here</span>}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
-
-function ServerStatus({ server }: { server?: ServerComparison & { checkedAt: number } }) {
-  if (!server) return <span className="progress-head"><span className="spinner" />Checking WordPress.org…</span>;
-  if (server.problem) return <span className="muted">Couldn't reach WordPress.org; nothing was changed.</span>;
-  if (server.behind) {
-    return <><span style={{ color: "var(--blue)" }}>↓ Newer changes on WordPress.org (r{server.serverRevision})</span>
-      <span className="muted" style={{ marginLeft: 6 }}>· Update brings them in</span></>;
-  }
-  if (server.localRevision == null) return <span className="muted">Last change on WordPress.org: r{server.serverRevision}</span>;
-  return <><span style={{ color: "var(--green)" }}>✓ Up to date with WordPress.org</span>
-    {server.serverRevision != null && <span className="muted" style={{ marginLeft: 6 }}>· last change r{server.serverRevision}</span>}</>;
 }
 
 function ProblemCard({ symbol, title, message, red, children }: { symbol: string; title: string; message: string; red?: boolean; children?: React.ReactNode }) {
@@ -455,55 +239,6 @@ function ConflictSheet({ product, conflicts, onClose, onResolved }: {
         {error && <p className="problem-text selectable">{error}</p>}
         <div className="actions"><button className="btn" onClick={onClose}>Cancel</button>
           <button className="btn blue" disabled={working} onClick={resolve}>{working ? "Resolving…" : "Resolve"}</button></div>
-      </div>
-    </div>
-  );
-}
-
-/** Research P1 #4: the files that differ between two versions; the full diff opens on Trac. */
-function CompareSheet({ product, from, to, onClose }: { product: Product; from: string; to: string; onClose: () => void }) {
-  const [changes, setChanges] = useState<VersionChange[]>();
-  const [error, setError] = useState<string>();
-  useEffect(() => {
-    let live = true;
-    productTabs.compareVersions(product.id, from, to).then((c) => live && setChanges(c), (e) => live && setError(errorText(e)));
-    return () => { live = false; };
-  }, [product.id, from, to]);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-  const trac = tracBase(product.svnRepositoryURL);
-  const path = (v: string) => encodeURIComponent(`/${trac?.slug}/${v === "trunk" ? "trunk" : `tags/${v}`}`);
-  const files = changes?.filter((c) => !c.isDirectory) ?? [];
-  return (
-    <div className="scrim" onClick={onClose}>
-      <div className="card sheet compare-sheet" onClick={(e) => e.stopPropagation()}>
-        <h3>{from} → {to}</h3>
-        {!changes && !error && <p className="progress-head"><span className="spinner" />Comparing on the server…</p>}
-        {error && <p className="selectable" style={{ color: "var(--red)" }}>{error}</p>}
-        {changes && (files.length === 0
-          ? <p className="muted">No file differences.</p>
-          : <>
-            <p className="muted">{files.length} file{files.length === 1 ? "" : "s"} differ.</p>
-            <div className="compare-list">
-              <table className="table">
-                <tbody>
-                  {files.slice(0, 500).map((c) => (
-                    <tr key={c.path}><td className="mono selectable">{c.path}</td>
-                      <td><span className={`st ${statusLetter[c.status] === "A" ? "A" : statusLetter[c.status] === "D" ? "D" : "M"}`}><i>{statusLetter[c.status] ?? "M"}</i>{c.status}</span></td></tr>
-                  ))}
-                </tbody>
-              </table>
-              {files.length > 500 && <p className="hint">… and {files.length - 500} more</p>}
-            </div>
-          </>)}
-        <div className="actions">
-          {trac && <button className="btn" onClick={() => openUrl(`${trac.host}/changeset?old_path=${path(from)}&new_path=${path(to)}`)}>Open Full Diff in Trac ↗</button>}
-          <span className="spacer" />
-          <button className="btn blue" autoFocus onClick={onClose}>Done</button>
-        </div>
       </div>
     </div>
   );

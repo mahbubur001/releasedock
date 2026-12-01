@@ -339,6 +339,162 @@ export const productTabs = {
   transcript: (productId: string, releaseId?: string) => invoke<TranscriptEntry[]>("transcript", { productId, releaseId }),
 };
 
+// MARK: Product menu
+
+export const productMenuApi = {
+  /** Backs up local changes, checks out again and moves the old working copy to the Trash. */
+  freshCheckout: (productId: string) => invoke<{ backup?: string | null; kept?: string | null }>("fresh_checkout", { productId }),
+  /** `radius-booking.1.0.24.zip`, or `radius-booking-trunk.zip`. */
+  zipName: (productId: string, version: string) => invoke<string>("version_zip_name", { productId, version }),
+  /** `svn export` of a released version (or "trunk") zipped to `destination`. */
+  downloadVersion: (productId: string, version: string, destination: string) =>
+    invoke<void>("download_version", { productId, version, destination }),
+  openInTerminal: (path: string) => invoke<void>("open_in_terminal", { path }),
+};
+
+/** The product's WordPress.org page, if its SVN repository is on WordPress.org. */
+export function directoryPage(svnUrl: string): string | undefined {
+  const m = /^https?:\/\/(plugins|themes)\.svn\.wordpress\.org\/([^/?#]+)/i.exec(svnUrl);
+  return m ? `https://wordpress.org/${m[1].toLowerCase()}/${m[2]}/` : undefined;
+}
+
+// MARK: Product screen v3
+
+/** A WordPress.org answer from ReleaseDock's cache (`problem` set when refreshing failed). */
+export interface Cached<T> {
+  data: T;
+  /** Milliseconds since 1970. */
+  fetchedAt: number;
+  problem?: string | null;
+}
+
+export interface DirectoryInfo {
+  name?: string | null;
+  version?: string | null;
+  tested?: string | null;
+  requires?: string | null;
+  requiresPhp?: string | null;
+  activeInstalls?: number | null;
+  downloaded?: number | null;
+  /** 0–100. */
+  rating?: number | null;
+  numRatings?: number | null;
+  /** One- to five-star counts. */
+  ratings: number[];
+  supportThreads?: number | null;
+  supportThreadsResolved?: number | null;
+  stableTag?: string | null;
+  lastUpdated?: string | null;
+  versions: string[];
+  previewLink?: string | null;
+}
+
+export interface DirectoryStats {
+  info?: DirectoryInfo | null;
+  /** Oldest first. */
+  downloads: { date: string; count: number }[];
+  summary?: { today: number; yesterday: number; lastWeek: number; allTime: number } | null;
+  /** By major.minor version, newest first, "other" last. Plugins only. */
+  versionShare: { version: string; percent: number }[];
+  currentWordpress?: string | null;
+}
+
+export interface FeedItem {
+  kind: "support" | "review";
+  title: string;
+  link: string;
+  author?: string | null;
+  /** Seconds since 1970. */
+  date?: number | null;
+  stars?: number | null;
+  replies?: number | null;
+}
+
+export interface ProductHealth {
+  release: ValidationResult[];
+  readme: ValidationResult[];
+  readmeFacts: { tested?: string | null; stableTag?: string | null; shortDescriptionLength?: number | null; tags: number; bytes?: number | null; changelog: string[] };
+  assets: ValidationResult[];
+  majorsBehind?: number | null;
+  currentWordpress?: string | null;
+}
+
+export interface TreeEntry {
+  path: string;
+  name: string;
+  depth: number;
+  dir: boolean;
+  size?: number | null;
+  /** Local status, e.g. "modified"; null when unchanged. */
+  status?: string | null;
+  revision?: number | null;
+  changesInside: boolean;
+}
+
+export const screenApi = {
+  directoryStats: (productId: string, refresh = false) => invoke<Cached<DirectoryStats>>("directory_stats", { productId, refresh }),
+  directoryFeed: (productId: string, refresh = false) => invoke<Cached<FeedItem[]>>("directory_feed", { productId, refresh }),
+  health: (productId: string) => invoke<ProductHealth>("product_health", { productId }),
+  commitsBetween: (productId: string, from: string, to: string) => invoke<ActivityEntry[]>("commits_between", { productId, from, to }),
+  /** What one commit changed in this product (unified diff text). */
+  commitDiff: (productId: string, revision: number) => invoke<string>("commit_diff", { productId, revision }),
+  tree: (productId: string) => invoke<{ exists: boolean; entries: TreeEntry[]; truncated: boolean }>("working_copy_tree", { productId }),
+  fileDiff: (productId: string, path: string) => invoke<string>("file_diff", { productId, path }),
+  /** Commits chosen trunk files without releasing; returns the revision. */
+  commitToTrunk: (productId: string, paths: string[], message: string) => invoke<number>("commit_to_trunk", { productId, paths, message }),
+  /** A data URL, or null when the image can't be read. */
+  fileImage: (productId: string, path: string, base: boolean) => invoke<string | null>("file_image", { productId, path, base }),
+};
+
+// MARK: Add Product v2
+
+export interface FoundProduct {
+  slug: string;
+  name: string;
+  productType: ProductType;
+  version?: string | null;
+  activeInstalls?: number | null;
+  /** https URL of the icon (plugins) or screenshot (themes). */
+  icon?: string | null;
+  /** Already in ReleaseDock. */
+  added: boolean;
+}
+
+export interface SetupSuggestion {
+  destination: string;
+  existingCheckout: boolean;
+  destinationBusy: boolean;
+  developmentFolder?: string | null;
+  developmentVersion?: string | null;
+  assetsFolder?: string | null;
+  buildCommand?: string | null;
+  github?: string | null;
+  username?: string | null;
+  passwordSaved: boolean;
+  releaseMode?: ReleaseMode | null;
+  alreadyAdded: boolean;
+}
+
+export interface IdentifiedPath {
+  kind: "workingCopy" | "development" | "zip" | "unknown";
+  slug?: string | null;
+  productType?: ProductType | null;
+  name?: string | null;
+  version?: string | null;
+  repositoryUrl?: string | null;
+  revision?: number | null;
+  message?: string | null;
+}
+
+export const addApi = {
+  search: (query: string) => invoke<FoundProduct[]>("directory_search", { query }),
+  author: (username: string) => invoke<FoundProduct[]>("directory_author", { username }),
+  account: () => invoke<{ username?: string | null; products: number; passwordSaved: boolean }>("account_guess"),
+  suggest: (slug: string, productType: ProductType, development?: string) =>
+    invoke<SetupSuggestion>("suggest_setup", { slug, productType, development }),
+  identify: (path: string) => invoke<IdentifiedPath>("identify_path", { path }),
+};
+
 // MARK: Settings
 
 /** The Swift app's `AppSettings` (key `app.settings`), shared by both apps. */
@@ -435,8 +591,9 @@ export type AddSource =
   | { kind: "existing"; repository: Repository; productType: ProductType; path: string };
 
 export const productsApi = {
-  /** Swift “Delete Product and History”: the working copy and manifests on disk are kept. */
-  delete: (productId: string) => invoke<void>("delete_product", { productId }),
+  /** Swift “Delete Product and History”: the working copy and manifests on disk are kept, unless
+   *  `trashWorkingCopy` moves the working copy to the Trash first. */
+  delete: (productId: string, trashWorkingCopy = false) => invoke<void>("delete_product", { productId, trashWorkingCopy }),
   /** Other products that use the same saved SVN password (same server and username). */
   sharingPassword: (productId: string) => invoke<string[]>("products_sharing_password", { productId }),
   removeStoredPassword: (productId: string) => invoke<void>("remove_stored_password", { productId }),

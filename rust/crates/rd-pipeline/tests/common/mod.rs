@@ -592,6 +592,15 @@ impl SvnServicing for FaultInjectingSvn {
     async fn vacuum(&self, path: &Path) -> Result<(), SvnError> {
         self.base.vacuum(path).await
     }
+    async fn info_recursive(&self, path: &Path) -> Result<Vec<(String, rd_svn::SvnInfo)>, SvnError> {
+        self.base.info_recursive(path).await
+    }
+    async fn cat_base(&self, path: &Path) -> Result<Vec<u8>, SvnError> {
+        self.base.cat_base(path).await
+    }
+    async fn diff_revision(&self, url: &str, revision: i64) -> Result<String, SvnError> {
+        self.base.diff_revision(url, revision).await
+    }
     async fn relocate(&self, path: &Path, to_url: &str) -> Result<(), SvnError> {
         self.base.relocate(path, to_url).await
     }

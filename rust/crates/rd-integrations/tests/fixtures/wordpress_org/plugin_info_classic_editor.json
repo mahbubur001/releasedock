@@ -1,0 +1,55 @@
+{
+ "name": "Classic Editor",
+ "slug": "classic-editor",
+ "version": "1.7.0",
+ "author": "<a href=\"https://profiles.wordpress.org/wordpressdotorg/\">WordPress.org</a>",
+ "author_profile": "https://profiles.wordpress.org/wordpressdotorg/",
+ "contributors": {},
+ "requires": "4.9",
+ "tested": "7.0.9",
+ "requires_php": "5.2.4",
+ "requires_plugins": [],
+ "rating": 98,
+ "ratings": {
+  "5": 1191,
+  "4": 28,
+  "3": 14,
+  "2": 3,
+  "1": 16
+ },
+ "num_ratings": 1252,
+ "support_url": "https://wordpress.org/support/plugin/classic-editor/",
+ "support_threads": 1,
+ "support_threads_resolved": 0,
+ "active_installs": 8000000,
+ "downloaded": 94699055,
+ "last_updated": "2026-05-28 1:51am GMT",
+ "added": "2017-10-24",
+ "homepage": "https://wordpress.org/plugins/classic-editor/",
+ "short_description": "Enables the previous &quot;classic&quot; editor and the old-style Edit Post screen with TinyMCE, Meta Boxes, etc. Supports all plugins that extend this screen.",
+ "download_link": "https://downloads.wordpress.org/plugin/classic-editor.1.7.0.zip",
+ "upgrade_notice": [],
+ "screenshots": {},
+ "tags": {},
+ "stable_tag": "1.7.0",
+ "versions": {
+  "1.6.6": "https://downloads.wordpress.org/plugin/classic-editor.1.6.6.zip",
+  "1.6.7": "https://downloads.wordpress.org/plugin/classic-editor.1.6.7.zip",
+  "1.7.0": "https://downloads.wordpress.org/plugin/classic-editor.1.7.0.zip",
+  "trunk": "https://downloads.wordpress.org/plugin/classic-editor.zip"
+ },
+ "business_model": "community",
+ "repository_url": "https://github.com/wordpress/classic-editor",
+ "commercial_support_url": "",
+ "guideline_labels": [],
+ "donate_link": "",
+ "banners": {
+  "low": "https://ps.w.org/classic-editor/assets/banner-772x250.png?rev=1998676",
+  "high": "https://ps.w.org/classic-editor/assets/banner-1544x500.png?rev=1998671"
+ },
+ "icons": {
+  "1x": "https://ps.w.org/classic-editor/assets/icon-128x128.png?rev=1998671",
+  "2x": "https://ps.w.org/classic-editor/assets/icon-256x256.png?rev=1998671"
+ },
+ "preview_link": "https://wordpress.org/plugins/classic-editor/?preview=1"
+}

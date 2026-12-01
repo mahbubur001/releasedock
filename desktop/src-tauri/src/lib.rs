@@ -2,8 +2,11 @@
 //! logic lives in the `rd-*` crates in `rust/`; this layer only opens the shared state and
 //! turns results into JSON for the UI.
 
+mod add_product;
 mod commands;
 mod notifications;
+mod product_menu;
+mod product_screen;
 mod product_tabs;
 mod products;
 mod release;
@@ -20,6 +23,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(match updates::public_key() {
             Some(key) => tauri_plugin_updater::Builder::new().pubkey(key).build(),
@@ -85,6 +89,24 @@ pub fn run() {
             product_tabs::incoming_changes,
             product_tabs::compare_versions,
             product_tabs::vacuum_working_copy,
+            product_menu::fresh_checkout,
+            product_menu::version_zip_name,
+            product_menu::download_version,
+            product_menu::open_in_terminal,
+            add_product::directory_search,
+            add_product::directory_author,
+            add_product::account_guess,
+            add_product::suggest_setup,
+            add_product::identify_path,
+            product_screen::directory_stats,
+            product_screen::directory_feed,
+            product_screen::product_health,
+            product_screen::commits_between,
+            product_screen::commit_diff,
+            product_screen::commit_to_trunk,
+            product_screen::working_copy_tree,
+            product_screen::file_diff,
+            product_screen::file_image,
             commands::reveal_path,
             products::delete_product,
             products::has_stored_password,

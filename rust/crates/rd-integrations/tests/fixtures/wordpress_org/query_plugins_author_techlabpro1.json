@@ -1,0 +1,108 @@
+{
+ "info": {
+  "page": 1,
+  "pages": 1,
+  "results": 15
+ },
+ "plugins": [
+  {
+   "name": "Classified Listing \u2013 AI-Powered Business Directory &amp; Classified Ads",
+   "slug": "classified-listing",
+   "version": "6.3.1",
+   "author": "<a href=\"https://profiles.wordpress.org/techlabpro1/\">RadiusTheme</a>",
+   "author_profile": "https://profiles.wordpress.org/techlabpro1/",
+   "requires": "6.0",
+   "tested": "7.1.5",
+   "requires_php": "7.4",
+   "rating": 96,
+   "num_ratings": 138,
+   "support_threads": 4,
+   "support_threads_resolved": 4,
+   "active_installs": 8000,
+   "downloaded": 722916,
+   "last_updated": "2026-11-24 9:57am GMT",
+   "added": "2018-08-29",
+   "homepage": "https://radiustheme.com/demo/wordpress/classified",
+   "download_link": "https://downloads.wordpress.org/plugin/classified-listing.6.3.1.zip",
+   "donate_link": "",
+   "icons": {
+    "1x": "https://ps.w.org/classified-listing/assets/icon-128x128.gif?rev=3004059",
+    "2x": "https://ps.w.org/classified-listing/assets/icon-256x256.gif?rev=3004059"
+   }
+  },
+  {
+   "name": "Classified Listing Toolkits",
+   "slug": "classified-listing-toolkits",
+   "version": "1.4.1",
+   "author": "<a href=\"https://profiles.wordpress.org/techlabpro1/\">RadiusTheme</a>",
+   "author_profile": "https://profiles.wordpress.org/techlabpro1/",
+   "requires": "6.0",
+   "tested": "7.1.5",
+   "requires_php": "7.4",
+   "rating": 0,
+   "num_ratings": 0,
+   "support_threads": 0,
+   "support_threads_resolved": 0,
+   "active_installs": 4000,
+   "downloaded": 45867,
+   "last_updated": "2026-11-24 10:22am GMT",
+   "added": "2025-05-08",
+   "homepage": "https://wordpress.org/plugins/classified-listing-toolkits/",
+   "download_link": "https://downloads.wordpress.org/plugin/classified-listing-toolkits.1.4.1.zip",
+   "donate_link": "",
+   "icons": {
+    "1x": "https://ps.w.org/classified-listing-toolkits/assets/icon-128x128.png?rev=3300669",
+    "2x": "https://ps.w.org/classified-listing-toolkits/assets/icon-256x256.png?rev=3300669"
+   }
+  },
+  {
+   "name": "Food Menu &#8211; Restaurant Menu &amp; Online Ordering for WooCommerce",
+   "slug": "tlp-food-menu",
+   "version": "6.0.9",
+   "author": "<a href=\"https://profiles.wordpress.org/techlabpro1/\">RadiusTheme</a>",
+   "author_profile": "https://profiles.wordpress.org/techlabpro1/",
+   "requires": "6.0",
+   "tested": "7.1.5",
+   "requires_php": "7.4",
+   "rating": 100,
+   "num_ratings": 24,
+   "support_threads": 1,
+   "support_threads_resolved": 1,
+   "active_installs": 2000,
+   "downloaded": 138364,
+   "last_updated": "2026-11-11 7:37am GMT",
+   "added": "2015-10-01",
+   "homepage": "http://demo.radiustheme.com/wordpress/plugins/food-menu/",
+   "download_link": "https://downloads.wordpress.org/plugin/tlp-food-menu.6.0.9.zip",
+   "donate_link": "",
+   "icons": {
+    "1x": "https://ps.w.org/tlp-food-menu/assets/icon-128x128.gif?rev=3075569",
+    "2x": "https://ps.w.org/tlp-food-menu/assets/icon-256x256.gif?rev=3075569"
+   }
+  },
+  {
+   "name": "Logo Slider",
+   "slug": "rt-wp-logo-slider",
+   "version": "1.1.6",
+   "author": "<a href=\"https://profiles.wordpress.org/techlabpro1/\">RadiusTheme</a>",
+   "author_profile": "https://profiles.wordpress.org/techlabpro1/",
+   "requires": "4.5",
+   "tested": "6.3.15",
+   "requires_php": false,
+   "rating": 0,
+   "num_ratings": 0,
+   "support_threads": 0,
+   "support_threads_resolved": 0,
+   "active_installs": 30,
+   "downloaded": 3414,
+   "last_updated": "2024-12-24 4:04am GMT",
+   "added": "2017-09-22",
+   "homepage": "http://demo.radiustheme.com/wordpress/plugins/logo-slider/",
+   "download_link": "https://downloads.wordpress.org/plugin/rt-wp-logo-slider.1.1.6.zip",
+   "donate_link": "",
+   "icons": {
+    "1x": "https://ps.w.org/rt-wp-logo-slider/assets/icon-128x128.png?rev=1734208"
+   }
+  }
+ ]
+}

@@ -1,0 +1,86 @@
+/* Add Product v2 (design-preview/add-product-v2.html), scoped under .ap2. Generated from the preview's CSS. */
+.ap2.sheet { width: 720px; max-width: calc(100vw - 80px); height: min(690px, calc(100vh - 80px)); background: var(--card); border-radius: 14px; box-shadow: var(--window-shadow); display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+.ap2 .btn.sm { font-size: 12px; padding: 2px 9px; }
+.ap2 .sheet-head { padding: 16px 20px 10px; display: flex; align-items: center; gap: 10px; }
+.ap2 .sheet-head h2 { font-size: 15px; font-weight: 650; }
+.ap2 .steps { margin-left: auto; display: flex; gap: 6px; font-size: 11.5px; color: var(--label-3); }
+.ap2 .steps span.on { color: var(--label); font-weight: 600; }
+.ap2 .steps span.done { color: var(--green); }
+.ap2 .seg { display: flex; background: var(--fill); border-radius: 8px; padding: 2px; box-shadow: inset 0 0 0 .5px var(--separator); margin: 0 20px; }
+.ap2 .seg button { flex: 1; border: 0; background: transparent; padding: 4px 10px; border-radius: 6px; font-size: 12.5px; color: var(--label-2); }
+.ap2 .seg button:hover:not(.on) { color: var(--label); background: var(--hover); }
+.ap2 .seg button.on { background: var(--control); color: var(--label); box-shadow: var(--control-ring); }
+.ap2 .sheet-body { flex: 1; overflow: auto; padding: 14px 20px; }
+.ap2 .sheet-foot { display: flex; align-items: center; gap: 8px; padding: 12px 20px; border-top: .5px solid var(--separator); }
+.ap2 .btn { border: 0; border-radius: 6px; padding: 4px 12px; background: var(--control); box-shadow: var(--control-ring); font-size: 13px; transition: transform 120ms ease, filter 120ms ease; white-space: nowrap; }
+.ap2 .btn:hover:not(:disabled) { filter: brightness(1.08); }
+.ap2 .btn:active:not(:disabled) { transform: scale(.97); }
+.ap2 .btn:disabled { opacity: .45; }
+.ap2 .btn.blue { background: var(--blue); color: #fff; box-shadow: none; }
+.ap2 .btn.sm { font-size: 12px; padding: 2px 9px; }
+.ap2 .link { border: 0; background: none; padding: 0; color: var(--blue); font-size: 12.5px; }
+.ap2 .link:hover { text-decoration: underline; }
+.ap2 .muted { color: var(--label-2); }
+.ap2 .faint { color: var(--label-3); }
+.ap2 .spacer { flex: 1; }
+.ap2 .search { display: flex; align-items: center; gap: 8px; background: var(--control); box-shadow: var(--control-ring), 0 0 0 3px color-mix(in srgb, var(--blue) 30%, transparent); border-radius: 9px; padding: 8px 12px; font-size: 14px; }
+.ap2 .search input { flex: 1; border: 0; outline: 0; background: transparent; font: inherit; color: var(--label); }
+.ap2 .search svg { width: 16px; height: 16px; color: var(--label-2); }
+.ap2 .hint { font-size: 11.5px; color: var(--label-2); margin: 7px 2px 12px; }
+.ap2 .list { background: var(--card); border-radius: 10px; box-shadow: var(--card-ring); overflow: hidden; }
+.ap2 .item { display: flex; align-items: center; gap: 11px; padding: 9px 12px; border-top: .5px solid var(--separator); transition: background-color 120ms ease; }
+.ap2 .item:first-child { border-top: 0; }
+.ap2 .item:hover { background: var(--hover); }
+.ap2 .item.sel { background: color-mix(in srgb, var(--blue) 12%, transparent); }
+.ap2 .item img, .ap2 .item .ph { width: 38px; height: 38px; border-radius: 9px; flex: none; background: var(--fill-2); object-fit: cover; box-shadow: 0 0 0 .5px var(--separator); }
+.ap2 .item .n { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ap2 .item .s { font-size: 11.5px; color: var(--label-2); }
+.ap2 .item .r { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
+.ap2 .item input[type=checkbox] { width: 15px; height: 15px; accent-color: var(--blue); }
+.ap2 .item.added { opacity: .55; }
+.ap2 .tag { display: inline-flex; align-items: center; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; white-space: nowrap; }
+.ap2 .tag.green { background: color-mix(in srgb, var(--green) 16%, transparent); color: var(--green); }
+.ap2 .tag.gray { background: var(--fill-2); color: var(--label-2); }
+.ap2 .tag.blue { background: color-mix(in srgb, var(--blue) 16%, transparent); color: var(--blue); }
+.ap2 .tag.orange { background: color-mix(in srgb, var(--orange) 16%, transparent); color: var(--orange); }
+.ap2 .field { border: 0; border-radius: 6px; background: var(--control); box-shadow: var(--control-ring); padding: 4px 8px; font: inherit; font-size: 12.5px; color: var(--label); outline: 0; }
+.ap2 .field:focus { box-shadow: var(--control-ring), 0 0 0 3px color-mix(in srgb, var(--blue) 35%, transparent); }
+.ap2 .drop { border: 1.5px dashed var(--label-3); border-radius: 12px; padding: 32px 20px; text-align: center; transition: border-color 150ms ease, background-color 150ms ease; }
+.ap2 .drop.over { border-color: var(--blue); background: color-mix(in srgb, var(--blue) 8%, transparent); }
+.ap2 .drop svg { width: 34px; height: 34px; color: var(--label-2); margin-bottom: 8px; }
+.ap2 .detect { margin-top: 14px; }
+.ap2 .setup { display: flex; flex-direction: column; gap: 10px; }
+.ap2 .srow { display: grid; grid-template-columns: 22px 150px 1fr auto; gap: 10px; align-items: center; padding: 10px 12px; background: var(--card); border-radius: 10px; box-shadow: var(--card-ring); }
+.ap2 .srow .ok { color: var(--green); }
+.ap2 .srow .need { color: var(--orange); }
+.ap2 .srow .opt { color: var(--label-3); }
+.ap2 .srow svg { width: 16px; height: 16px; }
+.ap2 .srow .k { font-weight: 600; font-size: 12.5px; }
+.ap2 .srow .v { min-width: 0; font-size: 12.5px; }
+.ap2 .srow .v .sub { font-size: 11.5px; color: var(--label-2); }
+.ap2 .hero { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
+.ap2 .hero img { width: 48px; height: 48px; border-radius: 11px; }
+.ap2 .hero h3 { font-size: 15px; }
+.ap2 .hero .s { color: var(--label-2); font-size: 12px; }
+.ap2 table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.ap2 th { text-align: left; font-weight: 500; color: var(--label-2); font-size: 11.5px; padding: 6px 10px; border-bottom: .5px solid var(--separator); }
+.ap2 td { padding: 8px 10px; border-bottom: .5px solid var(--separator); white-space: nowrap; }
+.ap2 tr:hover td { background: var(--hover); }
+.ap2 .prog { display: flex; flex-direction: column; gap: 8px; }
+.ap2 .pitem { display: grid; grid-template-columns: 38px 1fr 160px; gap: 11px; align-items: center; padding: 10px 12px; background: var(--card); border-radius: 10px; box-shadow: var(--card-ring); }
+.ap2 .pitem img { width: 38px; height: 38px; border-radius: 9px; }
+.ap2 .bar { height: 5px; border-radius: 3px; background: var(--fill-2); overflow: hidden; }
+.ap2 .bar i { display: block; height: 100%; background: var(--blue); border-radius: 3px; transition: width 400ms var(--ease-out); }
+.ap2 .bar.done i { background: var(--green); }
+.ap2 .spinner { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--fill-2); border-top-color: var(--blue); animation: ap2-spin .8s linear infinite; display: inline-block; vertical-align: -2px; }
+@keyframes ap2-spin { to { transform: rotate(360deg); } }
+.ap2 .banner { display: flex; gap: 10px; align-items: center; padding: 9px 12px; border-radius: 10px; font-size: 12.5px; margin-bottom: 12px; background: color-mix(in srgb, var(--blue) 10%, transparent); box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--blue) 35%, transparent); }
+.ap2 .banner.orange { background: color-mix(in srgb, var(--orange) 11%, transparent); box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--orange) 35%, transparent); }
+.ap2 .empty-main { height: 100%; display: grid; place-items: center; text-align: center; }
+.ap2 .empty-main .box { width: 460px; }
+.ap2 .empty-main h2 { font-size: 18px; margin: 10px 0 6px; }
+/* Undo older app styles that share these class names. */
+.ap2 .steps { width: auto; flex: none; border: 0; padding: 0; }
+.ap2 .search { width: auto; white-space: normal; overflow: visible; color: var(--label); font-size: 14px; background: var(--control); }
+.ap2 .search svg { width: 16px; height: 16px; }
+.ap2 .item img { box-shadow: 0 0 0 .5px var(--separator); object-fit: cover; flex: none; }

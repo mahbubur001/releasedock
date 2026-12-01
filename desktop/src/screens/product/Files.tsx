@@ -1,0 +1,326 @@
+// The product's Files tab (design-preview/product-screen-v3.html): the working copy as a tree or as its changes, with
+// filters, what's new on the server, a diff or image compare for the selected file, readme and asset checks, and the
+// working-copy actions. Actions run through `useWorkingCopy`, so confirmations, backups and conflicts work as before.
+import { useEffect, useMemo, useState } from "react";
+import { api, errorText, IncomingChange, needsCredentials, Product, productTabs, screenApi, TreeEntry, ValidationResult } from "../../api";
+import { useWorkingCopy } from "../ProductTabs";
+import { DiffView, parseDiff } from "./DiffView";
+import { Blank, Ic, Skel, useAsync } from "./shared";
+
+type Scope = "changes" | "all";
+type Chip = "" | "changed" | "unversioned" | "conflicted" | "missing" | "server";
+
+const LETTER: Record<string, string> = { modified: "M", added: "A", deleted: "D", replaced: "R", unversioned: "U", missing: "!", conflicted: "C", obstructed: "!", incomplete: "!" };
+const LABEL: Record<string, string> = { modified: "Modified", added: "Added", deleted: "Deleted", replaced: "Replaced", unversioned: "Unversioned", missing: "Missing", conflicted: "Conflict", obstructed: "Obstructed", ignored: "Ignored" };
+const IMAGE = /\.(png|jpe?g|gif|svg|webp)$/i;
+const IS_MAC = /Mac/.test(navigator.platform || navigator.userAgent);
+const CHANGED = ["modified", "added", "deleted", "replaced"];
+
+function kb(bytes?: number | null) {
+  if (bytes == null) return "";
+  return bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+export function FilesTabV3({ product, onChanged, onEdit }: { product: Product; onChanged: () => void; onEdit?: () => void }) {
+  const [incoming, setIncoming] = useState<{ loading?: boolean; changes?: IncomingChange[]; error?: string }>();
+  const checkServer = () => {
+    setIncoming({ loading: true });
+    productTabs.incoming(product.id).then((changes) => setIncoming({ changes }), (e) => setIncoming({ error: String(e?.message ?? e) }));
+  };
+  const [chip, setChip] = useState<Chip>("");
+  // The product menu's "Show Incoming Changes…" lands here: ask the server and show what it would bring.
+  const wc = useWorkingCopy(product, onChanged, onEdit, () => { checkServer(); setChip("server"); });
+  const stateKey = `${wc.state?.revision ?? ""}:${wc.state?.changes.map((c) => c.path + c.status).join(",") ?? ""}`;
+  const tree = useAsync(() => screenApi.tree(product.id), `${product.id}:${stateKey}`);
+  const health = useAsync(() => screenApi.health(product.id), `${product.id}:${stateKey}`);
+  const [scope, setScope] = useState<Scope>("all");
+  const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState<string>();
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set(["tags"]));
+  // On first load, sub-folders start closed unless something inside them changed.
+  const [opened, setOpened] = useState(false);
+  const [committing, setCommitting] = useState(false);
+  useEffect(() => {
+    if (opened || !tree.data) return;
+    setOpened(true);
+    setCollapsed(new Set(["tags", ...tree.data.entries.filter((e) => e.dir && e.depth >= 1 && !e.changesInside).map((e) => e.path)]));
+  }, [tree.data, opened]);
+
+  const changes = wc.state?.changes ?? [];
+  const statusOf = useMemo(() => new Map(changes.map((c) => [c.path.replace(/\\/g, "/"), c])), [changes]);
+  const serverOf = useMemo(() => new Map((incoming?.changes ?? []).map((c) => [c.path.replace(/\\/g, "/"), c])), [incoming]);
+  const counts = {
+    changed: changes.filter((c) => CHANGED.includes(c.status) && !c.isConflict).length,
+    unversioned: changes.filter((c) => c.status === "unversioned").length,
+    conflicted: changes.filter((c) => c.isConflict || c.isTreeConflict).length,
+    missing: changes.filter((c) => c.status === "missing").length,
+    server: incoming?.changes?.length,
+  };
+  const chipMatches = (path: string) => {
+    const c = statusOf.get(path);
+    if (chip === "changed") return !!c && CHANGED.includes(c.status) && !c.isConflict;
+    if (chip === "unversioned") return c?.status === "unversioned";
+    if (chip === "conflicted") return !!c && (c.isConflict || c.isTreeConflict);
+    if (chip === "missing") return c?.status === "missing";
+    if (chip === "server") return serverOf.has(path);
+    return true;
+  };
+  const q = query.trim().toLowerCase();
+
+  // Rows: the tree (folders collapsible), or a flat list when showing changes or filtering.
+  const entries = tree.data?.entries ?? [];
+  const flat = scope === "changes" || !!chip || !!q;
+  const rows: TreeEntry[] = useMemo(() => {
+    if (flat) {
+      const changedPaths = new Set([...statusOf.keys(), ...serverOf.keys()]);
+      const base: TreeEntry[] = scope === "changes" && !chip
+        ? [...changedPaths].map((path) => entries.find((e) => e.path === path) ?? { path, name: path.split("/").pop() ?? path, depth: 0, dir: false, status: statusOf.get(path)?.status ?? null, changesInside: false })
+        : entries.filter((e) => !e.dir);
+      return base.filter((e) => chipMatches(e.path) && (!q || e.path.toLowerCase().includes(q))).sort((a, b) => a.path.localeCompare(b.path));
+    }
+    const hidden = (path: string) => [...collapsed].some((c) => path.startsWith(c + "/"));
+    return entries.filter((e) => !hidden(e.path));
+  }, [entries, flat, scope, chip, q, collapsed, statusOf, serverOf]);
+
+  const current = rows.find((r) => r.path === selected) ?? rows.find((r) => !r.dir && (statusOf.has(r.path) || serverOf.has(r.path)));
+  const toggle = (path: string) => setCollapsed((c) => { const n = new Set(c); if (n.has(path)) n.delete(path); else n.add(path); return n; });
+  const reveal = (path: string) => api.reveal(`${product.workingCopyPath}/${path}`).catch(() => {});
+  const busy = wc.busy;
+
+  if (!wc.state && !wc.loadError) return <div className="pv3"><div className="pad">{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <Skel key={i} w="100%" h={14} mt={12} />)}</div></div>;
+  if (wc.state && !wc.state.exists) {
+    return (
+      <div className="pv3">
+        {wc.problem && <div className="pad">{wc.problem}</div>}
+        <Blank icon="folder" title="Not checked out yet" text="ReleaseDock keeps a working copy with trunk in full and the tag list only. It's needed before the first release."
+          action={<button className="btn blue" disabled={!!busy} onClick={wc.update}>{busy ? `${busy}…` : "Check Out"}</button>} />
+        {wc.message && <p className="muted selectable" style={{ textAlign: "center" }}>{wc.message}</p>}
+        {wc.sheets}
+      </div>
+    );
+  }
+
+  return (
+    <div className="pv3" style={{ height: "100%" }}><div className="split">
+      <div className="list" style={{ display: "flex", flexDirection: "column" }}>
+        <div className="files-head">
+          <div className="row-flex">
+            <div className="toggle2">{([["changes", "Changes"], ["all", "All Files"]] as [Scope, string][]).map(([k, l]) => <button key={k} className={scope === k ? "on" : ""} onClick={() => setScope(k)}>{l}</button>)}</div>
+            <label className="search" style={{ width: 220 }}><Ic name="search" className="" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Filter by name" /></label>
+            <span className="spacer" />
+            <span className="muted" style={{ fontSize: 11.5 }}>{tree.data?.truncated ? "Showing the first 5,000 items" : flat ? `${rows.length} file${rows.length === 1 ? "" : "s"}` : "trunk, assets and the tag list"}</span>
+          </div>
+          <div className="row-flex">
+            {([["changed", "Changed", counts.changed], ["unversioned", "Unversioned", counts.unversioned], ["conflicted", "Conflicted", counts.conflicted], ["missing", "Missing", counts.missing]] as [Chip, string, number][]).map(([k, l, n]) => (
+              <button key={k} className={`chip ${chip === k ? "on" : ""}`} style={n === 0 && chip !== k ? { opacity: .55 } : undefined} onClick={() => setChip(chip === k ? "" : k)}>{l} <span className="n">{n}</span></button>
+            ))}
+            <button className={`chip ${chip === "server" ? "on" : ""}`} title="Asks WordPress.org what Update would bring (svn status --show-updates)"
+              onClick={() => { if (!incoming?.changes && !incoming?.loading) checkServer(); setChip(chip === "server" ? "" : "server"); }}>
+              New on server {incoming?.loading ? <span className="spinner" /> : counts.server != null ? <span className="n">{counts.server}</span> : <span className="n">?</span>}</button>
+          </div>
+        </div>
+        {wc.problem && <div style={{ padding: "10px 18px 0" }}>{wc.problem}</div>}
+        {incoming?.error && chip === "server" && <div className="banner red" style={{ margin: "10px 18px 0" }}><Ic name="cloud" /><span className="selectable">{incoming.error}</span></div>}
+        {wc.conflictCard && <div style={{ padding: "10px 18px 0" }}>{wc.conflictCard}</div>}
+        <div style={{ flex: 1, overflow: "auto" }}>
+          {tree.error ? <div className="pad"><div className="card problem"><p className="selectable">{tree.error}</p></div></div> : (
+            <table className="table ftable">
+              <thead><tr><th>Name</th><th>Here</th><th>On server</th><th className="opt">Revision</th><th className="opt">Size</th><th /></tr></thead>
+              <tbody>
+                {rows.map((e) => {
+                  const local = statusOf.get(e.path);
+                  const remote = serverOf.get(e.path);
+                  const status = local ? (local.isConflict || local.isTreeConflict ? "conflicted" : local.status) : e.status ?? undefined;
+                  const letter = status ? LETTER[status] ?? "M" : undefined;
+                  return (
+                    <tr key={e.path} className={current?.path === e.path ? "sel" : ""}
+                      onClick={() => (e.dir && !flat ? toggle(e.path) : setSelected(e.path))}
+                      onDoubleClick={() => { if (status === "conflicted") wc.resolve(); else if (!e.dir) reveal(e.path); }}>
+                      <td className="name" style={{ paddingLeft: 10 + (flat ? 0 : e.depth * 18) }}>
+                        <span className="tw">{e.dir && !flat ? (collapsed.has(e.path) ? "▸" : "▾") : ""}</span>
+                        <Ic name={e.dir ? "folder" : IMAGE.test(e.name) ? "image" : "file"} className={`ficon ${e.dir ? "folder" : ""}`} />
+                        <span style={status === "unversioned" ? { fontStyle: "italic" } : undefined}>{flat ? e.path : e.name}</span>
+                        {e.dir && e.changesInside && <span className="cdot" title="Contains local changes" />}
+                        {!flat && e.depth === 1 && e.path.startsWith("tags/") ? null : null}
+                      </td>
+                      <td>{letter && <span className={`st ${letter === "U" ? "U" : letter === "!" ? "C" : letter}`}><i>{letter}</i>{LABEL[status!] ?? status}</span>}</td>
+                      <td>{remote && <span className="st S" title={remote.local ? "You changed this file too; Update merges the two and may report a conflict." : undefined}><i>↓</i>{LABEL[remote.status] ?? remote.status}{remote.local ? " · also here" : ""}</span>}</td>
+                      <td className="num muted opt">{e.revision ? `r${e.revision}` : ""}</td>
+                      <td className="num muted opt">{kb(e.size)}</td>
+                      <td>{!e.dir && <div className="row-acts">
+                        <button className="link" onClick={(ev) => { ev.stopPropagation(); reveal(e.path); }}>{IS_MAC ? "Reveal" : "Show"}</button>
+                      </div>}</td>
+                    </tr>
+                  );
+                })}
+                {rows.length === 0 && <tr><td colSpan={6} className="muted" style={{ textAlign: "center", padding: 24 }}>{scope === "changes" && !chip ? "No local changes." : "Nothing matches."}</td></tr>}
+              </tbody>
+            </table>
+          )}
+          {health.data && product.type === "plugin" && <Lint readme={health.data.readme} facts={health.data.readmeFacts} assets={health.data.assets} behind={health.data.majorsBehind} current={health.data.currentWordpress} />}
+        </div>
+        <div className="wc-bar">
+          <span className="muted ell">{product.workingCopyPath.replace(/^\/Users\/[^/]+/, "~")}{wc.state?.revision ? ` · r${wc.state.revision}` : ""} · {changes.length ? `${changes.length} local change${changes.length === 1 ? "" : "s"}` : "clean"}</span>
+          <span className="acts">
+            {busy ? <span className="muted"><span className="spinner" /> {busy}…</span> : <>
+              <button className="btn sm" title="svn update: bring the working copy to the latest WordPress.org revision. Local changes are kept; collisions become conflicts." onClick={wc.update}>Update</button>
+              <button className="btn sm" title="svn cleanup: release the lock an interrupted svn command left" onClick={wc.cleanUp}>Clean Up</button>
+              <button className="btn sm" title="svn cleanup --vacuum-pristines: removes stored copies of file versions nothing uses any more. Your files don't change." onClick={wc.vacuum}>Free Up Disk Space</button>
+              {product.type === "plugin" && <button className="btn sm" disabled={!changes.some((c) => c.path.startsWith("trunk/") && !c.isConflict)}
+                title="Commit work in progress to trunk without releasing it. Sites keep getting the Stable tag." onClick={() => setCommitting(true)}>Commit to Trunk…</button>}
+              <button className="btn sm danger" disabled={changes.length === 0} title={changes.length === 0 ? "There are no local changes" : "Discard local changes and match the server. Everything changed is backed up first."} onClick={wc.askRevert}>Revert All…</button>
+            </>}
+          </span>
+        </div>
+        {wc.message && <div className="banner blue" style={{ margin: "0 18px 10px" }}><span className="selectable">{wc.message}</span></div>}
+      </div>
+      <div className="detail" style={{ padding: "16px 18px" }}>
+        {current && !current.dir
+          ? <FileDetail product={product} entry={current} status={statusOf.get(current.path)?.status} onReveal={() => reveal(current.path)} />
+          : <div className="blank"><p className="muted">Select a file to see its changes.</p></div>}
+      </div>
+      {wc.sheets}
+      {committing && (
+        <CommitToTrunkSheet product={product} stable={health.data?.readmeFacts.stableTag ?? undefined}
+          files={changes.filter((c) => c.path.startsWith("trunk/") && !c.isConflict && !c.isTreeConflict).map((c) => ({ path: c.path, status: c.status }))}
+          onClose={() => setCommitting(false)} onEdit={onEdit}
+          onDone={() => { setCommitting(false); wc.load(); onChanged(); }} />
+      )}
+    </div></div>
+  );
+}
+
+function CommitToTrunkSheet({ product, stable, files, onClose, onDone, onEdit }: {
+  product: Product; stable?: string; files: { path: string; status: string }[];
+  onClose: () => void; onDone: () => void; onEdit?: () => void;
+}) {
+  const [chosen, setChosen] = useState<Set<string>>(new Set(files.map((f) => f.path)));
+  const [message, setMessage] = useState("");
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState<{ text: string; credentials: boolean }>();
+  const [done, setDone] = useState<number>();
+  const toggle = (path: string) => setChosen((c) => { const n = new Set(c); if (n.has(path)) n.delete(path); else n.add(path); return n; });
+  const commit = async () => {
+    setWorking(true); setError(undefined);
+    try { setDone(await screenApi.commitToTrunk(product.id, [...chosen], message)); }
+    catch (e) { setError({ text: errorText(e), credentials: needsCredentials(e) }); }
+    finally { setWorking(false); }
+  };
+  if (done != null) {
+    return (
+      <div className="scrim" onClick={onDone}><div className="card sheet" onClick={(e) => e.stopPropagation()}>
+        <h3>Committed r{done} to trunk</h3>
+        <p className="muted">Nothing was released: sites keep getting {stable ?? "the Stable tag"}.</p>
+        <div className="actions"><button className="btn blue" onClick={onDone}>Done</button></div>
+      </div></div>
+    );
+  }
+  return (
+    <div className="scrim" onClick={() => !working && onClose()}>
+      <div className="card sheet" style={{ width: 560 }} onClick={(e) => e.stopPropagation()}>
+        <h3>Commit to trunk without releasing</h3>
+        <p className="muted">The chosen files go to trunk on WordPress.org. Sites keep getting {stable ? `the Stable tag ${stable}` : "the Stable tag"} until you release a new version.</p>
+        <div className="files-list" style={{ margin: "12px 0", maxHeight: 220, overflow: "auto" }}>
+          {files.map((f) => (
+            <label key={f.path} className="f" style={{ cursor: "default" }}>
+              <input type="checkbox" checked={chosen.has(f.path)} onChange={() => toggle(f.path)} />
+              <span className={`st ${LETTER[f.status] === "U" ? "U" : LETTER[f.status] ?? "M"}`}><i>{LETTER[f.status] ?? "M"}</i></span>
+              <span className="ell">{f.path}</span><span className="ln muted">{LABEL[f.status] ?? f.status}</span>
+            </label>
+          ))}
+        </div>
+        <textarea className="field" rows={3} style={{ width: "100%", resize: "vertical" }} placeholder="Commit message, e.g. Work in progress: booking holds" value={message} onChange={(e) => setMessage(e.target.value)} />
+        {error && <p className="selectable" style={{ color: "var(--red)", marginTop: 8 }}>{error.text}{error.credentials && onEdit && <> <button className="link" onClick={onEdit}>Save the SVN password…</button></>}</p>}
+        <div className="actions">
+          <button className="btn" disabled={working} onClick={onClose}>Cancel</button>
+          <button className="btn blue" disabled={working || chosen.size === 0 || !message.trim()} onClick={commit}>{working ? "Committing…" : `Commit ${chosen.size} File${chosen.size === 1 ? "" : "s"}`}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function FileDetail({ product, entry, status, onReveal }: { product: Product; entry: TreeEntry; status?: string; onReveal: () => void }) {
+  const isImage = IMAGE.test(entry.name);
+  const [split, setSplit] = useState(false);
+  const diff = useAsync(() => (status && !isImage && status !== "unversioned" ? screenApi.fileDiff(product.id, entry.path) : Promise.resolve("")), `${product.id}:${entry.path}:${status ?? ""}`);
+  const file = useMemo(() => parseDiff(diff.data ?? "")[0], [diff.data]);
+  const letter = status ? LETTER[status] ?? "M" : undefined;
+  return (
+    <>
+      <div className="row-flex">
+        {letter && <span className={`st ${letter === "U" ? "U" : letter}`}><i>{letter}</i></span>}
+        <b className="mono ell" style={{ fontSize: 12 }}>{entry.path}</b><span className="spacer" />
+        {!isImage && file && <div className="toggle2"><button className={!split ? "on" : ""} onClick={() => setSplit(false)}>Inline</button><button className={split ? "on" : ""} onClick={() => setSplit(true)}>Split</button></div>}
+      </div>
+      <div className="muted" style={{ fontSize: 11.5, marginTop: 3 }}>{entry.revision ? `Last changed in r${entry.revision}` : status === "unversioned" ? "Not in SVN yet" : ""}{entry.size != null ? ` · ${kb(entry.size)}` : ""}</div>
+      {isImage ? <ImageCompare product={product} path={entry.path} changed={!!status && status !== "unversioned" && status !== "added"} />
+        : !status ? <p className="muted" style={{ marginTop: 12 }}>No local changes.</p>
+        : status === "unversioned" ? <p className="muted" style={{ marginTop: 12 }}>A new file that isn't in SVN yet. A release adds it if it's part of the package.</p>
+        : diff.loading && !diff.data ? <p className="muted" style={{ marginTop: 12 }}><span className="spinner" /> Reading the change…</p>
+        : diff.error ? <p className="selectable" style={{ color: "var(--red)", marginTop: 12 }}>{diff.error}</p>
+        : file ? <DiffView file={file} split={split} title={entry.path} /> : <p className="muted" style={{ marginTop: 12 }}>No text changes to show.</p>}
+      <div className="d-acts"><button className="btn sm" onClick={onReveal}>{IS_MAC ? "Show in Finder" : "Show in Folder"}</button></div>
+    </>
+  );
+}
+
+type Mode = "2-up" | "swipe" | "onion";
+
+function ImageCompare({ product, path, changed }: { product: Product; path: string; changed: boolean }) {
+  const now = useAsync(() => screenApi.fileImage(product.id, path, false), `${product.id}:${path}:now`);
+  const before = useAsync(() => (changed ? screenApi.fileImage(product.id, path, true) : Promise.resolve(null)), `${product.id}:${path}:base:${changed}`);
+  const [mode, setMode] = useState<Mode>("swipe");
+  const [cut, setCut] = useState(50);
+  useEffect(() => setCut(50), [path]);
+  if (now.loading && !now.data) return <Skel w="100%" h={120} mt={12} />;
+  if (!now.data) return <p className="muted" style={{ marginTop: 12 }}>This image can't be shown.</p>;
+  if (!changed || !before.data) {
+    return <div className="twoup" style={{ gridTemplateColumns: "1fr", marginTop: 10 }}><figure><div className="imgbox" style={{ aspectRatio: "auto" }}><img src={now.data} alt="" /></div><figcaption><span>Working copy</span></figcaption></figure></div>;
+  }
+  return (
+    <>
+      <div className="img-modes toggle2" style={{ width: "max-content" }}>{(["2-up", "swipe", "onion"] as Mode[]).map((m) => <button key={m} className={mode === m ? "on" : ""} onClick={() => setMode(m)}>{m === "2-up" ? "2-up" : m === "swipe" ? "Swipe" : "Onion Skin"}</button>)}</div>
+      {mode === "2-up" ? (
+        <div className="twoup">
+          <figure><div className="imgbox"><img src={before.data} alt="Before" /></div><figcaption><span>Last updated</span></figcaption></figure>
+          <figure><div className="imgbox"><img src={now.data} alt="Now" /></div><figcaption><span>Working copy</span></figcaption></figure>
+        </div>
+      ) : (
+        <>
+          <div className={`imgcmp ${mode === "onion" ? "onion" : ""}`} style={{ ["--cut" as string]: `${cut}%`, ["--op" as string]: cut / 100 }}>
+            <img src={before.data} alt="Before" /><img className="top" src={now.data} alt="Now" /><div className="handle" />
+          </div>
+          <input type="range" min={0} max={100} value={cut} onChange={(e) => setCut(+e.target.value)} aria-label={mode === "onion" ? "Opacity" : "Position"} />
+          <div className="row-flex muted" style={{ fontSize: 11 }}><span>Last updated</span><span className="spacer" /><span>Working copy</span></div>
+        </>
+      )}
+    </>
+  );
+}
+
+function Lint({ readme, facts, assets, behind, current }: { readme: ValidationResult[]; facts: { tested?: string | null; stableTag?: string | null; shortDescriptionLength?: number | null; tags: number; bytes?: number | null }; assets: ValidationResult[]; behind?: number | null; current?: string | null }) {
+  const row = (ok: "ok" | "warn" | "bad", text: string, key: string) => (
+    <div className="ck" key={key}><Ic name={ok === "ok" ? "check" : "warn"} className={`i ${ok === "ok" ? "ok-i" : ok === "bad" ? "bad-i" : "warn-i"}`} /><span>{text}</span></div>
+  );
+  const problems = (list: ValidationResult[]) => list.filter((r) => r.status === "warning" || r.status === "failed");
+  return (
+    <div className="lint">
+      <div className="card checks"><b>readme.txt</b>
+        <div style={{ marginTop: 6 }} />
+        {facts.tested && row(behind != null && behind >= 3 ? "bad" : behind != null && behind >= 2 ? "warn" : "ok", `Tested up to ${facts.tested}${current ? ` · WordPress ${current.split(".").slice(0, 2).join(".")} is current` : ""}`, "tested")}
+        {facts.stableTag && row("ok", `Stable tag ${facts.stableTag}`, "stable")}
+        {facts.shortDescriptionLength != null && row(facts.shortDescriptionLength > 150 ? "warn" : "ok", `Short description ${facts.shortDescriptionLength} of 150 characters`, "short")}
+        {row(facts.tags > 5 ? "warn" : "ok", `${facts.tags} of 5 tags${facts.bytes != null ? ` · ${kb(facts.bytes)} of 10 KB` : ""}`, "tags")}
+        {problems(readme).map((r, i) => row(r.status === "failed" ? "bad" : "warn", r.message, `r${i}`))}
+      </div>
+      <div className="card checks"><b>Directory assets</b>
+        <div style={{ marginTop: 6 }} />
+        {assets.length === 0 ? row("ok", "No /assets folder in the working copy", "none")
+          : problems(assets).length === 0 ? row("ok", "Banners, icons and screenshots look right", "ok")
+          : problems(assets).map((r, i) => row(r.status === "failed" ? "bad" : "warn", r.message, `a${i}`))}
+        {assets.length > 0 && row("ok", "WordPress.org's image cache can take up to 6 hours to show new images", "cdn")}
+      </div>
+    </div>
+  );
+}

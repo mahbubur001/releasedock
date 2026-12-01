@@ -205,6 +205,43 @@ fn short_id(id: Id) -> String {
 }
 
 /// `ISO8601DateFormatter().string(from: Date())` with `:` replaced by `-`.
+/// What `fresh_checkout` did with the old working copy.
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct FreshCheckout {
+    /// The backup of local changes (`Backups/<name>.diff`, copies in `<name>.files`), if there were any.
+    pub backup: Option<PathBuf>,
+    /// Where the old working copy was moved, if there was one.
+    pub replaced: Option<PathBuf>,
+}
+
+/// `…/radius-booking` → `…/radius-booking.replaced-<stamp>`, next to the working copy.
+fn replaced_path(wc: &Path, stamp: &str) -> Result<PathBuf> {
+    let name = wc
+        .file_name()
+        .ok_or_else(|| ReleaseError::InvalidState(format!("{} can't be replaced.", wc.display())))?;
+    Ok(wc.with_file_name(format!("{}.replaced-{stamp}", name.to_string_lossy())))
+}
+
+/// Status entries whose files a backup copies: every local change, plus unversioned and ignored files.
+fn worth_backing_up(status: &[SvnStatusEntry]) -> Vec<SvnStatusEntry> {
+    use SvnItemStatus::*;
+    let preserve = [
+        Added,
+        Modified,
+        Replaced,
+        Conflicted,
+        Merged,
+        Obstructed,
+        Unversioned,
+        Ignored,
+    ];
+    status
+        .iter()
+        .filter(|e| preserve.contains(&e.item) || e.props == Modified)
+        .cloned()
+        .collect()
+}
+
 fn file_stamp() -> String {
     rd_model::iso8601::format(SwiftDate::now()).replace(':', "-")
 }
@@ -1701,22 +1738,7 @@ impl ReleasePipelineService {
 
         let mut backup_url = None;
         if let Some(name) = &backup_name {
-            use SvnItemStatus::*;
-            let preserve = [
-                Added,
-                Modified,
-                Replaced,
-                Conflicted,
-                Merged,
-                Obstructed,
-                Unversioned,
-                Ignored,
-            ];
-            let copying: Vec<SvnStatusEntry> = status
-                .iter()
-                .filter(|e| preserve.contains(&e.item) || e.props == Modified)
-                .cloned()
-                .collect();
+            let copying = worth_backing_up(&status);
             backup_url = Some(self.back_up(&status, &copying, &wc, name).await?);
         }
 
@@ -2070,6 +2092,171 @@ impl ReleasePipelineService {
             self.update_working_copy_unscoped(product_id),
         )
         .await
+    }
+
+    /// Replaces the working copy with a clean checkout (the product menu's "Fresh Checkout…").
+    /// Local changes are backed up first, and the old folder is kept next to the new one
+    /// (`<name>.replaced-<time>`) for the caller to move to the Trash. If the checkout fails,
+    /// the old folder is put back.
+    pub async fn fresh_checkout(&self, product_id: Id) -> Result<FreshCheckout> {
+        self.transcribed(
+            "Fresh checkout",
+            product_id,
+            None,
+            self.fresh_checkout_unscoped(product_id),
+        )
+        .await
+    }
+
+    async fn fresh_checkout_unscoped(&self, product_id: Id) -> Result<FreshCheckout> {
+        let product = self.product(product_id)?;
+        if self
+            .deps
+            .releases
+            .active_releases()?
+            .iter()
+            .any(|r| r.product_id == product.id)
+        {
+            return Err(ReleaseError::InvalidState(format!(
+                "A release of {} is in progress. Publish, cancel or recover it first.",
+                product.name
+            )));
+        }
+        let _lock = self.lock_product(product.id)?;
+        let wc = product.working_copy_dir();
+        let mut fresh = FreshCheckout::default();
+        if fs::symlink_metadata(&wc).is_ok() {
+            if !file_exists(&wc.join(".svn")) {
+                return Err(ReleaseError::InvalidState(format!(
+                    "{} is not an SVN working copy, so ReleaseDock leaves it alone. Move it away or choose another folder in Edit Product.",
+                    wc.display()
+                )));
+            }
+            // A damaged working copy may not report its status; the whole folder is kept anyway.
+            if let Ok(status) = self.svn().status(&wc, false).await {
+                let copying = worth_backing_up(&status);
+                if !copying.is_empty() {
+                    let name = format!("{}-{}-fresh-checkout.diff", product.slug, file_stamp());
+                    fresh.backup = Some(self.back_up(&status, &copying, &wc, &name).await?);
+                }
+            }
+            let aside = replaced_path(&wc, &file_stamp())?;
+            fs::rename(&wc, &aside).map_err(io_error(&wc))?;
+            fresh.replaced = Some(aside);
+        }
+        let checkout = self
+            .strategy(product.product_type)
+            .prepare_working_copy(&product, product.current_version.as_deref(), self.svn())
+            .await;
+        if let Err(error) = checkout {
+            if let Some(aside) = &fresh.replaced {
+                if fs::symlink_metadata(&wc).is_ok() {
+                    let _ = remove_item(&wc);
+                }
+                if fs::rename(aside, &wc).is_err() {
+                    return Err(ReleaseError::InvalidState(format!(
+                        "{error} The old working copy couldn't be put back; it is at {}.",
+                        aside.display()
+                    )));
+                }
+            }
+            return Err(error);
+        }
+        Ok(fresh)
+    }
+
+    /// Commits chosen work-in-progress files to `trunk/` without releasing them (the Files tab's
+    /// "Commit to Trunk…"). Sites keep getting the Stable tag, so this is refused when the Stable
+    /// tag is trunk or not set (the commit would be a release), while a release is staged, for
+    /// paths outside trunk or without local changes, and for conflicts. Returns the revision.
+    pub async fn commit_to_trunk(&self, product_id: Id, paths: &[String], message: &str) -> Result<i64> {
+        self.transcribed(
+            "Commit to trunk",
+            product_id,
+            None,
+            self.commit_to_trunk_unscoped(product_id, paths, message),
+        )
+        .await
+    }
+
+    async fn commit_to_trunk_unscoped(&self, product_id: Id, paths: &[String], message: &str) -> Result<i64> {
+        let product = self.product(product_id)?;
+        let refuse = |text: String| Err(ReleaseError::InvalidState(text));
+        if product.product_type != ProductType::Plugin {
+            return refuse("Themes have no trunk; every change is released as a new version.".into());
+        }
+        if message.trim().is_empty() {
+            return refuse("Write a commit message.".into());
+        }
+        if paths.is_empty() {
+            return refuse("Choose the files to commit.".into());
+        }
+        self.ensure_no_staged_release(&product)?;
+        let _lock = self.lock_product(product.id)?;
+        let wc = product.working_copy_dir();
+        // The working copy's trunk readme is what trunk will say after the commit.
+        let readme = fs::read_to_string(wc.join("trunk").join("readme.txt")).unwrap_or_default();
+        let stable = rd_versioning::readme::parse(&readme).stable_tag();
+        if stable.as_deref().is_none_or(|tag| tag == "trunk") {
+            return refuse(
+                "The Stable tag is trunk (or not set), so WordPress.org gives sites what is in trunk: committing would release it. Use New Release instead.".into(),
+            );
+        }
+        let status = self.svn().status(&wc, false).await?;
+        let (mut targets, mut adds, mut deletes) = (Vec::new(), Vec::new(), Vec::new());
+        for raw in paths {
+            let parts = path_safety::validate_relative_path(raw)
+                .map_err(|_| ReleaseError::InvalidState(format!("{raw} is not a valid path.")))?;
+            if parts.len() < 2 || parts[0] != "trunk" {
+                return refuse(format!("{raw} is not inside trunk/."));
+            }
+            let full = path_safety::resolve(&parts, &wc)
+                .map_err(|_| ReleaseError::InvalidState(format!("{raw} is not a valid path.")))?;
+            let entry = status
+                .iter()
+                .find(|e| standardized(Path::new(&e.path)) == standardized(&full));
+            match entry {
+                Some(e) if e.is_conflict() => return refuse(format!("{raw} has a conflict; resolve it first.")),
+                Some(e) if e.item == SvnItemStatus::Unversioned => adds.push(full.clone()),
+                Some(e) if e.item == SvnItemStatus::Missing => deletes.push(full.clone()),
+                Some(e)
+                    if matches!(
+                        e.item,
+                        SvnItemStatus::Modified
+                            | SvnItemStatus::Added
+                            | SvnItemStatus::Deleted
+                            | SvnItemStatus::Replaced
+                    ) || e.props == SvnItemStatus::Modified => {}
+                _ => return refuse(format!("{raw} has no local changes.")),
+            }
+            targets.push(full);
+        }
+        let credentials = self.credentials(&product)?;
+        if credentials.is_none() {
+            let availability = self.authentication_availability(&product).await;
+            if availability != AuthenticationAvailability::CachedBySvn {
+                return Err(ReleaseError::CredentialsRequired);
+            }
+        }
+        if !adds.is_empty() {
+            self.svn().add(&adds).await?;
+        }
+        if !deletes.is_empty() {
+            self.svn().delete(&deletes).await?;
+        }
+        let revision = self
+            .svn()
+            .commit(&targets, message.trim(), credentials.as_ref())
+            .await?;
+        let trunk_url = format!("{}/trunk", trimming_trailing_slash(&product.svn_repository_url));
+        let last = self.svn().info(&trunk_url).await?.last_changed_revision;
+        if last != Some(revision) {
+            return refuse(format!(
+                "Committed revision {revision}, but trunk on the server last changed in {}. Look at Activity.",
+                last.map_or("an unknown revision".to_owned(), |r| format!("r{r}"))
+            ));
+        }
+        Ok(revision)
     }
 
     pub async fn resolve_conflicts(

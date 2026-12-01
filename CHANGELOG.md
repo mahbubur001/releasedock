@@ -4,6 +4,33 @@ All notable changes to ReleaseDock are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+### Added
+- Product screen v3 (Overview, Activity, Releases, Files), designed in `design-preview/product-screen-v3.html`:
+  - Overview: freshness strip, Needs attention with one action per problem, WordPress.org numbers (installs,
+    downloads, rating, support threads, compatibility), recent activity and releases.
+  - Activity: search and filters (Not released yet, New on server, Mine, Releases, Reviews & support), markers for the
+    working copy and the live version, WordPress.org reviews and support threads, and each commit's diff.
+  - Releases: the live release with its path to sites and what's new, downloads with releases marked, install share
+    per version, release checks (Stable tag, tag readme, Tested up to), every version, and Compare (files and commits).
+  - Files: the working copy as a tree or its changes, filters with counts, what's new on the server, code diffs
+    (inline or split), image compare (2-up, swipe, onion skin), readme and asset checks.
+- Product context menu (right-click or the toolbar's ⋯): Refresh, Update, New Release, Update Readme & Assets,
+  Restore, Download Version as a ZIP, working-copy actions, Show in Finder, Open in Terminal, Open on WordPress.org,
+  Copy, Mark Activity as Read, Edit, Remove; ⌘-click several products to refresh or update them together.
+- Fresh Checkout: backs up local changes and checks the working copy out again, keeping the old one in the Trash.
+- Commit to Trunk: saves work in progress to trunk without releasing it; refused when the Stable tag is trunk.
+- Remove from ReleaseDock can also move the working copy to the Trash.
+- Add Product v2: search WordPress.org (or paste a plugin page or SVN URL), list every product of a WordPress.org
+  username and add several at once, or drop a working copy, development folder or ZIP. The setup is detected —
+  working copy location (next to your other products), development folder, assets folder, build command, GitHub
+  repository and the account's saved password — and adding runs in the background. Set Up Manually stays available.
+
+### Changed
+- README rewritten for the cross-platform app, with screenshots of the new screens.
+
+### Fixed
+- The app icon is back in the sidebar footer.
+
 ## [0.4.0] - 2026-11-29
 
 ReleaseDock is now one app for macOS, Windows and Linux. It uses the same data folder, products, release history and saved passwords as the earlier Mac app, so there is nothing to move: on a Mac, drag the new ReleaseDock to Applications and choose Replace.

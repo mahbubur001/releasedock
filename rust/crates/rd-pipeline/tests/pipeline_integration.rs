@@ -393,6 +393,198 @@ async fn update_is_refused_while_a_release_is_staged() {
 }
 
 #[tokio::test]
+async fn fresh_checkout_backs_up_local_changes_and_keeps_the_old_copy() {
+    let h = harness!();
+    let product = h.plugin();
+    h.pipeline.update_working_copy(product.id).await.unwrap();
+    let wc = product.working_copy_dir();
+    fs::write(wc.join("trunk/readme.txt"), "local edit\n").unwrap();
+    fs::write(wc.join("trunk/extra.php"), "<?php // mine").unwrap();
+
+    let fresh = h.pipeline.fresh_checkout(product.id).await.unwrap();
+
+    let saved = fresh.backup.clone().unwrap().with_extension("files");
+    assert!(
+        fs::read_to_string(saved.join("trunk/readme.txt"))
+            .unwrap()
+            .contains("local edit")
+    );
+    assert!(saved.join("trunk/extra.php").exists());
+    let old = fresh.replaced.clone().unwrap();
+    assert_ne!(old, wc);
+    assert_eq!(
+        fs::read_to_string(old.join("trunk/readme.txt")).unwrap(),
+        "local edit\n"
+    );
+    let state = h.pipeline.working_copy_state(product.id).await.unwrap();
+    assert!(state.exists && state.is_clean(), "{:?}", state.changes);
+    assert!(!wc.join("trunk/extra.php").exists());
+}
+
+#[tokio::test]
+async fn fresh_checkout_without_a_working_copy_checks_out() {
+    let h = harness!();
+    let product = h.plugin();
+    let fresh = h.pipeline.fresh_checkout(product.id).await.unwrap();
+    assert_eq!((fresh.backup, fresh.replaced), (None, None));
+    let state = h.pipeline.working_copy_state(product.id).await.unwrap();
+    assert!(state.exists && state.is_clean());
+}
+
+#[tokio::test]
+async fn fresh_checkout_is_refused_while_a_release_is_active() {
+    let h = harness!();
+    let product = h.plugin();
+    let record = h.create(&product, h.zip("1.1.0"));
+    h.pipeline.prepare(record.id).await.unwrap();
+    let readme = product.working_copy_dir().join("trunk/readme.txt");
+    let before = fs::read(&readme).unwrap();
+    assert!(h.pipeline.fresh_checkout(product.id).await.is_err());
+    assert_eq!(fs::read(&readme).unwrap(), before);
+}
+
+#[tokio::test]
+async fn fresh_checkout_leaves_a_folder_that_is_not_a_working_copy_alone() {
+    let h = harness!();
+    let product = h.plugin();
+    let wc = product.working_copy_dir();
+    fs::create_dir_all(&wc).unwrap();
+    fs::write(wc.join("notes.txt"), "keep me").unwrap();
+    let error = h.pipeline.fresh_checkout(product.id).await.unwrap_err();
+    assert!(error.to_string().contains("not an SVN working copy"), "{error}");
+    assert_eq!(fs::read_to_string(wc.join("notes.txt")).unwrap(), "keep me");
+}
+
+#[tokio::test]
+async fn a_failed_fresh_checkout_puts_the_old_copy_back() {
+    let h = harness!();
+    let mut product = h.plugin();
+    h.pipeline.update_working_copy(product.id).await.unwrap();
+    let wc = product.working_copy_dir();
+    fs::write(wc.join("trunk/readme.txt"), "local edit\n").unwrap();
+    product.svn_repository_url = format!("{}/no-such-plugin", h.repo.url());
+    h.store.save_product(&product).unwrap();
+
+    assert!(h.pipeline.fresh_checkout(product.id).await.is_err());
+    assert_eq!(fs::read_to_string(wc.join("trunk/readme.txt")).unwrap(), "local edit\n");
+    let siblings: Vec<String> = fs::read_dir(wc.parent().unwrap())
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|n| n.contains(".replaced-"))
+        .collect();
+    assert!(siblings.is_empty(), "{siblings:?}");
+}
+
+#[tokio::test]
+async fn commit_to_trunk_commits_only_the_chosen_files() {
+    let h = harness!();
+    let product = h.plugin();
+    h.pipeline.update_working_copy(product.id).await.unwrap();
+    let wc = product.working_copy_dir();
+    fs::write(
+        wc.join("trunk/includes/class-sample.php"),
+        "<?php // work in progress\n",
+    )
+    .unwrap();
+    fs::write(wc.join("trunk/new.php"), "<?php // new\n").unwrap();
+    fs::write(
+        wc.join("trunk/readme.txt"),
+        fs::read_to_string(wc.join("trunk/readme.txt")).unwrap() + "\nlocal note\n",
+    )
+    .unwrap();
+
+    let revision = h
+        .pipeline
+        .commit_to_trunk(
+            product.id,
+            &["trunk/includes/class-sample.php".into(), "trunk/new.php".into()],
+            "Work in progress",
+        )
+        .await
+        .unwrap();
+
+    let url = h.repo.url();
+    let new_file = h
+        .repo
+        .run(&["cat", &format!("{url}/sample-plugin/trunk/new.php")])
+        .unwrap();
+    assert!(new_file.contains("// new"));
+    let readme = h
+        .repo
+        .run(&["cat", &format!("{url}/sample-plugin/trunk/readme.txt")])
+        .unwrap();
+    assert!(!readme.contains("local note"), "files that weren't chosen stay local");
+    let state = h.pipeline.working_copy_state(product.id).await.unwrap();
+    let left: Vec<&str> = state.changes.iter().map(|c| c.path.as_str()).collect();
+    assert_eq!(left, ["trunk/readme.txt"]);
+    let info = h
+        .repo
+        .run(&[
+            "info",
+            "--show-item",
+            "last-changed-revision",
+            &format!("{url}/sample-plugin/trunk"),
+        ])
+        .unwrap();
+    assert_eq!(info.trim(), revision.to_string());
+}
+
+#[tokio::test]
+async fn commit_to_trunk_is_refused_when_trunk_is_what_sites_get() {
+    let h = harness!();
+    let product = h.plugin();
+    h.pipeline.update_working_copy(product.id).await.unwrap();
+    let wc = product.working_copy_dir();
+    let readme = fs::read_to_string(wc.join("trunk/readme.txt")).unwrap();
+    fs::write(
+        wc.join("trunk/readme.txt"),
+        readme.replace("Stable tag: 1.0.0", "Stable tag: trunk"),
+    )
+    .unwrap();
+    fs::write(wc.join("trunk/includes/class-sample.php"), "<?php // edit\n").unwrap();
+    let error = h
+        .pipeline
+        .commit_to_trunk(product.id, &["trunk/includes/class-sample.php".into()], "WIP")
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("Stable tag is trunk"), "{error}");
+    assert_eq!(h.svn.commit_count(), 0);
+}
+
+#[tokio::test]
+async fn commit_to_trunk_only_takes_changed_files_inside_trunk() {
+    let h = harness!();
+    let product = h.plugin();
+    h.pipeline.update_working_copy(product.id).await.unwrap();
+    for paths in [
+        vec!["tags/1.0.0/readme.txt".to_owned()],
+        vec!["trunk/../assets/x.png".to_owned()],
+        vec!["trunk/readme.txt".to_owned()],
+        vec![],
+    ] {
+        assert!(
+            h.pipeline.commit_to_trunk(product.id, &paths, "WIP").await.is_err(),
+            "{paths:?}"
+        );
+    }
+    assert_eq!(h.svn.commit_count(), 0);
+}
+
+#[tokio::test]
+async fn commit_to_trunk_is_refused_while_a_release_is_staged() {
+    let h = harness!();
+    let product = h.plugin();
+    let record = h.create(&product, h.zip("1.1.0"));
+    h.pipeline.prepare(record.id).await.unwrap();
+    let error = h
+        .pipeline
+        .commit_to_trunk(product.id, &["trunk/readme.txt".into()], "WIP")
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("staged"), "{error}");
+}
+
+#[tokio::test]
 async fn remote_change_after_approval_blocks_publishing() {
     let h = harness!();
     let product = h.plugin();

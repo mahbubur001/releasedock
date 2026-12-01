@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+	<rss version="2.0"
+		xmlns:content="http://purl.org/rss/1.0/modules/content/"
+		xmlns:wfw="http://wellformedweb.org/CommentAPI/"
+		xmlns:dc="http://purl.org/dc/elements/1.1/"
+		xmlns:atom="http://www.w3.org/2005/Atom"
+
+			>
+
+	<channel>
+
+		<title>WordPress.org Forums &#187; [Classic Editor] Reviews</title>
+		<atom:link href="https://wordpress.org/support/plugin/classic-editor/reviews/feed/" rel="self" type="application/rss+xml" />
+		<link>https://wordpress.org/support/plugin/classic-editor/reviews/feed/</link>
+		<description></description>		<lastBuildDate>Tue, 01 Dec 2026 07:54:14 +0000</lastBuildDate>
+		<generator>https://bbpress.org/?v=2.7.0-alpha-4</generator>
+		<language>en-US</language>
+
+		
+		
+			
+				<item>
+					<guid>https://wordpress.org/support/topic/%d0%be%d1%82%d0%bb%d0%b8%d1%87%d0%bd%d0%be-%d1%80%d0%b0%d0%b1%d0%be%d1%82%d0%b0%d0%b5%d1%82-41/</guid>
+					<title>[Classic Editor] Отлично работает. (5 stars)</title>
+					<link>https://wordpress.org/support/topic/%d0%be%d1%82%d0%bb%d0%b8%d1%87%d0%bd%d0%be-%d1%80%d0%b0%d0%b1%d0%be%d1%82%d0%b0%d0%b5%d1%82-41/</link>
+					<pubDate>Sun, 08 Nov 2026 04:19:35 +0000</pubDate>
+					<dc:creator>FedorM.</dc:creator>
+
+					
+					<description>
+						<![CDATA[
+						<p>
+							Replies: 0						</p>
+						<p>Rating: 5 stars</p>
+<p class="wp-block-paragraph">Плагин работает на ВОРДПРЕСС давно, более пяти лет, нареканий нет. Спасибо разработчику. </p>
+						]]>
+					</description>
+
+					
+					
+					
+				</item>
+<item>
+					<guid>https://wordpress.org/support/topic/much-simpler/</guid>
+					<title>[Classic Editor] Much simpler (5 stars)</title>
+					<link>https://wordpress.org/support/topic/much-simpler/</link>
+					<pubDate>Wed, 28 Oct 2026 11:23:41 +0000</pubDate>
+					<dc:creator>chrisimg</dc:creator>
+
+					
+					<description>
+						<![CDATA[
+						<p>
+							Replies: 0						</p>
+						<p>Rating: 5 stars</p>
+<p class="wp-block-paragraph">This was recommended to me as someone new to WordPress. It is so much simpler than the default options! I much prefer this layout, thanks.</p>
+						]]>
+					</description>
+
+					
+					
+					
+				</item>
+	</channel>
+	</rss>

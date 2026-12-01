@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ReleaseDock — Product context menu (preview)</title>
+<style>
+:root {
+  --blue: #007aff; --green: #34c759; --orange: #ff9500; --red: #ff3b30; --purple: #af52de; --gray: #8e8e93;
+  --label: rgba(0,0,0,.86); --label-2: rgba(0,0,0,.54); --label-3: rgba(0,0,0,.30);
+  --separator: rgba(0,0,0,.09); --fill: rgba(0,0,0,.05); --hover: rgba(0,0,0,.045);
+  --content: #ffffff; --sidebar: #ececf0; --card: #ffffff; --group: #f5f5f7;
+  --card-ring: 0 0 0 .5px rgba(0,0,0,.10), 0 1px 2px rgba(0,0,0,.05);
+  --control: #ffffff; --control-ring: 0 0 0 .5px rgba(0,0,0,.16), 0 .5px 1.5px rgba(0,0,0,.10);
+  --menu: rgba(246,246,248,.86); --menu-ring: 0 0 0 .5px rgba(0,0,0,.22), 0 10px 30px rgba(0,0,0,.22);
+  --window-shadow: 0 0 0 .5px rgba(0,0,0,.22), 0 30px 80px rgba(0,0,0,.28), 0 8px 24px rgba(0,0,0,.12);
+  --wallpaper: radial-gradient(1200px 700px at 12% 8%, #8fb8ff 0%, transparent 60%), radial-gradient(900px 700px at 92% 18%, #f7a8d8 0%, transparent 55%), #dfe6f3;
+}
+.dark {
+  --blue: #0a84ff; --green: #30d158; --orange: #ff9f0a; --red: #ff453a; --purple: #bf5af2; --gray: #98989d;
+  --label: rgba(255,255,255,.90); --label-2: rgba(255,255,255,.56); --label-3: rgba(255,255,255,.28);
+  --separator: rgba(255,255,255,.09); --fill: rgba(255,255,255,.06); --hover: rgba(255,255,255,.06);
+  --content: #1e1e20; --sidebar: #29292d; --card: #2a2a2d; --group: #262629;
+  --card-ring: 0 0 0 .5px rgba(255,255,255,.08), 0 1px 2px rgba(0,0,0,.3);
+  --control: rgba(255,255,255,.12); --control-ring: 0 0 0 .5px rgba(255,255,255,.10), 0 .5px 1px rgba(0,0,0,.4);
+  --menu: rgba(44,44,48,.88); --menu-ring: 0 0 0 .5px rgba(0,0,0,.8), inset 0 0 0 .5px rgba(255,255,255,.14), 0 10px 30px rgba(0,0,0,.5);
+  --window-shadow: 0 0 0 .5px rgba(0,0,0,.8), inset 0 0 0 .5px rgba(255,255,255,.12), 0 30px 80px rgba(0,0,0,.55);
+  --wallpaper: radial-gradient(1200px 700px at 12% 8%, #1d3a78 0%, transparent 60%), radial-gradient(900px 700px at 92% 18%, #5a1f52 0%, transparent 55%), #101218;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 13px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; color: var(--label); background: var(--wallpaper); min-height: 100vh; cursor: default; }
+.page { max-width: 1180px; margin: 0 auto; padding: 28px 24px 60px; }
+.bar { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+.bar h1 { font-size: 17px; margin: 0 auto 0 0; }
+.seg { display: inline-flex; background: var(--fill); border-radius: 7px; padding: 2px; }
+.seg button { border: 0; background: none; color: var(--label); font: inherit; font-size: 12px; padding: 3px 10px; border-radius: 5px; }
+.seg button.on { background: var(--control); box-shadow: var(--control-ring); }
+
+/* Window */
+.window { display: flex; height: 560px; border-radius: 12px; overflow: hidden; box-shadow: var(--window-shadow); background: var(--content); }
+.sidebar { width: 264px; flex: none; background: var(--sidebar); display: flex; flex-direction: column; border-right: .5px solid var(--separator); }
+.traffic { height: 46px; display: flex; gap: 8px; padding: 18px 18px 0; }
+.traffic i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; } .traffic i:nth-child(2) { background: #febc2e; } .traffic i:nth-child(3) { background: #28c840; }
+.side-head { display: flex; align-items: center; font-size: 11px; font-weight: 600; color: var(--label-3); padding: 12px 18px 4px; }
+.side-head span { margin-left: auto; font-weight: 500; }
+ul.nav { list-style: none; margin: 0; padding: 0 10px; }
+.nav li { display: flex; align-items: center; gap: 9px; padding: 5px 8px; border-radius: 7px; font-size: 13px; position: relative; }
+.nav li:hover { background: var(--hover); }
+.nav li.sel { background: var(--blue); color: #fff; }
+.nav li.ctx { box-shadow: inset 0 0 0 2px var(--blue); }
+.nav li.sel.ctx { box-shadow: inset 0 0 0 2px rgba(255,255,255,.6); }
+.nav li > svg { width: 16px; height: 16px; color: var(--blue); flex: none; }
+.nav li.sel > svg { color: #fff; }
+.prod { padding: 4px 8px !important; }
+.prod img, .prod .tile { width: 26px; height: 26px; border-radius: 6.5px; flex: none; box-shadow: 0 0 0 .5px var(--separator); object-fit: cover; }
+.prod .tile { display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 12px; background: linear-gradient(135deg, #7b5cff, #d65cff); }
+.prod .txt { min-width: 0; flex: 1; }
+.prod .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; }
+.prod .s { font-size: 11px; color: var(--label-2); line-height: 1.25; }
+.nav li.sel .s { color: rgba(255,255,255,.75); }
+.pill { font-size: 10.5px; font-weight: 600; padding: 0 6px; border-radius: 8px; background: var(--fill); color: var(--label-2); }
+.pill.blue { background: var(--blue); color: #fff; } .pill.orange { background: var(--orange); color: #fff; }
+.nav li.sel .pill { background: rgba(255,255,255,.22); color: #fff; }
+.main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.toolbar { height: 52px; display: flex; align-items: center; padding: 0 18px; border-bottom: .5px solid var(--separator); }
+.toolbar b { font-size: 14px; } .toolbar small { display: block; color: var(--label-2); font-size: 11px; }
+.body { flex: 1; padding: 22px; color: var(--label-2); background: var(--group); }
+.hint { border: 1px dashed var(--label-3); border-radius: 10px; padding: 18px; text-align: center; margin-top: 60px; }
+
+/* Native-style menu */
+.menu { position: fixed; z-index: 50; min-width: 252px; padding: 5px; border-radius: 9px; background: var(--menu); -webkit-backdrop-filter: blur(30px) saturate(1.6); backdrop-filter: blur(30px) saturate(1.6); box-shadow: var(--menu-ring); font-size: 13px; color: var(--label); opacity: 0; transform: scale(.97); transform-origin: top left; transition: opacity .12s, transform .12s var(--ease, ease-out); pointer-events: none; }
+.menu.open { opacity: 1; transform: none; pointer-events: auto; }
+.mi { display: flex; align-items: center; gap: 8px; height: 22px; padding: 0 10px 0 8px; border-radius: 5px; white-space: nowrap; position: relative; }
+.mi .ic { width: 16px; text-align: center; color: var(--label-2); font-size: 12px; }
+.mi .kb { margin-left: auto; padding-left: 24px; color: var(--label-3); }
+.mi .sub { margin-left: auto; padding-left: 24px; color: var(--label-2); font-size: 10px; }
+.mi .note { color: var(--label-2); margin-left: 4px; }
+.mi:hover:not(.off) { background: var(--blue); color: #fff; }
+.mi:hover:not(.off) > .ic, .mi:hover:not(.off) > .kb, .mi:hover:not(.off) > .sub, .mi:hover:not(.off) > .note { color: #fff; }
+.mi.off { color: var(--label-3); } .mi.off .ic, .mi.off .note { color: var(--label-3); }
+.mi.danger:not(.off) { color: var(--red); } .mi.danger:not(.off) .ic { color: var(--red); }
+.mi.danger:hover:not(.off) { background: var(--red); color: #fff; } .mi.danger:hover:not(.off) > .ic { color: #fff; }
+.sep { height: 1px; margin: 5px 10px; background: var(--separator); }
+.mh { font-size: 11px; font-weight: 600; color: var(--label-3); padding: 2px 10px 3px 32px; }
+.mi > .menu { position: absolute; left: calc(100% + 2px); top: -5px; }
+.mi:hover > .menu { opacity: 1; transform: none; pointer-events: auto; }
+
+/* Sheets and toast */
+.scrim { position: fixed; inset: 0; background: rgba(0,0,0,.25); display: none; align-items: flex-start; justify-content: center; padding-top: 120px; z-index: 60; }
+.scrim.open { display: flex; }
+.sheet { width: 440px; background: var(--card); border-radius: 12px; padding: 20px; box-shadow: var(--window-shadow); }
+.sheet h3 { margin: 0 0 6px; font-size: 14px; }
+.sheet p { margin: 0 0 12px; color: var(--label-2); }
+.sheet ul { margin: 0 0 12px; padding-left: 18px; color: var(--label-2); }
+.sheet label { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0; }
+.sheet label small { display: block; color: var(--label-2); }
+.actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.btn { border: 0; font: inherit; padding: 4px 14px; border-radius: 6px; background: var(--control); box-shadow: var(--control-ring); color: var(--label); }
+.btn.blue { background: var(--blue); color: #fff; box-shadow: none; }
+.btn.danger { background: var(--red); color: #fff; box-shadow: none; }
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translate(-50%, 20px); background: var(--card); box-shadow: var(--window-shadow); border-radius: 10px; padding: 10px 14px; opacity: 0; transition: .2s; z-index: 70; max-width: 560px; }
+.toast.open { opacity: 1; transform: translate(-50%, 0); }
+.toast code { font: 11.5px ui-monospace, Menlo, monospace; color: var(--label-2); display: block; margin-top: 3px; }
+
+/* Notes */
+.notes { margin-top: 26px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.card { background: var(--card); border-radius: 12px; box-shadow: var(--card-ring); padding: 16px 18px; }
+.card.wide { grid-column: 1 / -1; }
+.card h2 { font-size: 14px; margin: 0 0 10px; }
+.card p, .card li { color: var(--label-2); }
+.card ul { padding-left: 18px; margin: 0; } .card li { margin: 3px 0; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: .5px solid var(--separator); vertical-align: top; }
+th { color: var(--label-2); font-weight: 600; }
+td:first-child { font-weight: 600; white-space: nowrap; }
+.tag { display: inline-block; font-size: 10.5px; font-weight: 600; padding: 0 6px; border-radius: 6px; }
+.tag.a { background: rgba(52,199,89,.16); color: var(--green); } .tag.b { background: rgba(0,122,255,.14); color: var(--blue); } .tag.c { background: rgba(175,82,222,.14); color: var(--purple); } .tag.x { background: rgba(255,59,48,.14); color: var(--red); }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="bar">
+    <h1>Product context menu — preview</h1>
+    <span style="color:var(--label-2)">Product state:</span>
+    <div class="seg" id="states">
+      <button data-s="clean" class="on">Up to date</button>
+      <button data-s="incoming">Server ahead</button>
+      <button data-s="local">Local changes</button>
+      <button data-s="nowc">No working copy</button>
+      <button data-s="busy">Release in progress</button>
+    </div>
+    <div class="seg" id="theme"><button data-t="light">Light</button><button data-t="dark" class="on">Dark</button></div>
+  </div>
+
+  <div class="window">
+    <aside class="sidebar">
+      <div class="traffic"><i></i><i></i><i></i></div>
+      <ul class="nav">
+        <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>Overview</li>
+        <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 8l12-6-5 12-1.5-4.5z"/></svg>New Release</li>
+        <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></svg>History</li>
+      </ul>
+      <div class="side-head">Products <span>8</span></div>
+      <ul class="nav" id="prodList"></ul>
+    </aside>
+    <div class="main">
+      <div class="toolbar"><div><b id="title">Radius Booking</b><small>Refreshed 2 minutes ago</small></div></div>
+      <div class="body"><div class="hint">Right-click (or Control-click) any product in the sidebar.<br>Hover the ▸ items to open their submenus. Destructive items open their confirmation sheet.</div></div>
+    </div>
+  </div>
+
+  <div class="notes">
+    <div class="card wide">
+      <h2>What other apps put on a project's right-click menu</h2>
+      <table>
+        <tr><th>App</th><th>Menu on a repository / bookmark / project</th><th>Idea we take</th></tr>
+        <tr><td>Versions 3 (SVN, Mac)</td><td>Update, Commit, Refresh ⌘R, Show in Finder, Open in Terminal, Edit Bookmark, Delete Bookmark (files stay on disk)</td><td>Refresh + Update at the top; "Delete" only removes the bookmark</td></tr>
+        <tr><td>Cornerstone (SVN, Mac)</td><td>Update, Commit, Check Out, Export, Clean Up, Show in Finder, Remove from list</td><td>Export a version to disk; Clean Up</td></tr>
+        <tr><td>SmartSVN</td><td>Refresh, Update, Commit, Clean Up, Revert, Open in Explorer/Finder, Open in Terminal, Close / Remove Project</td><td>Housekeeping grouped in one place</td></tr>
+        <tr><td>TortoiseSVN (Windows)</td><td>SVN Update, Update to Revision, Commit, Check for Modifications, Repo-browser, Revert, Clean up, Export…</td><td>"Check for modifications" = Show Incoming Changes; Export</td></tr>
+        <tr><td>GitHub Desktop / Tower / Sourcetree</td><td>Fetch / Pull / Push, Show in Finder, Open in Terminal / Editor, Copy Path / URL, Remove… with "Also move to Trash"</td><td>Copy submenu; Remove sheet with an opt-in "also move the folder to Trash"</td></tr>
+        <tr><td>Finder / macOS HIG</td><td>Short groups, separators, submenus for lists, destructive item last and ending in "…"</td><td>Group order: work → download → working copy → reveal/copy → edit/remove</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h2>Your words → ReleaseDock items</h2>
+      <ul>
+        <li><b>Sync</b> → <b>Refresh</b> ⌘R: asks the server, read-only (<code>svn info</code> + incoming status).</li>
+        <li><b>Update / Download with all updates</b> → <b>Update Working Copy</b> (<code>svn update</code>), with the incoming count.</li>
+        <li><b>Upload</b> → <b>New Release…</b> for this product. Uploads always go through the safe, previewed release flow.</li>
+        <li><b>Download</b> → <b>Download Version ▸</b>: save any released tag as a ZIP (<code>svn export</code>).</li>
+        <li><b>Force download</b> → <b>Fresh Checkout…</b>: backs up local changes, then replaces the working copy with a clean one.</li>
+        <li><b>Force upload</b> → not offered. WordPress.org has no "force", and overwriting a published tag breaks the release safety rules. <b>Restore Older Version…</b> covers the real need (roll back).</li>
+        <li><b>Delete</b> → <b>Remove from ReleaseDock…</b>: same as today, plus an opt-in "also move the working copy to Trash".</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2>Plan</h2>
+      <ul>
+        <li><span class="tag a">Phase A</span> Menu built from commands that already exist: Refresh, Update, New Release, Restore Older Version, Show Incoming, Compare with Server, Clean Up, Free Up Disk Space, Revert, Show in Finder, Open on WordPress.org, Copy, Mark Activity as Read, Edit, Remove. UI only, no Rust changes.</li>
+        <li><span class="tag b">Phase B</span> New Rust commands, tests first: Download Version as ZIP, Fresh Checkout, Open in Terminal, the "move to Trash" option on Remove.</li>
+        <li><span class="tag c">Phase C</span> Multi-select (⌘-click) with Refresh All / Update All; the same menu behind a "⋯" button in the product toolbar; keyboard shortcuts.</li>
+        <li><span class="tag x">Rules</span> While a release for the product is in progress, every item that writes is disabled. Items that do not apply are disabled with a reason, not hidden. Messages copied from existing screens.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<div class="menu" id="menu"></div>
+
+<div class="scrim" id="scrim"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const products = [
+  { n: "Classified Listing Toolkits", v: "1.4.1", img: "img/classified-listing-toolkits.png", slug: "classified-listing-toolkits" },
+  { n: "Classified Listing", v: "6.3.1", img: "img/classified-listing.gif", slug: "classified-listing" },
+  { n: "Radius Booking", v: "1.0.24", img: "img/radius-booking.png", slug: "radius-booking", sel: true },
+  { n: "Radius Portfolio", v: "4.0.0", img: "img/tlp-portfolio.gif", slug: "tlp-portfolio" },
+  { n: "SchemaEngine AI", v: "4.0.0", letter: "S", slug: "schemaengine-ai" },
+  { n: "ShopBuilder", v: "3.4.4", img: "img/shopbuilder.png", slug: "shopbuilder" },
+  { n: "Team", v: "6.0.7", img: "img/tlp-team.gif", slug: "tlp-team" },
+  { n: "The Post Grid", v: "7.9.11", img: "img/the-post-grid.gif", slug: "the-post-grid" },
+];
+let state = "clean", current = products[2];
+
+function renderList() {
+  $("#prodList").innerHTML = products.map((p, i) => {
+    const pill = p === current && state === "incoming" ? '<span class="pill blue">3↓</span>' : p === current && state === "local" ? '<span class="pill orange">2</span>' : "";
+    return `<li class="prod ${p.sel ? "sel" : ""}" data-i="${i}">${p.img ? `<img src="${p.img}">` : `<div class="tile">${p.letter}</div>`}<div class="txt"><div class="n">${p.n}</div><div class="s">${p.v} · live</div></div>${pill}</li>`;
+  }).join("");
+  $$("#prodList li").forEach((li) => {
+    li.onclick = () => { products.forEach((p) => p.sel = false); products[li.dataset.i].sel = true; current = products[li.dataset.i]; $("#title").textContent = current.n; renderList(); };
+    li.oncontextmenu = (e) => { e.preventDefault(); current = products[li.dataset.i]; renderList(); $(`#prodList li[data-i="${li.dataset.i}"]`).classList.add("ctx"); openMenu(e.clientX, e.clientY); };
+  });
+}
+
+function versions(v) {
+  const [a, b, c] = v.split(".").map(Number);
+  const out = [v];
+  for (let k = 1; k <= 4 && c - k >= 0; k++) out.push(`${a}.${b}.${c - k}`);
+  return out;
+}
+
+function menuItems() {
+  const busy = state === "busy", nowc = state === "nowc", local = state === "local", inc = state === "incoming";
+  const p = current, write = busy ? "A release is in progress" : null;
+  const vers = versions(p.v);
+  return [
+    { t: "Refresh", ic: "↻", kb: "⌘R", run: "svn info + svn status --show-updates (read-only)" },
+    nowc
+      ? { t: "Check Out Working Copy", ic: "⤓", off: write, run: "svn checkout --depth … (trunk full, tags immediates)" }
+      : { t: inc ? "Update Working Copy" : "Update Working Copy", note: inc ? "3 new" : "", ic: "⤓", kb: "⌥⌘U", off: write || (!inc && "Already up to date"), run: "svn update" },
+    { t: "New Release…", ic: "⤒", kb: "⌘N", off: write, run: "Opens New Release with this product selected" },
+    { t: "Restore Older Version…", ic: "↶", off: write, run: "Opens Restore Older Version for this product" },
+    "-",
+    { t: "Download Version", ic: "⬇︎", sub: [
+      { head: "Save as ZIP" },
+      ...vers.map((v, i) => ({ t: v + (i === 0 ? "  (live)" : ""), run: `svn export …/tags/${v} → ${p.slug}.${v}.zip` })),
+      "-", { t: "trunk (unreleased)", run: `svn export …/trunk → ${p.slug}-trunk.zip` },
+      { t: "Choose Version…", run: "Opens a list of every tag" },
+    ] },
+    { t: "Working Copy", ic: "▤", off: nowc && "No working copy yet", sub: [
+      { t: "Show Incoming Changes…", run: "svn status --show-updates" },
+      { t: "Compare with Server", run: "svn info (read-only)" },
+      "-",
+      { t: "Clean Up", off: write, run: "svn cleanup" },
+      { t: "Free Up Disk Space", off: write, run: "svn cleanup --vacuum-pristines" },
+      "-",
+      { t: "Revert Local Changes…", danger: true, off: write || (!local && "No local changes"), sheet: "revert" },
+      { t: "Fresh Checkout…", danger: true, off: write, sheet: "fresh" },
+    ] },
+    "-",
+    { t: navigator.platform.includes("Mac") ? "Show in Finder" : "Show in File Manager", ic: "⌂", kb: "⌥⌘R", off: nowc && "No working copy yet", run: "Reveals the working copy folder" },
+    { t: "Open in Terminal", ic: "›_", off: nowc && "No working copy yet", run: "Opens a terminal in the working copy" },
+    { t: "Open on WordPress.org", ic: "↗", run: `https://wordpress.org/plugins/${p.slug}/` },
+    { t: "Copy", ic: "⧉", sub: [
+      { t: "SVN URL", run: `Copied https://plugins.svn.wordpress.org/${p.slug}/` },
+      { t: "Slug", run: `Copied ${p.slug}` },
+      { t: "Working Copy Path", off: nowc && "No working copy yet", run: `Copied ~/…/ReleaseDock/WorkingCopies/${p.slug}` },
+    ] },
+    "-",
+    { t: "Mark Activity as Read", ic: "✓", off: !inc && "Nothing unread", run: "mark_activity_read" },
+    { t: "Edit…", ic: "✎", kb: "⌘I", run: "Opens the product sheet" },
+    { t: "Remove from ReleaseDock…", ic: "⌫", danger: true, off: write, sheet: "remove" },
+  ];
+}
+
+function build(items) {
+  return items.map((it) => {
+    if (it === "-") return '<div class="sep"></div>';
+    if (it.head) return `<div class="mh">${it.head}</div>`;
+    const off = it.off ? ` off" title="${it.off}` : "";
+    const sub = it.sub ? `<span class="sub">▶</span><div class="menu">${build(it.sub)}</div>` : "";
+    return `<div class="mi${it.danger ? " danger" : ""}${off}" data-run="${it.run || ""}" data-sheet="${it.sheet || ""}"><span class="ic">${it.ic || ""}</span>${it.t}${it.note ? `<span class="note">· ${it.note}</span>` : ""}${it.kb && !it.sub ? `<span class="kb">${it.kb}</span>` : ""}${sub}</div>`;
+  }).join("");
+}
+
+function openMenu(x, y) {
+  const m = $("#menu");
+  m.innerHTML = build(menuItems());
+  m.style.left = x + "px"; m.style.top = y + "px";
+  m.classList.add("open");
+  const r = m.getBoundingClientRect();
+  if (r.bottom > innerHeight - 8) m.style.top = Math.max(8, innerHeight - r.height - 8) + "px";
+  $$(".mi", m).forEach((mi) => mi.onclick = (e) => {
+    e.stopPropagation();
+    if (mi.classList.contains("off") || mi.querySelector(".menu")) return;
+    closeMenu();
+    if (mi.dataset.sheet) openSheet(mi.dataset.sheet); else toast(mi.textContent.replace(/[▶⌘⌥]+.*$/, "").trim(), mi.dataset.run);
+  });
+}
+function closeMenu() { $("#menu").classList.remove("open"); $$("#prodList li").forEach((l) => l.classList.remove("ctx")); }
+document.addEventListener("click", closeMenu);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") { closeMenu(); $("#scrim").classList.remove("open"); } });
+
+const sheets = {
+  revert: () => `<h3>Revert all local changes in ${current.n}'s working copy?</h3>
+    <p>Every changed file is backed up first, then the working copy matches the server again.</p>
+    <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn danger" data-close>Back Up and Revert</button></div>`,
+  fresh: () => `<h3>Replace ${current.n}'s working copy with a fresh checkout?</h3>
+    <p>Use this when the working copy is damaged or far behind. ReleaseDock will:</p>
+    <ul><li>back up every local change${state === "local" ? " (2 changed files)" : ""}</li><li>move the old working copy to the Trash</li><li>check out trunk and the tag list again from WordPress.org</li></ul>
+    <p>Nothing on the server changes.</p>
+    <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn danger" data-close>Back Up and Check Out Again</button></div>`,
+  remove: () => `<h3>Remove ${current.n} from ReleaseDock?</h3>
+    <p>Its release history is deleted. The plugin on WordPress.org does not change.</p>
+    <label><input type="checkbox"><span>Also move the working copy to the Trash<small>Off: the folder stays on disk and can be added again later.</small></span></label>
+    <label><input type="checkbox" checked disabled><span>Remove the saved SVN password<small>Kept, because 4 other products use the same account.</small></span></label>
+    <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn danger" data-close>Remove</button></div>`,
+};
+function openSheet(kind) {
+  $("#sheet").innerHTML = sheets[kind]();
+  $("#scrim").classList.add("open");
+  $$("[data-close]").forEach((b) => b.onclick = () => $("#scrim").classList.remove("open"));
+}
+$("#scrim").onclick = (e) => { if (e.target.id === "scrim") $("#scrim").classList.remove("open"); };
+
+let toastTimer;
+function toast(title, detail) {
+  const t = $("#toast");
+  t.innerHTML = `<b>${title}</b> — ${current.n}<code>${detail}</code>`;
+  t.classList.add("open"); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("open"), 2600);
+}
+
+$$("#states button").forEach((b) => b.onclick = () => { $$("#states button").forEach((x) => x.classList.remove("on")); b.classList.add("on"); state = b.dataset.s; current = products[2]; renderList(); });
+$$("#theme button").forEach((b) => b.onclick = () => { $$("#theme button").forEach((x) => x.classList.remove("on")); b.classList.add("on"); document.documentElement.classList.toggle("dark", b.dataset.t === "dark"); });
+document.documentElement.classList.add("dark");
+renderList();
+</script>
+</body>
+</html>

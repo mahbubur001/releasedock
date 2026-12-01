@@ -1,0 +1,60 @@
+{
+ "info": {
+  "page": 1,
+  "pages": 50,
+  "results": 506
+ },
+ "plugins": [
+  {
+   "name": "Food Menu &#8211; Restaurant Menu &amp; Online Ordering for WooCommerce",
+   "slug": "tlp-food-menu",
+   "version": "6.0.9",
+   "author": "<a href=\"https://profiles.wordpress.org/techlabpro1/\">RadiusTheme</a>",
+   "author_profile": "https://profiles.wordpress.org/techlabpro1/",
+   "requires": "6.0",
+   "tested": "7.1.5",
+   "requires_php": "7.4",
+   "requires_plugins": [],
+   "rating": 100,
+   "num_ratings": 24,
+   "support_threads": 1,
+   "support_threads_resolved": 1,
+   "active_installs": 2000,
+   "downloaded": 138364,
+   "last_updated": "2026-11-11 7:37am GMT",
+   "added": "2015-10-01",
+   "homepage": "http://demo.radiustheme.com/wordpress/plugins/food-menu/",
+   "download_link": "https://downloads.wordpress.org/plugin/tlp-food-menu.6.0.9.zip",
+   "donate_link": "",
+   "icons": {
+    "1x": "https://ps.w.org/tlp-food-menu/assets/icon-128x128.gif?rev=3075569",
+    "2x": "https://ps.w.org/tlp-food-menu/assets/icon-256x256.gif?rev=3075569"
+   }
+  },
+  {
+   "name": "Five Star Restaurant Menu and Food Ordering",
+   "slug": "food-and-drink-menu",
+   "version": "2.8.1",
+   "author": "<a href=\"https://profiles.wordpress.org/rustaurius/\">Rustaurius</a>",
+   "author_profile": "https://profiles.wordpress.org/rustaurius/",
+   "requires": "6.0",
+   "tested": "7.1.5",
+   "requires_php": "8.0",
+   "requires_plugins": [],
+   "rating": 92,
+   "num_ratings": 107,
+   "support_threads": 0,
+   "support_threads_resolved": 0,
+   "active_installs": 5000,
+   "downloaded": 449627,
+   "last_updated": "2026-11-26 4:29pm GMT",
+   "added": "2013-12-06",
+   "homepage": "https://www.fivestarplugins.com/plugins/five-star-restaurant-menu/",
+   "download_link": "https://downloads.wordpress.org/plugin/food-and-drink-menu.2.8.1.zip",
+   "donate_link": "https://www.etoilewebdesign.com/plugin-donations/",
+   "icons": {
+    "1x": "https://ps.w.org/food-and-drink-menu/assets/icon-128x128.png?rev=2205559"
+   }
+  }
+ ]
+}

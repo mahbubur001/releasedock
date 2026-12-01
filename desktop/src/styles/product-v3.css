@@ -1,0 +1,263 @@
+/* Product screen v3 (design-preview/product-screen-v3.html), scoped under .pv3. Generated from the preview's CSS. */
+:root { --yellow: #ffcc00; --add-bg: rgba(52,199,89,.13); --del-bg: rgba(255,59,48,.11); }
+@media (prefers-color-scheme: dark) { :root { --yellow: #ffd60a; --add-bg: rgba(48,209,88,.14); --del-bg: rgba(255,69,58,.14); } }
+.pv3 .link { border: 0; background: none; padding: 0; color: var(--blue); font-size: 12px; }
+.pv3 .link:hover { text-decoration: underline; }
+.pv3 .h-sec .more { margin-left: auto; font-weight: 400; }
+.pv3 .tag.purple { background: color-mix(in srgb, var(--purple) 16%, transparent); color: var(--purple); }
+.pv3 .ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv3 .skel { background: linear-gradient(90deg, var(--fill) 0%, var(--fill-2) 50%, var(--fill) 100%); background-size: 200% 100%; animation: pv3-shimmer 1.2s linear infinite; border-radius: 6px; }
+@keyframes pv3-shimmer { to { background-position: -200% 0; } }
+.pv3 .blank { text-align: center; padding: 46px 20px; }
+.pv3 .blank .ico { width: 44px; height: 44px; border-radius: 12px; margin: 0 auto 12px; display: grid; place-items: center; background: var(--fill-2); color: var(--label-2); }
+.pv3 .blank .ico svg { width: 22px; height: 22px; }
+.pv3 .blank h4 { font-size: 14px; margin-bottom: 4px; }
+.pv3 .blank p { color: var(--label-2); max-width: 380px; margin: 0 auto 14px; }
+.pv3 .banner { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; font-size: 12.5px; }
+.pv3 .banner.red { background: color-mix(in srgb, var(--red) 11%, transparent); box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--red) 35%, transparent); }
+.pv3 .banner.blue { background: color-mix(in srgb, var(--blue) 10%, transparent); box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--blue) 35%, transparent); }
+.pv3 .banner.orange { background: color-mix(in srgb, var(--orange) 11%, transparent); box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--orange) 35%, transparent); }
+.pv3 .banner .btn { margin-left: auto; }
+.pv3 svg.i { width: 15px; height: 15px; flex: none; }
+.pv3 /* ---------- Overview ---------- */
+.hero-card { padding: 0; overflow: hidden; }
+.pv3 .hero-banner { height: 150px; background-size: cover; background-position: center; position: relative; }
+.pv3 .hero-banner::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 50%, rgba(0,0,0,.35)); }
+.pv3 .hero { display: flex; gap: 16px; align-items: center; padding: 14px 18px 12px; }
+.pv3 .hero img { width: 64px; height: 64px; border-radius: 15px; box-shadow: 0 0 0 .5px var(--separator), 0 2px 6px rgba(0,0,0,.15); margin-top: -40px; position: relative; z-index: 1; background: var(--card); }
+.pv3 .hero h2 { font-size: 19px; font-weight: 700; letter-spacing: -.3px; }
+.pv3 .hero .meta { display: flex; gap: 8px; align-items: center; margin-top: 4px; color: var(--label-2); font-size: 12px; flex-wrap: wrap; }
+.pv3 .big-ver { margin-left: auto; text-align: right; flex: none; }
+.pv3 .big-ver .v { font-size: 30px; font-weight: 700; letter-spacing: -.6px; line-height: 1; font-variant-numeric: tabular-nums; }
+.pv3 .big-ver .l { font-size: 11px; color: var(--label-2); margin-top: 4px; }
+.pv3 .fresh { flex-wrap: wrap; row-gap: 6px; display: flex; align-items: center; gap: 14px; padding: 9px 18px; border-top: .5px solid var(--separator); background: var(--group); font-size: 12px; color: var(--label-2); }
+.pv3 .fresh b { color: var(--label); font-weight: 600; font-variant-numeric: tabular-nums; }
+.pv3 .fresh .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); display: inline-block; margin-right: 5px; vertical-align: 1px; }
+.pv3 .fresh .dot.blue { background: var(--blue); }
+.pv3 .fresh .dot.red { background: var(--red); }
+.pv3 .fresh .dot.orange { background: var(--orange); }
+.pv3 .fresh .acts { margin-left: auto; display: flex; gap: 6px; }
+.pv3 .attn { padding: 4px 0; }
+.pv3 .attn-row { display: flex; align-items: center; gap: 11px; padding: 9px 16px; border-top: .5px solid var(--separator); transition: background-color 120ms ease; }
+.pv3 .attn-row:first-child { border-top: 0; }
+.pv3 .attn-row:hover { background: var(--hover); }
+.pv3 .attn-row .sym { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; flex: none; }
+.pv3 .attn-row .sym svg { width: 14px; height: 14px; }
+.pv3 .sym.orange { background: color-mix(in srgb, var(--orange) 16%, transparent); color: var(--orange); }
+.pv3 .sym.blue { background: color-mix(in srgb, var(--blue) 16%, transparent); color: var(--blue); }
+.pv3 .sym.red { background: color-mix(in srgb, var(--red) 16%, transparent); color: var(--red); }
+.pv3 .sym.green { background: color-mix(in srgb, var(--green) 16%, transparent); color: var(--green); }
+.pv3 .sym.purple { background: color-mix(in srgb, var(--purple) 16%, transparent); color: var(--purple); }
+.pv3 .attn-row .t { font-weight: 600; }
+.pv3 .attn-row .s { font-size: 12px; color: var(--label-2); }
+.pv3 .attn-row .btn { margin-left: auto; flex: none; }
+.pv3 .wstats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+.pv3 .stat { padding: 12px 14px; }
+.pv3 .stat .k { font-size: 11.5px; color: var(--label-2); display: flex; align-items: center; gap: 5px; }
+.pv3 .stat .v { font-size: 20px; font-weight: 700; letter-spacing: -.3px; margin-top: 3px; font-variant-numeric: tabular-nums; }
+.pv3 .stat .d { font-size: 11.5px; color: var(--label-2); margin-top: 2px; }
+.pv3 .stat .d .up { color: var(--green); }
+.pv3 .stat .d .down { color: var(--red); }
+.pv3 .stat svg.spark { width: 100%; height: 26px; margin-top: 6px; display: block; }
+.pv3 .stars { color: var(--yellow); letter-spacing: 1px; font-size: 12px; }
+.pv3 .rbar { display: grid; grid-template-columns: 10px 1fr 26px; gap: 6px; align-items: center; font-size: 10.5px; color: var(--label-2); margin-top: 2px; }
+.pv3 .rbar i { height: 4px; border-radius: 2px; background: var(--fill-2); position: relative; overflow: hidden; }
+.pv3 .rbar i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--w); background: var(--yellow); border-radius: 2px; }
+.pv3 .compat { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; font-size: 12px; }
+.pv3 .compat div { display: flex; justify-content: space-between; }
+.pv3 .ov-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; align-items: start; }
+.pv3 .mini-commit { display: flex; gap: 10px; padding: 8px 0; border-top: .5px solid var(--separator); }
+.pv3 .mini-commit:first-child { border-top: 0; padding-top: 0; }
+.pv3 .mini-commit .r { font-weight: 700; font-variant-numeric: tabular-nums; flex: none; width: 70px; }
+.pv3 .mini-commit .m { flex: 1; min-width: 0; }
+.pv3 .mini-commit .m div:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv3 .mini-commit .w { font-size: 11.5px; color: var(--label-2); }
+.pv3 .unread-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--blue); display: inline-block; margin-left: 5px; vertical-align: 1px; }
+.pv3 .mini-rel { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: .5px solid var(--separator); font-size: 12.5px; }
+.pv3 .mini-rel:first-child { border-top: 0; padding-top: 0; }
+.pv3 .mini-rel .v { font-weight: 700; width: 60px; font-variant-numeric: tabular-nums; }
+.pv3 .mini-rel .share { margin-left: auto; width: 90px; height: 5px; border-radius: 3px; background: var(--fill-2); overflow: hidden; }
+.pv3 .mini-rel .share i { display: block; height: 100%; background: var(--blue); }
+.pv3 .mini-rel .pc { width: 34px; text-align: right; color: var(--label-2); font-variant-numeric: tabular-nums; }
+.pv3 .danger-zone { display: flex; gap: 8px; align-items: center; margin-top: 12px; padding-top: 12px; border-top: .5px solid var(--separator); }
+.pv3 /* ---------- Activity ---------- */
+.split { display: flex; height: 100%; }
+.pv3 .split .list { flex: 1; min-width: 0; overflow: auto; }
+.pv3 .split .detail { width: 400px; flex: none; border-left: .5px solid var(--separator); overflow: auto; background: var(--group); }
+.pv3 .feed-head { position: sticky; top: 0; z-index: 3; background: var(--content); padding: 12px 22px 10px; border-bottom: .5px solid var(--separator); display: flex; flex-direction: column; gap: 9px; }
+.pv3 .row-flex { display: flex; align-items: center; gap: 8px; }
+.pv3 .search { display: flex; align-items: center; gap: 6px; background: var(--fill); border-radius: 7px; padding: 4px 9px; width: 300px; color: var(--label-3); font-size: 12px; box-shadow: inset 0 0 0 .5px var(--separator); }
+.pv3 .search input { border: 0; background: transparent; outline: 0; font: inherit; color: var(--label); flex: 1; }
+.pv3 .search svg { width: 12px; height: 12px; }
+.pv3 .chip { border: 0; padding: 3px 10px; border-radius: 999px; background: var(--fill); box-shadow: inset 0 0 0 .5px var(--separator); font-size: 12px; color: var(--label-2); display: inline-flex; gap: 5px; align-items: center; transition: background-color 120ms ease, color 120ms ease; }
+.pv3 .chip:hover { background: var(--fill-2); color: var(--label); }
+.pv3 .chip.on { background: var(--blue); color: #fff; box-shadow: none; }
+.pv3 .chip .n { font-variant-numeric: tabular-nums; opacity: .8; }
+.pv3 .weeks { display: flex; align-items: flex-end; gap: 3px; height: 26px; }
+.pv3 .weeks i { width: 9px; background: color-mix(in srgb, var(--blue) 55%, transparent); border-radius: 2px 2px 0 0; min-height: 2px; }
+.pv3 .weeks i:hover { background: var(--blue); }
+.pv3 .unrel { margin: 10px 22px 0; }
+.pv3 .day { position: sticky; top: 92px; z-index: 2; display: flex; align-items: baseline; gap: 8px; padding: 8px 22px 6px; background: var(--sticky); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-bottom: .5px solid var(--separator); font-weight: 600; font-size: 12.5px; }
+.pv3 .day .sum { margin-left: auto; font-weight: 400; font-size: 11.5px; color: var(--label-2); }
+.pv3 .commits { padding: 4px 22px 4px 38px; position: relative; }
+.pv3 .commits::before { content: ""; position: absolute; left: 29px; top: 0; bottom: 0; width: 2px; background: color-mix(in srgb, var(--blue) 28%, transparent); }
+.pv3 .commit { position: relative; padding: 9px 10px 10px 14px; margin-left: -6px; border-radius: 8px; transition: background-color 120ms ease; }
+.pv3 .commit:hover { background: var(--hover); }
+.pv3 .commit.sel { background: color-mix(in srgb, var(--blue) 13%, transparent); }
+.pv3 .commit::before { content: ""; position: absolute; left: -9px; top: 14px; width: 10px; height: 10px; border-radius: 50%; background: var(--content); box-shadow: 0 0 0 2px var(--blue); }
+.pv3 .commit.release::before { background: var(--green); box-shadow: 0 0 0 2px var(--green), 0 0 0 5px color-mix(in srgb, var(--green) 25%, transparent); }
+.pv3 .commit.wp::before { background: var(--purple); box-shadow: 0 0 0 2px var(--purple); border-radius: 3px; }
+.pv3 .line1 { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--label-2); }
+.pv3 .line1 .r { color: var(--label); font-weight: 700; font-variant-numeric: tabular-nums; }
+.pv3 .line1 .acts { margin-left: auto; display: flex; gap: 4px; opacity: 0; transition: opacity 120ms ease; }
+.pv3 .commit:hover .line1 .acts, .pv3 .commit.sel .line1 .acts { opacity: 1; }
+.pv3 .icon-act { width: 24px; height: 22px; border: 0; border-radius: 6px; background: transparent; display: grid; place-items: center; color: var(--label-2); }
+.pv3 .icon-act:hover { background: var(--fill-2); color: var(--label); }
+.pv3 .icon-act svg { width: 13px; height: 13px; }
+.pv3 .msg { margin: 3px 0 6px; font-size: 13px; }
+.pv3 .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.pv3 .fchip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px 2px 3px; border-radius: 6px; background: var(--fill); box-shadow: inset 0 0 0 .5px var(--separator); font-size: 11.5px; font-family: "SF Mono", ui-monospace, Menlo, monospace; }
+.pv3 .fchip:hover { background: var(--fill-2); }
+.pv3 .fchip i, .pv3 .st i { width: 15px; height: 15px; border-radius: 4px; display: grid; place-items: center; font-style: normal; font-size: 9.5px; font-weight: 800; color: #fff; font-family: -apple-system, system-ui; flex: none; }
+.pv3 .M { --c: var(--blue); }
+.pv3 .A { --c: var(--green); }
+.pv3 .D { --c: var(--red); }
+.pv3 .R { --c: var(--indigo); }
+.pv3 .U { --c: var(--purple); }
+.pv3 .C { --c: var(--orange); }
+.pv3 .S { --c: var(--teal); }
+.pv3 .fchip i, .pv3 .st i { background: var(--c, var(--gray)); }
+.pv3 .fchip.more { padding: 2px 8px; color: var(--label-2); font-family: inherit; }
+.pv3 .marker { display: flex; align-items: center; gap: 8px; margin: 4px 0 4px -6px; font-size: 11.5px; font-weight: 600; }
+.pv3 .marker::after { content: ""; flex: 1; height: 1px; background: currentColor; opacity: .35; }
+.pv3 .marker.wc { color: var(--teal); }
+.pv3 .marker.live { color: var(--green); }
+.pv3 .feed-end { text-align: center; padding: 16px 0 28px; color: var(--label-3); font-size: 12px; }
+.pv3 .d-head { padding: 16px 18px 12px; border-bottom: .5px solid var(--separator); }
+.pv3 .d-head .r { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pv3 .d-body { padding: 12px 18px 20px; }
+.pv3 .d-msg { font-size: 13px; white-space: pre-wrap; margin-bottom: 12px; }
+.pv3 .d-acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.pv3 .files-list { border-radius: 9px; background: var(--card); box-shadow: var(--card-ring); overflow: hidden; }
+.pv3 .files-list .f { display: flex; align-items: center; gap: 8px; padding: 6px 10px; font-size: 12px; border-top: .5px solid var(--separator); font-family: "SF Mono", ui-monospace, Menlo, monospace; }
+.pv3 .files-list .f:first-child { border-top: 0; }
+.pv3 .files-list .f:hover { background: var(--hover); }
+.pv3 .files-list .f.sel { background: color-mix(in srgb, var(--blue) 14%, transparent); }
+.pv3 .files-list .f .ln { margin-left: auto; font-family: -apple-system, system-ui; font-size: 11px; }
+.pv3 .ln .a { color: var(--green); }
+.pv3 .ln .d { color: var(--red); }
+.pv3 .diff { margin-top: 10px; border-radius: 9px; overflow: hidden; box-shadow: var(--card-ring); background: var(--card); font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 11.5px; }
+.pv3 .diff .fh { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: var(--group); border-bottom: .5px solid var(--separator); font-family: -apple-system, system-ui; font-size: 12px; }
+.pv3 .diff .hk { color: var(--label-3); padding: 2px 10px; background: var(--fill); }
+.pv3 .diff .l { display: grid; grid-template-columns: 34px 34px 1fr; line-height: 1.65; white-space: pre; }
+.pv3 .diff .l span { color: var(--label-3); text-align: right; padding-right: 8px; }
+.pv3 .diff .l code { padding-left: 6px; font-size: inherit; overflow: hidden; text-overflow: ellipsis; }
+.pv3 .diff .l.add { background: var(--add-bg); }
+.pv3 .diff .l.add code::before { content: "+"; color: var(--green); margin-right: 4px; }
+.pv3 .diff .l.del { background: var(--del-bg); }
+.pv3 .diff .l.del code::before { content: "−"; color: var(--red); margin-right: 4px; }
+.pv3 .diff .l.ctx code::before { content: " "; margin-right: 4px; }
+.pv3 .diff.split2 .rows { display: grid; grid-template-columns: 1fr 1fr; }
+.pv3 .diff.split2 .l { grid-template-columns: 30px 1fr; }
+.pv3 /* ---------- Releases ---------- */
+.rel-top { display: grid; grid-template-columns: 1.35fr 1fr; gap: 14px; align-items: start; }
+.pv3 .latest { padding: 16px 18px; }
+.pv3 .latest .vrow { display: flex; align-items: center; gap: 10px; }
+.pv3 .latest .vrow h3 { font-size: 24px; font-weight: 700; letter-spacing: -.4px; font-variant-numeric: tabular-nums; }
+.pv3 .latest .sub { font-size: 12px; color: var(--label-2); margin-top: 3px; }
+.pv3 .pipeline { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 14px 0 12px; }
+.pv3 .pipeline .p { padding: 7px 9px; border-radius: 8px; background: var(--fill); font-size: 11.5px; }
+.pv3 .pipeline .p b { display: flex; align-items: center; gap: 5px; font-size: 12px; }
+.pv3 .pipeline .p span { color: var(--label-2); }
+.pv3 .pipeline .p.done b { color: var(--green); }
+.pv3 .pipeline .p.wait b { color: var(--orange); }
+.pv3 .notes-md { font-size: 12.5px; padding: 10px 12px; border-radius: 9px; background: var(--group); }
+.pv3 .notes-md h5 { font-size: 12px; margin-bottom: 4px; }
+.pv3 .notes-md ul { padding-left: 18px; color: var(--label-2); }
+.pv3 .notes-md li { margin: 2px 0; }
+.pv3 .mini-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.pv3 .mini-stats div { font-size: 11.5px; color: var(--label-2); }
+.pv3 .mini-stats b { display: block; font-size: 16px; color: var(--label); font-variant-numeric: tabular-nums; }
+.pv3 .checks .ck { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: .5px solid var(--separator); font-size: 12.5px; }
+.pv3 .checks .ck:first-of-type { border-top: 0; }
+.pv3 .checks .ck .r2 { margin-left: auto; color: var(--label-2); font-size: 11.5px; }
+.pv3 .ok-i { color: var(--green); }
+.pv3 .warn-i { color: var(--orange); }
+.pv3 .bad-i { color: var(--red); }
+.pv3 .info-i { color: var(--blue); }
+.pv3 .chart { width: 100%; height: 150px; display: block; }
+.pv3 .chart .bar { fill: color-mix(in srgb, var(--blue) 55%, transparent); }
+.pv3 .chart .bar:hover { fill: var(--blue); }
+.pv3 .chart .rel line { stroke: var(--green); stroke-dasharray: 3 3; }
+.pv3 .chart .rel text { fill: var(--green); font-size: 10px; font-weight: 600; }
+.pv3 .chart .axis { fill: var(--label-3); font-size: 10px; }
+.pv3 .adopt { display: flex; height: 12px; border-radius: 6px; overflow: hidden; margin: 8px 0 8px; }
+.pv3 .adopt i { display: block; height: 100%; }
+.pv3 .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11.5px; color: var(--label-2); }
+.pv3 .legend span::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--c); margin-right: 5px; }
+.pv3 .table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.pv3 .table th { text-align: left; font-weight: 500; color: var(--label-2); font-size: 11.5px; padding: 6px 10px; border-bottom: .5px solid var(--separator); position: sticky; top: 0; background: var(--content); z-index: 1; }
+.pv3 .table td { padding: 7px 10px; border-bottom: .5px solid var(--separator); white-space: nowrap; }
+.pv3 .table tr:hover td { background: var(--hover); }
+.pv3 .table tr.sel td { background: color-mix(in srgb, var(--blue) 13%, transparent); }
+.pv3 .table .num { font-variant-numeric: tabular-nums; }
+.pv3 .row-acts { opacity: 0; display: flex; gap: 8px; justify-content: flex-end; transition: opacity 120ms ease; }
+.pv3 .table tr:hover .row-acts, .pv3 .table tr.sel .row-acts { opacity: 1; }
+.pv3 .share-cell { display: flex; align-items: center; gap: 6px; }
+.pv3 .share-cell i { display: block; width: 50px; height: 5px; border-radius: 3px; background: var(--fill-2); overflow: hidden; }
+.pv3 .share-cell i b { display: block; height: 100%; background: var(--blue); }
+.pv3 /* ---------- Files ---------- */
+.files-head { padding: 12px 18px 10px; border-bottom: .5px solid var(--separator); display: flex; flex-direction: column; gap: 9px; }
+.pv3 .toggle2 { display: flex; background: var(--fill); border-radius: 999px; padding: 2px; box-shadow: inset 0 0 0 .5px var(--separator); }
+.pv3 .toggle2 button { border: 0; background: transparent; padding: 2px 11px; border-radius: 999px; font-size: 12px; color: var(--label-2); }
+.pv3 .toggle2 button:hover:not(.on) { color: var(--label); }
+.pv3 .toggle2 button.on { background: var(--control); color: var(--label); box-shadow: var(--control-ring); }
+.pv3 .ftable td.name { display: flex; align-items: center; gap: 6px; }
+.pv3 .tw { width: 12px; color: var(--label-2); font-size: 11px; text-align: center; flex: none; }
+.pv3 .ficon { width: 15px; height: 15px; flex: none; color: var(--label-2); }
+.pv3 .ficon.folder { color: var(--blue); }
+.pv3 .cdot { width: 6px; height: 6px; border-radius: 50%; background: var(--orange); flex: none; }
+.pv3 .st { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; }
+.pv3 .wc-bar { display: flex; align-items: center; gap: 8px; padding: 9px 18px; border-top: .5px solid var(--separator); background: var(--group); font-size: 12px; position: sticky; bottom: 0; }
+.pv3 .wc-bar .acts { margin-left: auto; display: flex; gap: 6px; }
+.pv3 .lint { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 12px 18px 16px; }
+.pv3 .img-modes { display: flex; gap: 6px; margin: 8px 0; }
+.pv3 .imgcmp { position: relative; border-radius: 9px; overflow: hidden; box-shadow: 0 0 0 .5px var(--separator); aspect-ratio: 1544/500; background: repeating-conic-gradient(var(--fill-2) 0 25%, transparent 0 50%) 0 0/14px 14px; }
+.pv3 .imgcmp img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pv3 .imgcmp .top { clip-path: inset(0 0 0 var(--cut, 50%)); }
+.pv3 .imgcmp .handle { position: absolute; top: 0; bottom: 0; left: var(--cut, 50%); width: 2px; background: #fff; box-shadow: 0 0 6px rgba(0,0,0,.5); }
+.pv3 .imgcmp.onion .top { clip-path: none; opacity: var(--op, .5); }
+.pv3 .imgcmp.onion .handle { display: none; }
+.pv3 .twoup { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pv3 .twoup figure { margin: 0; }
+.pv3 .twoup .imgbox { border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 .5px var(--separator); aspect-ratio: 1544/500; }
+.pv3 .twoup img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pv3 .twoup figcaption { font-size: 11px; color: var(--label-2); margin-top: 4px; display: flex; justify-content: space-between; }
+.pv3 input[type=range] { width: 100%; }
+.pv3 /* sheet */
+.scrim { position: absolute; inset: 0; background: rgba(0,0,0,.3); display: flex; align-items: flex-start; justify-content: center; padding-top: 70px; z-index: 20; }
+.pv3 select { font: inherit; font-size: 12.5px; padding: 2px 6px; border-radius: 6px; border: 0; background: var(--control); color: var(--label); box-shadow: var(--control-ring); }
+.pv3 .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+
+/* Narrower windows: the number cards wrap, and the two columns stack. */
+.pv3 .wstats { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.pv3 .ov-grid > div { min-width: 0; }
+@media (max-width: 1180px) { .pv3 .ov-grid { grid-template-columns: 1fr; } .pv3 .rel-top { grid-template-columns: 1fr; } }
+@media (max-width: 1100px) { .pv3 .split .detail { width: 340px; } }
+/* Activity header: scrolls away, wraps on narrow windows; day headers stick to the top. */
+.pv3 .feed-head { position: static; }
+.pv3 .feed-head .row-flex { flex-wrap: wrap; }
+.pv3 .feed-head .search { flex: 1 1 200px; width: auto; min-width: 160px; }
+.pv3 .day { top: 0; }
+.pv3 .split .list { min-width: 0; }
+@media (max-width: 1180px) { .pv3 .weeks { display: none; } .pv3 .split .detail { width: 320px; } }
+
+.pv3 .pipeline { grid-template-columns: repeat(3, 1fr); }
+
+/* Files tab on narrow windows. */
+.pv3 .toggle2 button { white-space: nowrap; }
+.pv3 .files-head .row-flex { flex-wrap: wrap; }
+.pv3 .wc-bar { flex-wrap: wrap; row-gap: 6px; }
+.pv3 .wc-bar > .muted { min-width: 0; flex: 1 1 200px; }
+.pv3 .wc-bar .acts { flex-wrap: wrap; }
+@media (max-width: 1280px) { .pv3 .ftable .opt { display: none; } }

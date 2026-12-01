@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { dropsClaimed, overSidebar } from "../components/dropGuard";
 import { open } from "@tauri-apps/plugin-dialog";
 import { Product, ProductType, ReleaseRow, SvnStatus } from "../api";
 import { ProductIcon } from "../components/ProductIcon";
@@ -33,6 +34,8 @@ export function Overview({ products, releases, onOpenProduct, onOpenRelease, svn
   useEffect(() => {
     if (products.length === 0) return;
     const off = getCurrentWebview().onDragDropEvent((event) => {
+      // Drops on the sidebar add a product (App.tsx).
+      if (dropsClaimed() || (event.payload.type === "drop" && overSidebar(event.payload.position))) return;
       if (event.payload.type === "over" || event.payload.type === "enter") setDropping(true);
       else if (event.payload.type === "leave") setDropping(false);
       else if (event.payload.type === "drop") { setDropping(false); if (event.payload.paths[0]) onStartRelease(event.payload.paths[0]); }

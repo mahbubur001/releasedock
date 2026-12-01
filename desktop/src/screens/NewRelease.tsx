@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { dropsClaimed, overSidebar } from "../components/dropGuard";
 import { open } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
@@ -39,6 +40,8 @@ interface Props {
   visible: boolean;
   /** The product New Release was opened for; applied only while no release is under way. */
   requestedProductId?: string;
+  /** "readmeUpdate" opens New Release with Readme & Assets Update chosen (product screen's Update Readme…). */
+  requestedKind?: ReleaseKind;
   /** A release to continue, from Overview or History (Swift `resume`). */
   resumeId?: string;
   onResumeTaken?: () => void;
@@ -60,7 +63,7 @@ interface Props {
 
 /** Package → Checks → Review → Publish, on the Rust release pipeline. */
 export function NewRelease(props: Props) {
-  const { products, releaseRows, visible, requestedProductId, resumeId, onResumeTaken, pendingSource, onPendingTaken, svnInstalled, onChanged, autoRun, restore, onRestoreTaken, onBump } = props;
+  const { products, releaseRows, visible, requestedProductId, requestedKind, resumeId, onResumeTaken, pendingSource, onPendingTaken, svnInstalled, onChanged, autoRun, restore, onRestoreTaken, onBump } = props;
   const [busyAlert, setBusyAlert] = useState(false);
   const [productId, setProductId] = useState(requestedProductId ?? products[0]?.id);
   const product = products.find((p) => p.id === productId);
@@ -84,6 +87,7 @@ export function NewRelease(props: Props) {
   useEffect(() => { if (product?.type !== "plugin") setKind("version"); }, [product]);
   // Swift: the requested product applies only while no release is under way.
   useEffect(() => { if (requestedProductId && !record && stage === "package") setProductId(requestedProductId); }, [requestedProductId]);
+  useEffect(() => { if (requestedKind && !record && stage === "package") setKind(requestedKind); }, [requestedKind, requestedProductId]);
   // A product's remembered template (Swift `reset`/product change).
   useEffect(() => { if (!record) setTemplate(product?.commitMessageTemplate ?? ""); }, [productId]);
   useEffect(() => {
@@ -101,7 +105,7 @@ export function NewRelease(props: Props) {
   // Drag a ZIP or folder onto the window — only while this screen is shown.
   useEffect(() => {
     const off = getCurrentWebview().onDragDropEvent(async (event) => {
-      if (stage !== "package" || !visible) return;
+      if (stage !== "package" || !visible || dropsClaimed() || (event.payload.type === "drop" && overSidebar(event.payload.position))) return;
       if (event.payload.type === "over" || event.payload.type === "enter") setDropping(true);
       else if (event.payload.type === "leave") setDropping(false);
       else if (event.payload.type === "drop") {

@@ -14,6 +14,8 @@ window.addEventListener("error", (e) => report(`${e.message} at ${e.filename}:${
 window.addEventListener("unhandledrejection", (e) => report(`Unhandled rejection: ${String(e.reason?.stack ?? e.reason)}`));
 report("UI started");
 import "./styles/extra.css";
+import "./styles/product-v3.css";
+import "./styles/add-product.css";
 
 // One bundle serves every window: `?window=settings` is Settings, `?window=update` Software Update.
 const windowKind = new URLSearchParams(window.location.search).get("window");

@@ -1,0 +1,45 @@
+{
+ "name": "Astra",
+ "slug": "astra",
+ "version": "4.14.3",
+ "preview_url": "https://wp-themes.com/astra/",
+ "author": {
+  "user_nicename": "brainstormforce",
+  "profile": "https://profiles.wordpress.org/brainstormforce/",
+  "avatar": "https://secure.gravatar.com/avatar/b9280ac641a862e2e148513dfb9567e56a273b649dbfad5df6867d4700a685d2?s=96&d=monsterid&r=g",
+  "display_name": "Brainstorm Force",
+  "author": "Brainstorm Force",
+  "author_url": "https://wpastra.com/about/?utm_source=theme_preview&utm_medium=author_link&utm_campaign=astra_theme"
+ },
+ "screenshot_url": "//ts.w.org/wp-content/themes/astra/screenshot.jpg?ver=4.14.3",
+ "ratings": {
+  "1": 104,
+  "2": 18,
+  "3": 28,
+  "4": 90,
+  "5": 6323
+ },
+ "rating": 98,
+ "num_ratings": 6563,
+ "reviews_url": "https://wordpress.org/support/theme/astra/reviews/",
+ "downloaded": 27942158,
+ "active_installs": 1000000,
+ "last_updated": "2026-11-12",
+ "last_updated_time": "2026-11-12 12:52:00",
+ "creation_time": "2017-05-30 15:45:06",
+ "homepage": "https://wordpress.org/themes/astra/",
+ "download_link": "https://downloads.wordpress.org/theme/astra.4.14.3.zip",
+ "tags": {},
+ "versions": {
+  "4.14.0": "https://downloads.wordpress.org/theme/astra.4.14.0.zip",
+  "4.14.1": "https://downloads.wordpress.org/theme/astra.4.14.1.zip",
+  "4.14.2": "https://downloads.wordpress.org/theme/astra.4.14.2.zip",
+  "4.14.3": "https://downloads.wordpress.org/theme/astra.4.14.3.zip"
+ },
+ "requires": "5.3",
+ "requires_php": "5.3",
+ "is_commercial": true,
+ "external_support_url": "https://wpastra.com/contact/",
+ "is_community": false,
+ "external_repository_url": ""
+}

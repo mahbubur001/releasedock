@@ -15,6 +15,9 @@
 
 pub mod build;
 pub mod code_checks;
+pub mod directory_feed;
+pub mod directory_search;
+pub mod directory_stats;
 pub mod discovery;
 pub mod git;
 pub mod github;
@@ -22,6 +25,7 @@ pub mod github_release_publisher;
 mod http;
 pub mod repository_layout;
 pub mod repository_setup;
+pub mod setup_detection;
 mod url_text;
 pub mod wordpress_org;
 

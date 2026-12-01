@@ -752,11 +752,17 @@ mod tests {
 }
 
 /// Swift's “Delete Product and History”: the stored SVN password, then the product and its
-/// release history. The working copy and release manifests on disk are kept.
+/// release history. The working copy and release manifests on disk are kept, unless
+/// `trash_working_copy` asks to move the working copy to the Trash first.
 #[tauri::command]
-pub fn delete_product(state: State<'_, AppState>, product_id: String) -> CommandResult<()> {
+pub fn delete_product(state: State<'_, AppState>, product_id: String, trash_working_copy: Option<bool>) -> CommandResult<()> {
     let id = Id::parse(&product_id).ok_or("Invalid product id")?;
     let store = state.store.as_ref().map_err(Clone::clone)?;
+    if trash_working_copy == Some(true)
+        && let Some(product) = store.product(id).map_err(|e| e.to_string())?
+    {
+        crate::product_menu::trash_working_copy(&product.working_copy_dir())?;
+    }
     if let Some(product) = store.product(id).map_err(|e| e.to_string())?
         && let (Some(username), Some(host)) = (product.svn_username.as_deref(), url_host(&product.svn_repository_url))
     {

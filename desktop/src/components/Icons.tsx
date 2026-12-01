@@ -26,6 +26,9 @@ export const UpdateIcon = (p: Props) => (
 export const TerminalIcon = (p: Props) => (
   <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} className={p.className}><rect x="2" y="2.5" width="12" height="11" rx="2" /><path d="m5 6 2 2-2 2M8.5 10.5H11" /></svg>
 );
+export const MoreIcon = (p: Props) => (
+  <svg viewBox="0 0 16 16" fill="currentColor" className={p.className}><circle cx="3.5" cy="8" r="1.3" /><circle cx="8" cy="8" r="1.3" /><circle cx="12.5" cy="8" r="1.3" /></svg>
+);
 export const PlugIcon = (p: Props) => (
   <svg viewBox="0 0 16 16" fill="currentColor" className={p.className}><path d="M5 1.5h1.5V5h3V1.5H11V5h1v3a4 4 0 0 1-3.25 3.93V14.5h-1.5v-2.57A4 4 0 0 1 4 8V5h1z" /></svg>
 );

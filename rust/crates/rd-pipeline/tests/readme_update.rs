@@ -213,6 +213,43 @@ async fn nothing_to_update_is_blocked() {
 }
 
 #[tokio::test]
+async fn assets_only_update_commits_just_the_assets() {
+    let h = harness!();
+    let product = register_plugin(&h, ReleaseMode::Assisted, true);
+    // The released package unchanged: only the assets folder has something new.
+    let src = TempDir::new();
+    let plugin = fixtures::make_plugin(&src, "1.0.0");
+    let mut record = readme_update(&h, &product, ReleaseSource::folder(plugin.to_string_lossy()), None);
+    record = h.pipeline.prepare(record.id).await.unwrap();
+    assert_eq!(
+        record.state,
+        ReleaseState::Previewed,
+        "{:?} {:?}",
+        record.validation,
+        record.errors
+    );
+    let paths: Vec<String> = record
+        .preview
+        .as_ref()
+        .unwrap()
+        .changes
+        .iter()
+        .map(|c| c.path.clone())
+        .collect();
+    assert_eq!(paths, ["assets/banner-772x250.png"]);
+
+    h.pipeline.approve(record.id, ApprovalKind::User).await.unwrap();
+    record = h.pipeline.publish(record.id).await.unwrap();
+    assert_eq!(record.state, ReleaseState::Completed, "{:?}", record.errors);
+    let url = h.repo.url();
+    assert!(
+        h.repo
+            .run(&["info", &format!("{url}/sample-plugin/assets/banner-772x250.png")])
+            .is_ok()
+    );
+}
+
+#[tokio::test]
 async fn dry_run_commits_nothing() {
     let h = harness!();
     let product = register_plugin(&h, ReleaseMode::Assisted, false);

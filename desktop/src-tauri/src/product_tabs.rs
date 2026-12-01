@@ -13,7 +13,7 @@ use tauri::State;
 
 type Result<T> = std::result::Result<T, CommandError>;
 
-fn product(state: &AppState, product_id: &str) -> Result<Product> {
+pub(crate) fn product(state: &AppState, product_id: &str) -> Result<Product> {
     let store = state.store.as_ref().map_err(|e| CommandError::from(e.clone()))?;
     let id = Id::parse(product_id).ok_or("Invalid product id")?;
     store.product(id).map_err(|e| e.to_string())?.ok_or_else(|| "The product no longer exists.".into())
@@ -52,9 +52,14 @@ pub struct ActivityEntry {
 #[tauri::command]
 pub async fn activity(state: State<'_, AppState>, product_id: String, limit: Option<usize>) -> Result<Vec<ActivityEntry>> {
     let product = product(&state, &product_id)?;
-    let root_path = url_path(&product.svn_repository_url);
     let entries = state.svn.log(&product.svn_repository_url, limit.unwrap_or(50)).await.map_err(|e| e.to_string())?;
-    Ok(entries
+    Ok(activity_entries(entries, &product.svn_repository_url))
+}
+
+/// Log entries as the Activity tab shows them, paths relative to the product's root.
+pub(crate) fn activity_entries(entries: Vec<rd_svn::SvnLogEntry>, svn_url: &str) -> Vec<ActivityEntry> {
+    let root_path = url_path(svn_url);
+    entries
         .into_iter()
         .map(|e| {
             let paths: Vec<ChangedPath> = e
@@ -73,7 +78,7 @@ pub async fn activity(state: State<'_, AppState>, product_id: String, limit: Opt
             let message = e.message.lines().filter(|l| !l.starts_with(MARKER)).collect::<Vec<_>>().join("\n").trim().to_owned();
             ActivityEntry { revision: e.revision, author: e.author, date: millis(e.date.as_deref()), message, paths, tag, by_release_dock }
         })
-        .collect())
+        .collect()
 }
 
 #[derive(Serialize)]
@@ -476,7 +481,7 @@ mod activity_tests {
 // MARK: Compare versions (research P1 #4) and Vacuum (P2 #19)
 
 /// `trunk` or a tag's version → its URL under the product; None for anything that isn't one.
-fn version_url(base: &str, which: &str) -> Option<String> {
+pub(crate) fn version_url(base: &str, which: &str) -> Option<String> {
     let base = base.trim_end_matches('/');
     if which == "trunk" {
         return Some(format!("{base}/trunk"));

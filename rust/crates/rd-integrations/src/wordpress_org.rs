@@ -73,11 +73,16 @@ impl WordPressOrgService {
         ))
     }
 
-    async fn get(&self, path: &str) -> Result<(u16, Vec<u8>), WordPressOrgError> {
+    pub(crate) async fn get(&self, path: &str) -> Result<(u16, Vec<u8>), WordPressOrgError> {
         let url = self
             .base_url
             .join(path)
             .map_err(|_| WordPressOrgError::InvalidResponse)?;
+        self.get_absolute(url).await
+    }
+
+    /// A GET outside the API base, e.g. the forum feeds on `wordpress.org`.
+    pub(crate) async fn get_absolute(&self, url: Url) -> Result<(u16, Vec<u8>), WordPressOrgError> {
         let response = self
             .client
             .get(url)

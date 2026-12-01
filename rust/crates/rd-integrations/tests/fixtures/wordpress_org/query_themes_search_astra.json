@@ -1,0 +1,59 @@
+{
+ "info": {
+  "page": 1,
+  "pages": 17,
+  "results": 34
+ },
+ "themes": [
+  {
+   "name": "Astra",
+   "slug": "astra",
+   "version": "4.14.3",
+   "preview_url": "https://wp-themes.com/astra/",
+   "author": {
+    "user_nicename": "brainstormforce",
+    "profile": "https://profiles.wordpress.org/brainstormforce/",
+    "avatar": "https://secure.gravatar.com/avatar/b9280ac641a862e2e148513dfb9567e56a273b649dbfad5df6867d4700a685d2?s=96&d=monsterid&r=g",
+    "display_name": "Brainstorm Force",
+    "author": "Brainstorm Force",
+    "author_url": "https://wpastra.com/about/?utm_source=theme_preview&utm_medium=author_link&utm_campaign=astra_theme"
+   },
+   "screenshot_url": "//ts.w.org/wp-content/themes/astra/screenshot.jpg?ver=4.14.3",
+   "rating": 98,
+   "num_ratings": 6563,
+   "active_installs": 1000000,
+   "homepage": "https://wordpress.org/themes/astra/",
+   "requires": "5.3",
+   "requires_php": "5.3",
+   "is_commercial": true,
+   "external_support_url": "https://wpastra.com/contact/",
+   "is_community": false,
+   "external_repository_url": ""
+  },
+  {
+   "name": "Elastra",
+   "slug": "elastra",
+   "version": "1.0.5",
+   "preview_url": "https://wp-themes.com/elastra/",
+   "author": {
+    "user_nicename": "envothemes",
+    "profile": "https://profiles.wordpress.org/envothemes/",
+    "avatar": "https://secure.gravatar.com/avatar/fbfb6069115a2880669be42a480c105d8702f5ba9930b034b3a4223a495931a5?s=96&d=monsterid&r=g",
+    "display_name": "EnvoThemes",
+    "author": "EnvoThemes",
+    "author_url": "https://envothemes.com/"
+   },
+   "screenshot_url": "//ts.w.org/wp-content/themes/elastra/screenshot.png?ver=1.0.5",
+   "rating": 0,
+   "num_ratings": 0,
+   "active_installs": 1000,
+   "homepage": "https://wordpress.org/themes/elastra/",
+   "requires": "7.0",
+   "requires_php": "7.4",
+   "is_commercial": false,
+   "external_support_url": false,
+   "is_community": false,
+   "external_repository_url": ""
+  }
+ ]
+}

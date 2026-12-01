@@ -1,14 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { api, AppInfo, bumpApi, errorText, Product, productsApi, productTabs, ReleaseRow, restoreApi, ServerComparison, SvnStatus, UiTestRelease } from "./api";
+import { writeText } from "@tauri-apps/plugin-clipboard-manager";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import type { ReleaseKind } from "./api";
+import { api, AppInfo, bumpApi, directoryPage, errorText, Product, productMenuApi, productsApi, productTabs, ReleaseRow, restoreApi, ServerComparison, SvnStatus, UiTestRelease } from "./api";
 import { Sidebar, shortName } from "./components/Sidebar";
 import { Toolbar } from "./components/Toolbar";
-import { RefreshIcon, TerminalIcon, UpdateIcon } from "./components/Icons";
+import { MoreIcon, RefreshIcon, TerminalIcon, UpdateIcon } from "./components/Icons";
+import { bulkMenuItems, ProductAction, ProductMenuState, productMenuItems, rememberVersions } from "./components/productMenu";
+import { ContextMenu, ContextMenuRequest } from "./components/ContextMenu";
+import { ChooseVersionSheet, downloadVersion, Notice, NoticeBar } from "./screens/ProductActions";
+import { requestWorkingCopyAction, trashName } from "./screens/workingCopyRequests";
+import { AddProductSheet } from "./screens/AddProduct";
+import { dropsClaimed, overSidebar } from "./components/dropGuard";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { Overview } from "./screens/Overview";
-import { ProductTabs, ProductView, useProductTab } from "./screens/ProductView";
+import { ProductTabs, useProductTab } from "./screens/ProductView";
+import { OverviewAction, ProductOverview } from "./screens/product/Overview";
+import { ActivityTabV3 } from "./screens/product/Activity";
+import { ReleasesTabV3 } from "./screens/product/Releases";
+import { FilesTabV3 } from "./screens/product/Files";
 import { History } from "./screens/History";
-import { ActivityTab, FilesTab, ReleasesTab } from "./screens/ProductTabs";
 import { TranscriptDrawer } from "./components/Transcript";
 import { NewRelease } from "./screens/NewRelease";
 import { ProductSheet, SheetRequest } from "./screens/ProductSheet";
@@ -16,9 +29,12 @@ import { BumpSheet, RestoreRequest, RestoreSheet } from "./screens/RestoreBump";
 import { UpdateToolbarButton, useUpdateStatus } from "./updates/UpdateWindow";
 import { ago } from "./screens/format";
 
+/** Release states after which nothing more happens (History and New Release use the same list). */
+const TERMINAL = ["completed", "failed", "cancelled"];
+
 export type Selection =
   | { kind: "overview" }
-  | { kind: "newRelease"; productId?: string }
+  | { kind: "newRelease"; productId?: string; releaseKind?: ReleaseKind }
   | { kind: "history" }
   | { kind: "product"; id: string };
 
@@ -55,6 +71,18 @@ export default function App() {
     setSelection({ kind: "newRelease", productId });
   }, []);
   const [deleteError, setDeleteError] = useState<string>();
+  const [trashWorkingCopy, setTrashWorkingCopy] = useState(false);
+  /** Products picked with ⌘-click for bulk actions. */
+  const [multi, setMulti] = useState<Set<string>>(new Set());
+  /** What the last product menu action did (screens/ProductActions.tsx). */
+  const [notice, setNotice] = useState<Notice>();
+  const closeNotice = useCallback(() => setNotice(undefined), []);
+  const [chooseVersionFor, setChooseVersionFor] = useState<Product>();
+  /** Add Product v2 (screens/AddProduct.tsx); `path` opens it on Folder or ZIP. */
+  const [addProduct, setAddProduct] = useState<{ path?: string }>();
+  /** The open product menu, and the product it is for (outlined in the sidebar). */
+  const [contextMenu, setContextMenu] = useState<ContextMenuRequest & { productId?: string }>();
+  const closeContextMenu = useCallback(() => setContextMenu(undefined), []);
   const openRelease = useCallback((id: string) => { setResumeId(id); setSelection({ kind: "newRelease" }); }, []);
 
   // How each working copy compares with WordPress.org: one read-only `svn info` per product, on launch and on request.
@@ -66,9 +94,13 @@ export default function App() {
   }, []);
   // Sidebar marks: local changes (local `svn status`) and unread commits (scoped `svn log`, which also notifies).
   const [localChanges, setLocalChanges] = useState<Record<string, number>>({});
+  const [workingCopyExists, setWorkingCopyExists] = useState<Record<string, boolean>>({});
   const [unread, setUnread] = useState<Record<string, number>>({});
   const checkLocal = useCallback((id: string) => {
-    productTabs.workingCopy(id).then((s) => setLocalChanges((old) => ({ ...old, [id]: s.exists ? s.changes.length : 0 })), () => {});
+    productTabs.workingCopy(id).then((s) => {
+      setLocalChanges((old) => ({ ...old, [id]: s.exists ? s.changes.length : 0 }));
+      setWorkingCopyExists((old) => ({ ...old, [id]: s.exists }));
+    }, () => {});
   }, []);
   const checkActivity = useCallback((id: string) => {
     productTabs.activityStatus(id).then((s) => setUnread((old) => ({ ...old, [id]: s.unread.length })), () => {});
@@ -79,6 +111,8 @@ export default function App() {
   selectionRef.current = selection;
   const checkProductRef = useRef(checkProduct);
   checkProductRef.current = checkProduct;
+  const productsRef = useRef(products);
+  productsRef.current = products;
   const productIds = products.map((p) => p.id).join(",");
   useEffect(() => {
     const ids = productIds.split(",").filter(Boolean);
@@ -133,6 +167,14 @@ export default function App() {
       if ((e.metaKey || e.ctrlKey) && e.altKey && !e.shiftKey && e.code === "KeyU") {
         e.preventDefault(); window.dispatchEvent(new Event("rd-update-working-copy")); return;
       }
+      // ⌥⌘R shows the working copy of the product on screen in Finder (the product menu's shortcut).
+      if ((e.metaKey || e.ctrlKey) && e.altKey && !e.shiftKey && e.code === "KeyR") {
+        e.preventDefault();
+        const s = selectionRef.current;
+        const p = s.kind === "product" ? productsRef.current.find((x) => x.id === s.id) : undefined;
+        if (p) api.reveal(p.workingCopyPath).catch((err) => setNotice({ text: errorText(err), error: true }));
+        return;
+      }
       if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
       // ⌘R: refresh everything on screen, including the server checks.
       if (e.key.toLowerCase() === "r" && !e.shiftKey) {
@@ -141,8 +183,14 @@ export default function App() {
         return;
       }
       const key = e.key.toLowerCase();
-      if (key === "n" && e.shiftKey) { e.preventDefault(); setSheet((s) => s ?? { kind: "add" }); return; }
+      if (key === "n" && e.shiftKey) { e.preventDefault(); setAddProduct((a) => a ?? {}); return; }
       if (e.shiftKey) return;
+      // ⌘I edits the product on screen.
+      if (key === "i") {
+        const s = selectionRef.current;
+        if (s.kind === "product") { e.preventDefault(); setSheet((old) => old ?? { kind: "edit", productId: s.id }); }
+        return;
+      }
       if (key === "n") { e.preventDefault(); setSelection((s) => ({ kind: "newRelease", productId: s.kind === "product" ? s.id : undefined })); }
       else if (key === "1") { e.preventDefault(); setSelection({ kind: "overview" }); }
       else if (key === "2") { e.preventDefault(); setSelection((s) => s.kind === "product" ? s : firstProduct.current ? { kind: "product", id: firstProduct.current } : s); }
@@ -159,6 +207,23 @@ export default function App() {
     return () => { clearInterval(timer); window.removeEventListener("keydown", onKey); offLive.then((f) => f()); offOpened.then((f) => f()); };
   }, [reload, startRelease]);
 
+  // A folder or ZIP dropped on the sidebar opens Add Product on Folder or ZIP.
+  useEffect(() => {
+    const off = getCurrentWebview().onDragDropEvent((event) => {
+      if (event.payload.type !== "drop" || dropsClaimed() || !overSidebar(event.payload.position)) return;
+      const path = event.payload.paths[0];
+      if (path) setAddProduct({ path });
+    });
+    return () => { off.then((f) => f()); };
+  }, []);
+  // First launch: with no products yet, Add Product opens by itself.
+  const offeredAdd = useRef(false);
+  useEffect(() => {
+    if (offeredAdd.current || !refreshedAt || error) return;
+    offeredAdd.current = true;
+    if (products.length === 0) setAddProduct({});
+  }, [refreshedAt, products.length, error]);
+
   // Debug launch hooks: open Restore or Bump once the products are loaded.
   useEffect(() => {
     const { restore, bump } = testHooks;
@@ -168,14 +233,95 @@ export default function App() {
     if (bumpProduct) { setBump({ product: bumpProduct, folder: bump!.folder }); setTestHooks((h) => ({ ...h, bump: null })); }
   }, [testHooks, products]);
 
+  // The product menu (components/productMenu.ts) and what each item does.
+  const releaseActive = (id: string) => releases.some((r) => r.productId === id && !TERMINAL.includes(r.state));
+  const menuState = (p: Product): ProductMenuState => ({
+    workingCopyExists: workingCopyExists[p.id], localChanges: localChanges[p.id] ?? 0, unread: unread[p.id] ?? 0,
+    behind: !!server[p.id]?.behind, releaseActive: releaseActive(p.id), platform: info?.platform,
+  });
+  const openProduct = (id: string) => { setSelection({ kind: "product", id }); setTab("overview"); setHistoryFocus(undefined); };
+  const failed = (what: string) => (e: unknown) => setNotice({ text: `${what}: ${errorText(e)}`, error: true });
+  function runAction(p: Product, action: ProductAction) {
+    switch (action.kind) {
+      case "refresh": reload(); checkProduct(p.id); window.dispatchEvent(new Event("rd-refresh")); break;
+      case "newRelease": setSelection({ kind: "newRelease", productId: p.id }); break;
+      case "readmeUpdate": setSelection({ kind: "newRelease", productId: p.id, releaseKind: "readmeUpdate" }); break;
+      case "restore": setRestoreFor(p); break;
+      case "compare": openProduct(p.id); checkServer(p.id); checkLocal(p.id); break;
+      // The Files tab runs working-copy actions, with the same confirmations as its buttons.
+      case "workingCopy": setSelection({ kind: "product", id: p.id }); setTab("files"); setHistoryFocus(undefined); requestWorkingCopyAction(p.id, action.action); break;
+      case "reveal": api.reveal(p.workingCopyPath).catch(failed("Could not show the working copy")); break;
+      case "terminal": productMenuApi.openInTerminal(p.workingCopyPath).catch(failed("Could not open a terminal")); break;
+      case "openPage": { const page = directoryPage(p.svnRepositoryURL); if (page) openUrl(page).catch(failed("Could not open the page")); break; }
+      case "copy": writeText(action.text).then(() => setNotice({ text: `Copied the ${action.what.toLowerCase()} of ${shortName(p.name)}.` }), failed("Could not copy")); break;
+      case "markRead":
+        productTabs.activityStatus(p.id)
+          .then((s) => s.unread.length ? productTabs.markActivityRead(p.id, Math.max(...s.unread)) : undefined)
+          .then(() => checkActivity(p.id), failed("Could not mark the activity as read"));
+        break;
+      case "edit": setSheet({ kind: "edit", productId: p.id }); break;
+      case "remove": setTrashWorkingCopy(false); setConfirmDelete(p); break;
+      case "download": downloadVersion(p, action.version, setNotice); break;
+      case "chooseVersion": setChooseVersionFor(p); break;
+    }
+  }
+  function overviewAction(p: Product, action: OverviewAction) {
+    switch (action) {
+      case "update": case "checkOut": runAction(p, { kind: "workingCopy", action: "update" }); break;
+      case "newRelease": setSelection({ kind: "newRelease", productId: p.id }); break;
+      case "readmeUpdate": setSelection({ kind: "newRelease", productId: p.id, releaseKind: "readmeUpdate" }); break;
+      case "files": case "activity": case "releases": setTab(action); break;
+      case "edit": setSheet({ kind: "edit", productId: p.id }); break;
+      case "remove": setTrashWorkingCopy(false); setConfirmDelete(p); break;
+      case "restore": setRestoreFor(p); break;
+    }
+  }
+  // Update every selected working copy, one after another; products with a release under way are skipped.
+  async function updateAll(ids: string[]) {
+    const picked = products.filter((p) => ids.includes(p.id));
+    const problems: string[] = [];
+    let updated = 0;
+    for (const [i, p] of picked.entries()) {
+      const name = shortName(p.name);
+      if (releaseActive(p.id)) { problems.push(`${name}: a release is in progress`); continue; }
+      setNotice({ text: `Updating ${i + 1} of ${picked.length}: ${name}…`, busy: true });
+      try {
+        const state = await productTabs.update(p.id);
+        if (state.changes.some((c) => c.isConflict || c.isTreeConflict)) problems.push(`${name}: has conflicts to resolve`);
+        else updated += 1;
+      } catch (e) { problems.push(`${name}: ${errorText(e)}`); }
+      checkProduct(p.id);
+    }
+    reload();
+    const done = `Updated ${updated} of ${picked.length} working copies.`;
+    setNotice(problems.length ? { text: `${done} ${problems.join("; ")}.`, error: true } : { text: done });
+  }
+  function productMenu(event: React.MouseEvent, p: Product) {
+    event.preventDefault();
+    if (multi.size > 1 && multi.has(p.id)) {
+      const ids = [...multi];
+      setContextMenu({ x: event.clientX, y: event.clientY, items: bulkMenuItems(ids.length, (action) => {
+        if (action === "refreshAll") { reload(); ids.forEach(checkProduct); }
+        else if (action === "updateAll") updateAll(ids);
+        else setMulti(new Set());
+      }) });
+      return;
+    }
+    openProductMenu(p, event.clientX, event.clientY);
+  }
+  function openProductMenu(p: Product, x: number, y: number) {
+    rememberVersions(p.id);
+    setContextMenu({ x, y, productId: p.id, items: productMenuItems(p, menuState(p), (action) => runAction(p, action)) });
+  }
+
   const product = selection.kind === "product" ? products.find((p) => p.id === selection.id) : undefined;
   const fresh = refreshedAt ? `Refreshed ${ago(refreshedAt)}` : "Loading…";
   const title = product ? shortName(product.name) : selection.kind === "history" ? "History" : selection.kind === "newRelease" ? "New Release" : "Overview";
 
   return (
     <div className={`window platform-${info?.platform ?? "unknown"}`}>
-      <Sidebar products={products} selection={selection} onSelect={(s) => { setSelection(s); setTab("overview"); setHistoryFocus(undefined); }} svn={svn} info={info} onAddProduct={() => setSheet({ kind: "add" })}
-        releases={releases} onEditProduct={(id) => setSheet({ kind: "edit", productId: id })} onDeleteProduct={setConfirmDelete}
+      <Sidebar products={products} selection={selection} onSelect={(s) => { setSelection(s); setTab("overview"); setHistoryFocus(undefined); }} svn={svn} info={info} onAddProduct={() => setAddProduct({})}
+        releases={releases} onProductMenu={productMenu} menuTarget={contextMenu?.productId} multi={multi} onMultiChange={setMulti}
         marks={(id) => ({ local: localChanges[id] ?? 0, unread: unread[id] ?? 0, behind: !!server[id]?.behind, problem: server[id]?.problem })} />
       <section className="main">
         <Toolbar title={title} subtitle={fresh}>
@@ -186,6 +332,10 @@ export default function App() {
             <button className="tb-btn" title="Refresh" onClick={reload}><RefreshIcon /></button>
             {product && <button className="tb-btn" title="Working copy" onClick={() => setTab("files")}><UpdateIcon />Files</button>}
             {product && <button className={`tb-btn ${transcriptOpen ? "on" : ""}`} title="Transcript" onClick={() => setTranscriptOpen((o) => !o)}><TerminalIcon /></button>}
+            {product && <button className="tb-btn" title="Product actions" onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              openProductMenu(product, r.left, r.bottom + 4);
+            }}><MoreIcon /></button>}
           </div>
           <button className="btn blue" title="New Release (⌘N)" disabled={products.length === 0} onClick={() => setSelection({ kind: "newRelease", productId: product?.id })}>New Release…</button>
         </Toolbar>
@@ -193,33 +343,33 @@ export default function App() {
           {error && <div className="pad"><div className="card"><b>Couldn't read ReleaseDock's data.</b><p className="muted selectable">{error}</p>
             <div className="actions" style={{ marginTop: 10 }}><button className="btn" onClick={() => api.quit()}>Quit</button></div></div></div>}
           {!error && selection.kind === "overview" && <Overview products={products} releases={releases} onOpenProduct={(id) => setSelection({ kind: "product", id })} onOpenRelease={openRelease} svn={svn} onCheckSvn={() => api.svnStatus().then(setSvn)}
-            onStartRelease={startRelease} onAddProduct={() => setSheet({ kind: "add" })} />}
+            onStartRelease={startRelease} onAddProduct={() => setAddProduct({})} />}
           {!error && selection.kind === "history" && <History releases={releases} products={products} onChanged={reload} onOpenRelease={openRelease} focus={historyFocus} />}
           {/* Always mounted: a prepared release survives switching sections (Swift keeps it in AppModel). */}
           {!error && products.length === 0 && selection.kind === "newRelease" && (
             <div className="pad"><div className="card empty-card">
               <b>No products</b><span className="muted">Add a plugin or theme before releasing.</span>
-              <button className="btn blue" onClick={() => setSheet({ kind: "add" })}>Add Product…</button>
+              <button className="btn blue" onClick={() => setAddProduct({})}>Add Product…</button>
             </div></div>
           )}
           {!error && products.length > 0 && (
             <NewRelease visible={selection.kind === "newRelease"} releaseRows={releases}
               products={products} requestedProductId={selection.kind === "newRelease" ? selection.productId : undefined}
+              requestedKind={selection.kind === "newRelease" ? selection.releaseKind : undefined}
               resumeId={resumeId} onResumeTaken={() => setResumeId(undefined)}
               pendingSource={pendingSource} onPendingTaken={() => setPendingSource(undefined)}
               svnInstalled={!!svn?.version} onChanged={reload} onViewHistory={() => setSelection({ kind: "history" })}
               autoRun={autoRun} restore={restoreRun} onRestoreTaken={() => setRestoreRun(undefined)}
               onBump={(p, folder, onApplied) => setBump({ product: p, folder, onApplied })} />
           )}
-          {!error && product && tab === "overview" && <ProductView product={product} releases={releases.filter((r) => r.productId === product.id)} tab={tab}
-            onEdit={() => setSheet({ kind: "edit", productId: product.id })}
-            onBump={(folder) => setBump({ product, folder })}
-            onRestore={() => setRestoreFor(product)} onDelete={() => setConfirmDelete(product)}
-            onOpenHistory={(id) => { setHistoryFocus(id); setSelection({ kind: "history" }); }}
-            onChanged={reload} server={server[product.id]} onCheckServer={() => { checkServer(product.id); checkLocal(product.id); }} />}
-          {!error && product && tab === "activity" && <ActivityTab key={product.id} product={product} onRead={() => checkActivity(product.id)} />}
-          {!error && product && tab === "releases" && <ReleasesTab key={product.id} product={product} />}
-          {!error && product && tab === "files" && <FilesTab key={product.id} product={product} onChanged={reload} onEdit={() => setSheet({ kind: "edit", productId: product.id })} />}
+          {!error && product && tab === "overview" && <ProductOverview key={product.id} product={product} releases={releases.filter((r) => r.productId === product.id)}
+            status={{ localChanges: localChanges[product.id] ?? 0, unread: unread[product.id] ?? 0, workingCopyExists: workingCopyExists[product.id], server: server[product.id] }}
+            onCheckServer={() => { checkServer(product.id); checkLocal(product.id); }}
+            onAction={(action) => overviewAction(product, action)} onOpenRelease={openRelease} onBump={(folder) => setBump({ product, folder })} />}
+          {!error && product && tab === "activity" && <ActivityTabV3 key={product.id} product={product} server={server[product.id]} onRead={() => checkActivity(product.id)} onNewRelease={() => setSelection({ kind: "newRelease", productId: product.id })} />}
+          {!error && product && tab === "releases" && <ReleasesTabV3 key={product.id} product={product} releases={releases.filter((r) => r.productId === product.id)} onRestore={() => setRestoreFor(product)}
+            onReadmeUpdate={() => overviewAction(product, "readmeUpdate")} onOpenRelease={openRelease} notify={setNotice} />}
+          {!error && product && tab === "files" && <FilesTabV3 key={product.id} product={product} onChanged={() => { reload(); checkLocal(product.id); }} onEdit={() => setSheet({ kind: "edit", productId: product.id })} />}
         </div>
         <TranscriptDrawer productId={product?.id} open={transcriptOpen && !!product} onClose={() => setTranscriptOpen(false)} />
       </section>
@@ -228,13 +378,17 @@ export default function App() {
           <div className="card sheet" onClick={(e) => e.stopPropagation()}>
             <h3>Delete {confirmDelete.name}?</h3>
             <p className="muted">The product, its release history and its stored SVN password are removed. The SVN working copy and release manifests on disk are kept.</p>
+            <label className="check" style={{ display: "flex", gap: 8, alignItems: "flex-start", margin: "10px 0" }}>
+              <input type="checkbox" checked={trashWorkingCopy} onChange={(e) => setTrashWorkingCopy(e.target.checked)} />
+              <span>Also move the working copy to the {trashName()}<br /><span className="muted">Off: the folder stays on disk and can be added again later.</span></span>
+            </label>
             {deleteError && <p className="problem-text selectable">{deleteError}</p>}
             <div className="actions">
               <button className="btn" onClick={() => { setConfirmDelete(undefined); setDeleteError(undefined); }}>Cancel</button>
               <button className="btn danger" onClick={async () => {
                 const doomed = confirmDelete;
                 try {
-                  await productsApi.delete(doomed.id);
+                  await productsApi.delete(doomed.id, trashWorkingCopy);
                   setConfirmDelete(undefined); setDeleteError(undefined);
                   setSelection((s) => (s.kind === "product" && s.id === doomed.id ? { kind: "overview" } : s));
                   reload();
@@ -244,6 +398,17 @@ export default function App() {
           </div>
         </div>
       )}
+      {chooseVersionFor && (
+        <ChooseVersionSheet product={chooseVersionFor} onClose={() => setChooseVersionFor(undefined)}
+          onPick={(version) => { const p = chooseVersionFor; setChooseVersionFor(undefined); downloadVersion(p, version, setNotice); }} />
+      )}
+      <NoticeBar notice={notice} platform={info?.platform} onClose={closeNotice} />
+      {addProduct && (
+        <AddProductSheet initialPath={addProduct.path} onClose={() => setAddProduct(undefined)} notify={setNotice}
+          onManual={() => { setAddProduct(undefined); setSheet({ kind: "add", screen: "manual" }); }}
+          onAdded={(id, openIt) => { reload(); if (openIt) { setSelection({ kind: "product", id }); setTab("overview"); } }} />
+      )}
+      {contextMenu && <ContextMenu key={`${contextMenu.x},${contextMenu.y}`} request={contextMenu} onClose={closeContextMenu} />}
       {restoreFor && (
         <RestoreSheet product={restoreFor} canStart={!!svn?.version && !svn.problem} autoStart={restoreAuto} onClose={() => setRestoreFor(undefined)}
           onStart={(request) => {

@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+	<rss version="2.0"
+		xmlns:content="http://purl.org/rss/1.0/modules/content/"
+		xmlns:wfw="http://wellformedweb.org/CommentAPI/"
+		xmlns:dc="http://purl.org/dc/elements/1.1/"
+		xmlns:atom="http://www.w3.org/2005/Atom"
+
+			>
+
+	<channel>
+
+		<title>WordPress.org Forums &#187; [Classic Editor] Support</title>
+		<atom:link href="https://wordpress.org/support/plugin/classic-editor/feed/" rel="self" type="application/rss+xml" />
+		<link>https://wordpress.org/support/plugin/classic-editor/feed/</link>
+		<description></description>		<lastBuildDate>Tue, 01 Dec 2026 07:54:14 +0000</lastBuildDate>
+		<generator>https://bbpress.org/?v=2.7.0-alpha-4</generator>
+		<language>en-US</language>
+
+		
+		
+			
+				<item>
+					<guid>https://wordpress.org/support/topic/classic-editor-1-7-0-with-wordpress-7-1-5/</guid>
+					<title>[Classic Editor] Classic Editor 1.7.0 with WordPress 7.1.5:</title>
+					<link>https://wordpress.org/support/topic/classic-editor-1-7-0-with-wordpress-7-1-5/</link>
+					<pubDate>Tue, 01 Dec 2026 07:09:17 +0000</pubDate>
+					<dc:creator>seyda66</dc:creator>
+
+					
+					<description>
+						<![CDATA[
+						<p>
+							Replies: 0						</p>
+						<pre class="wp-block-code"><code>I am experiencing an intermittent saving issue with Classic Editor and would like to know whether this could be related to compatibility with the latest WordPress version.<br /><br />My current environment:<br /><br />• WordPress 7.1.5<br />• Classic Editor 1.7.0<br />• SmartMag theme<br />• Rank Math SEO<br />• LiteSpeed Cache<br />• OpenLiteSpeed server<br />• Google Chrome on Windows<br /><br />When editing an existing post and clicking Update, Chrome displays the warning "Changes you made may not be saved."<br /><br />After several tests, I observed the following:<br /><br />• Updating a post without making changes works normally.<br />• Changing only the post title triggers the warning, although the title is saved.<br />• When making several changes, the most recent modification is sometimes lost, particularly when editing the Rank Math SEO snippet last.<br />• Updating the same post a second time generally works normally.<br />• Switching from Visual to Text mode before updating worked correctly during one test.<br />• Waiting approximately 15 seconds after making the final changes before clicking Update also prevented the warning and allowed all changes to be saved during another test.<br /><br />I noticed that Classic Editor 1.7.0 is currently listed as compatible up to WordPress 7.0.9, while my installation is running WordPress 7.1.5.<br /><br />Are there any known compatibility issues, JavaScript synchronization problems or conflicts involving autosave with these versions?<br /><br />Could you please advise what might be causing this behaviour and what diagnostic steps you recommend?<br /><br />Thank you.</code></pre>
+						]]>
+					</description>
+
+					
+					
+					
+				</item>
+<item>
+					<guid>https://wordpress.org/support/topic/classic-editor-update-to-php-8-4/</guid>
+					<title>[Classic Editor] Classic Editor Update to PHP 8.4</title>
+					<link>https://wordpress.org/support/topic/classic-editor-update-to-php-8-4/</link>
+					<pubDate>Wed, 28 Oct 2026 17:03:52 +0000</pubDate>
+					<dc:creator>lesliemossschulz</dc:creator>
+
+					
+					<description>
+						<![CDATA[
+						<p>
+							Replies: 1						</p>
+						<p class="wp-block-paragraph">Trying to update to php 8.4.</p>
+
+
+
+<p class="wp-block-paragraph">Website fails to load.</p>
+
+
+
+<p class="wp-block-paragraph">Can return to php 7.3 and its works.  Is the Classic Editor compatible with Php 8.4?</p>
+						]]>
+					</description>
+
+					
+					
+					
+				</item>
+	</channel>
+	</rss>

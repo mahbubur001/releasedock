@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>ReleaseDock — Add Product v2 (preview)</title>
+<style>
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --blue: #007aff; --green: #34c759; --orange: #ff9500; --red: #ff3b30; --purple: #af52de; --gray: #8e8e93; --yellow: #ffcc00;
+  --label: rgba(0,0,0,.86); --label-2: rgba(0,0,0,.54); --label-3: rgba(0,0,0,.30);
+  --separator: rgba(0,0,0,.09); --fill: rgba(0,0,0,.05); --fill-2: rgba(0,0,0,.08); --hover: rgba(0,0,0,.045);
+  --content: #ffffff; --sidebar: #ececf0; --group: #f5f5f7; --card: #ffffff;
+  --card-ring: 0 0 0 .5px rgba(0,0,0,.10), 0 1px 2px rgba(0,0,0,.05);
+  --control: #ffffff; --control-ring: 0 0 0 .5px rgba(0,0,0,.16), 0 .5px 1.5px rgba(0,0,0,.10);
+  --sheet: #f6f6f8;
+  --window-shadow: 0 0 0 .5px rgba(0,0,0,.22), 0 30px 80px rgba(0,0,0,.28), 0 8px 24px rgba(0,0,0,.12);
+  --wallpaper: radial-gradient(1200px 700px at 12% 8%, #8fb8ff 0%, transparent 60%), radial-gradient(900px 700px at 92% 18%, #f7a8d8 0%, transparent 55%), #dfe6f3;
+}
+[data-theme="dark"] {
+  --blue: #0a84ff; --green: #30d158; --orange: #ff9f0a; --red: #ff453a; --purple: #bf5af2; --gray: #98989d; --yellow: #ffd60a;
+  --label: rgba(255,255,255,.90); --label-2: rgba(255,255,255,.56); --label-3: rgba(255,255,255,.28);
+  --separator: rgba(255,255,255,.09); --fill: rgba(255,255,255,.06); --fill-2: rgba(255,255,255,.10); --hover: rgba(255,255,255,.06);
+  --content: #1e1e20; --sidebar: #29292d; --group: #262629; --card: #2a2a2d;
+  --card-ring: 0 0 0 .5px rgba(255,255,255,.08), 0 1px 2px rgba(0,0,0,.3);
+  --control: rgba(255,255,255,.12); --control-ring: 0 0 0 .5px rgba(255,255,255,.10), 0 .5px 1px rgba(0,0,0,.4);
+  --sheet: #2b2b2e;
+  --window-shadow: 0 0 0 .5px rgba(0,0,0,.8), inset 0 0 0 .5px rgba(255,255,255,.12), 0 30px 80px rgba(0,0,0,.55);
+  --wallpaper: radial-gradient(1200px 700px at 12% 8%, #1d3a78 0%, transparent 60%), radial-gradient(900px 700px at 92% 18%, #5a1f52 0%, transparent 55%), #101218;
+}
+* { box-sizing: border-box; margin: 0; }
+body { font: 13px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; color: var(--label); background: var(--wallpaper); background-attachment: fixed; -webkit-font-smoothing: antialiased; min-height: 100vh; padding: 16px 20px 40px; display: flex; flex-direction: column; align-items: center; cursor: default; }
+button { font: inherit; color: inherit; cursor: default; }
+.web { cursor: pointer; }
+.mono { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 11.5px; }
+.controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 14px; padding: 6px; border-radius: 12px; background: rgba(0,0,0,.45); color: #fff; backdrop-filter: blur(20px); }
+.controls b { font-weight: 600; padding: 0 4px 0 8px; opacity: .65; font-size: 11px; text-transform: uppercase; letter-spacing: .4px; }
+.controls button { border: 0; background: transparent; color: #fff; padding: 5px 10px; border-radius: 8px; font-size: 12px; }
+.controls button:hover { background: rgba(255,255,255,.1); } .controls button.on { background: rgba(255,255,255,.22); }
+.controls .sep { width: 1px; height: 18px; background: rgba(255,255,255,.2); margin: 0 2px; }
+.notes { max-width: 1180px; width: 100%; margin-top: 18px; color: #fff; background: rgba(0,0,0,.5); backdrop-filter: blur(20px); border-radius: 14px; padding: 16px 20px; line-height: 1.55; }
+.notes h3 { font-size: 13px; margin: 10px 0 6px; } .notes h3:first-child { margin-top: 0; }
+.notes ul { padding-left: 18px; columns: 2; column-gap: 32px; } .notes li { break-inside: avoid; margin-bottom: 4px; }
+.notes .src { opacity: .6; font-size: 11.5px; }
+
+.window { width: 1180px; height: 780px; display: flex; border-radius: 12px; overflow: hidden; background: var(--content); box-shadow: var(--window-shadow); position: relative; }
+.sidebar { width: 250px; flex: none; background: var(--sidebar); border-right: .5px solid var(--separator); padding-top: 46px; display: flex; flex-direction: column; }
+.side-head { display: flex; font-size: 11px; font-weight: 600; color: var(--label-3); padding: 8px 18px 4px; }
+.side-head span { margin-left: auto; }
+.nav { list-style: none; padding: 0 10px; }
+.nav li { display: flex; align-items: center; gap: 9px; padding: 4px 8px; border-radius: 7px; }
+.nav li img { width: 26px; height: 26px; border-radius: 6.5px; }
+.nav li .s { font-size: 11px; color: var(--label-2); }
+.side-foot { margin-top: auto; border-top: .5px solid var(--separator); padding: 8px 12px; display: flex; align-items: center; gap: 8px; }
+.icon-btn { width: 28px; height: 28px; border: 0; border-radius: 7px; background: transparent; display: grid; place-items: center; color: var(--label-2); margin-left: auto; }
+.icon-btn:hover { background: var(--fill-2); color: var(--label); }
+.icon-btn.ring { box-shadow: 0 0 0 2px var(--blue); color: var(--blue); }
+.main { flex: 1; background: var(--content); }
+.scrim { position: absolute; inset: 0; background: rgba(0,0,0,.32); display: flex; justify-content: center; align-items: flex-start; padding-top: 34px; }
+.sheet { width: 720px; height: 690px; background: var(--sheet); border-radius: 14px; box-shadow: var(--window-shadow); display: flex; flex-direction: column; overflow: hidden; animation: sheet-in 220ms var(--ease-out); }
+@keyframes sheet-in { from { opacity: 0; transform: translateY(-10px) scale(.99); } }
+@media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
+.sheet-head { padding: 16px 20px 10px; display: flex; align-items: center; gap: 10px; }
+.sheet-head h2 { font-size: 15px; font-weight: 650; }
+.steps { margin-left: auto; display: flex; gap: 6px; font-size: 11.5px; color: var(--label-3); }
+.steps span.on { color: var(--label); font-weight: 600; } .steps span.done { color: var(--green); }
+.seg { display: flex; background: var(--fill); border-radius: 8px; padding: 2px; box-shadow: inset 0 0 0 .5px var(--separator); margin: 0 20px; }
+.seg button { flex: 1; border: 0; background: transparent; padding: 4px 10px; border-radius: 6px; font-size: 12.5px; color: var(--label-2); }
+.seg button:hover:not(.on) { color: var(--label); background: var(--hover); }
+.seg button.on { background: var(--control); color: var(--label); box-shadow: var(--control-ring); }
+.sheet-body { flex: 1; overflow: auto; padding: 14px 20px; }
+.sheet-foot { display: flex; align-items: center; gap: 8px; padding: 12px 20px; border-top: .5px solid var(--separator); }
+.btn { border: 0; border-radius: 6px; padding: 4px 12px; background: var(--control); box-shadow: var(--control-ring); font-size: 13px; transition: transform 120ms ease, filter 120ms ease; white-space: nowrap; }
+.btn:hover:not(:disabled) { filter: brightness(1.08); } .btn:active:not(:disabled) { transform: scale(.97); } .btn:disabled { opacity: .45; }
+.btn.blue { background: var(--blue); color: #fff; box-shadow: none; } .btn.sm { font-size: 12px; padding: 2px 9px; }
+.link { border: 0; background: none; padding: 0; color: var(--blue); font-size: 12.5px; } .link:hover { text-decoration: underline; }
+.muted { color: var(--label-2); } .faint { color: var(--label-3); }
+.spacer { flex: 1; }
+.search { display: flex; align-items: center; gap: 8px; background: var(--control); box-shadow: var(--control-ring), 0 0 0 3px color-mix(in srgb, var(--blue) 30%, transparent); border-radius: 9px; padding: 8px 12px; font-size: 14px; }
+.search input { flex: 1; border: 0; outline: 0; background: transparent; font: inherit; color: var(--label); }
+.search svg { width: 16px; height: 16px; color: var(--label-2); }
+.hint { font-size: 11.5px; color: var(--label-2); margin: 7px 2px 12px; }
+.list { background: var(--card); border-radius: 10px; box-shadow: var(--card-ring); overflow: hidden; }
+.item { display: flex; align-items: center; gap: 11px; padding: 9px 12px; border-top: .5px solid var(--separator); transition: background-color 120ms ease; }
+.item:first-child { border-top: 0; }
+.item:hover { background: var(--hover); }
+.item.sel { background: color-mix(in srgb, var(--blue) 12%, transparent); }
+.item img, .item .ph { width: 38px; height: 38px; border-radius: 9px; flex: none; background: var(--fill-2); object-fit: cover; box-shadow: 0 0 0 .5px var(--separator); }
+.item .n { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item .s { font-size: 11.5px; color: var(--label-2); }
+.item .r { margin-left: auto; display: flex; align-items: center; gap: 8px; flex: none; }
+.item input[type=checkbox] { width: 15px; height: 15px; accent-color: var(--blue); }
+.item.added { opacity: .55; }
+.tag { display: inline-flex; align-items: center; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px; white-space: nowrap; }
+.tag.green { background: color-mix(in srgb, var(--green) 16%, transparent); color: var(--green); }
+.tag.gray { background: var(--fill-2); color: var(--label-2); }
+.tag.blue { background: color-mix(in srgb, var(--blue) 16%, transparent); color: var(--blue); }
+.tag.orange { background: color-mix(in srgb, var(--orange) 16%, transparent); color: var(--orange); }
+.field { border: 0; border-radius: 6px; background: var(--control); box-shadow: var(--control-ring); padding: 4px 8px; font: inherit; font-size: 12.5px; color: var(--label); outline: 0; }
+.field:focus { box-shadow: var(--control-ring), 0 0 0 3px color-mix(in srgb, var(--blue) 35%, transparent); }
+.drop { border: 1.5px dashed var(--label-3); border-radius: 12px; padding: 32px 20px; text-align: center; transition: border-color 150ms ease, background-color 150ms ease; }
+.drop.over { border-color: var(--blue); background: color-mix(in srgb, var(--blue) 8%, transparent); }
+.drop svg { width: 34px; height: 34px; color: var(--label-2); margin-bottom: 8px; }
+.detect { margin-top: 14px; }
+.setup { display: flex; flex-direction: column; gap: 10px; }
+.srow { display: grid; grid-template-columns: 22px 150px 1fr auto; gap: 10px; align-items: center; padding: 10px 12px; background: var(--card); border-radius: 10px; box-shadow: var(--card-ring); }
+.srow .ok { color: var(--green); } .srow .need { color: var(--orange); } .srow .opt { color: var(--label-3); }
+.srow svg { width: 16px; height: 16px; }
+.srow .k { font-weight: 600; font-size: 12.5px; }
+.srow .v { min-width: 0; font-size: 12.5px; } .srow .v .sub { font-size: 11.5px; color: var(--label-2); }
+.hero { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; }
+.hero img { width: 48px; height: 48px; border-radius: 11px; }
+.hero h3 { font-size: 15px; } .hero .s { color: var(--label-2); font-size: 12px; }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+th { text-align: left; font-weight: 500; color: var(--label-2); font-size: 11.5px; padding: 6px 10px; border-bottom: .5px solid var(--separator); }
+td { padding: 8px 10px; border-bottom: .5px solid var(--separator); white-space: nowrap; }
+tr:hover td { background: var(--hover); }
+.prog { display: flex; flex-direction: column; gap: 8px; }
+.pitem { display: grid; grid-template-columns: 38px 1fr 160px; gap: 11px; align-items: center; padding: 10px 12px; background: var(--card); border-radius: 10px; box-shadow: var(--card-ring); }
+.pitem img { width: 38px; height: 38px; border-radius: 9px; }
+.bar { height: 5px; border-radius: 3px; background: var(--fill-2); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--blue); border-radius: 3px; transition: width 400ms var(--ease-out); }
+.bar.done i { background: var(--green); }
+.spinner { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--fill-2); border-top-color: var(--blue); animation: spin .8s linear infinite; display: inline-block; vertical-align: -2px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.banner { display: flex; gap: 10px; align-items: center; padding: 9px 12px; border-radius: 10px; font-size: 12.5px; margin-bottom: 12px; background: color-mix(in srgb, var(--blue) 10%, transparent); box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--blue) 35%, transparent); }
+.banner.orange { background: color-mix(in srgb, var(--orange) 11%, transparent); box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--orange) 35%, transparent); }
+.empty-main { height: 100%; display: grid; place-items: center; text-align: center; }
+.empty-main .box { width: 460px; }
+.empty-main h2 { font-size: 18px; margin: 10px 0 6px; }
+</style>
+</head>
+<body>
+<div class="controls">
+  <b>Step</b>
+  <button data-step="find" class="on">1 · Find</button><button data-step="setup">2 · Set up (one)</button><button data-step="bulk">2 · Set up (several)</button><button data-step="progress">3 · Adding</button>
+  <span class="sep"></span>
+  <b>Find by</b>
+  <button data-tab="search" class="on">Search</button><button data-tab="mine">My plugins &amp; themes</button><button data-tab="folder">Folder or ZIP</button>
+  <span class="sep"></span>
+  <b>Also</b><button data-step="empty">First launch</button>
+  <span class="sep"></span>
+  <b>Theme</b><button data-theme="light">Light</button><button data-theme="dark" class="on">Dark</button>
+</div>
+
+<div class="window">
+  <aside class="sidebar">
+    <div class="side-head">Products <span id="count">8</span></div>
+    <ul class="nav" id="side"></ul>
+    <div class="side-foot"><span class="muted" style="font-size:11.5px">ReleaseDock 0.4.1</span><button class="icon-btn ring" title="Add Product… ⇧⌘N"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 3v10M3 8h10"/></svg></button></div>
+  </aside>
+  <section class="main" id="main"></section>
+  <div class="scrim" id="scrim"><div class="sheet" id="sheet"></div></div>
+</div>
+
+<div class="notes" id="notes"></div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const ICON = (slug, ext = "png") => `https://ps.w.org/${slug}/assets/icon-128x128.${ext}`;
+// The 15 plugins of the WordPress.org account techlabpro1 (api.wordpress.org, 1 December 2026).
+const mine = [
+  ["classified-listing", "Classified Listing – AI-Powered Business Directory", "6.3.1", "8,000+", "gif", true],
+  ["classified-listing-toolkits", "Classified Listing Toolkits", "1.4.1", "4,000+", "png", true],
+  ["tlp-food-menu", "Food Menu – Restaurant Menu & Online Ordering", "6.0.9", "2,000+", "gif", false],
+  ["rt-wp-logo-slider", "Logo Slider", "1.1.6", "30+", "png", false],
+  ["wp-logo-showcase", "Logo Slider and Showcase", "2.0.0", "7,000+", "png", false],
+  ["radius-booking", "Radius Booking – Appointment Booking Calendar", "1.0.24", "500+", "png", true],
+  ["tlp-portfolio", "Radius Portfolio – Filterable Grid, Gallery", "4.0.0", "7,000+", "gif", true],
+  ["review-schema", "SchemaEngine AI – AI Schema Markup, Reviews", "4.0.0", "10,000+", "gif", true],
+  ["shopbuilder", "ShopBuilder – WooCommerce Builder For Elementor", "3.4.4", "10,000+", "png", true],
+  ["tlp-team", "Team – Team Members Showcase Plugin", "6.0.7", "10,000+", "gif", true],
+  ["testimonial-slider-and-showcase", "Testimonial – Testimonial Slider and Showcase", "3.0.3", "20,000+", "gif", false],
+  ["the-post-grid", "The Post Grid – Shortcode, Gutenberg Blocks", "7.9.11", "100,000+", "gif", true],
+  ["woo-product-variation-gallery", "Variation Images Gallery for WooCommerce", "2.4.6", "10,000+", "gif", false],
+  ["woo-product-variation-swatches", "Variation Swatches for WooCommerce", "2.5.3", "9,000+", "png", false],
+  ["business-reviews-wp", "Widget for Google Reviews", "1.0.17", "1,000+", "png", false],
+];
+let step = "find", tab = "search", query = "food", picked = new Set(["tlp-food-menu", "testimonial-slider-and-showcase", "woo-product-variation-swatches"]), over = false, progress = 0;
+
+const svg = { search: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM10.5 10.5 14 14"/></svg>',
+  ok: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5 6.5 12 13 4.5"/></svg>',
+  dot: '<svg viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="8" r="3"/></svg>',
+  warn: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 2.5 14 13H2zM8 6.5v3M8 11.3v.2"/></svg>',
+  folder: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2 4.5a1 1 0 0 1 1-1h3l1.5 1.5H13a1 1 0 0 1 1 1V12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1z"/></svg>' };
+const img = (slug, ext) => `<img src="${ICON(slug, ext)}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'ph'}))">`;
+
+function itemRow([slug, name, ver, inst, ext, added], mode) {
+  const sel = picked.has(slug);
+  return `<div class="item ${added ? "added" : ""} ${mode === "check" && sel ? "sel" : ""}" data-slug="${slug}">
+    ${img(slug, ext)}<div style="min-width:0"><div class="n">${name}</div><div class="s"><span class="mono">${slug}</span> · ${ver} · ${inst} active installs</div></div>
+    <div class="r">${added ? '<span class="tag gray">Already in ReleaseDock</span>' : mode === "check" ? `<input type="checkbox" ${sel ? "checked" : ""} aria-label="Add ${name}">` : '<button class="btn sm blue" data-add>Add…</button>'}</div></div>`;
+}
+
+function findStep() {
+  let body = "";
+  if (tab === "search") {
+    const q = query.toLowerCase();
+    const hits = mine.filter((p) => !q || p[0].includes(q) || p[1].toLowerCase().includes(q));
+    body = `<div class="search">${svg.search}<input id="q" value="${query}" placeholder="Search WordPress.org, or paste a slug, plugin page or SVN URL"></div>
+      <div class="hint">Plugins and themes, by name or slug. Pasting <span class="mono">wordpress.org/plugins/…</span> or <span class="mono">plugins.svn.wordpress.org/…</span> goes straight to that product.</div>
+      <div class="list">${hits.length ? hits.map((p) => itemRow(p, "add")).join("") : `<div class="item"><div class="muted">Nothing on WordPress.org matches “${query}”. Check the slug, or add a product that isn't in the directory yet with <button class="link" data-manual>Set Up Manually…</button></div></div>`}</div>`;
+  } else if (tab === "mine") {
+    const fresh = mine.filter((p) => !p[5]);
+    body = `<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><span class="muted">WordPress.org username</span><input class="field" value="techlabpro1" style="width:180px"><span class="tag green">✓ from your products</span><span class="spacer"></span><button class="link" data-all>Select all ${fresh.length} new</button></div>
+      <div class="banner">${svg.ok.replace("<svg", '<svg width="15" height="15" style="color:var(--blue);flex:none"')}<span><b>15 plugins</b> on WordPress.org · <b>8</b> already in ReleaseDock · <b>${fresh.length}</b> not added yet</span></div>
+      <div class="list">${[...fresh, ...mine.filter((p) => p[5])].map((p) => itemRow(p, "check")).join("")}</div>`;
+  } else {
+    body = `<div class="drop ${over ? "over" : ""}" id="drop">${svg.folder.replace("<svg", '<svg')}<div style="font-weight:600">Drop a folder or a ZIP here</div>
+        <div class="muted" style="margin:4px 0 12px">A working copy you already checked out, your plugin's development folder, or a release ZIP.</div>
+        <button class="btn">Choose Folder…</button> <button class="btn">Choose ZIP…</button></div>
+      <div class="detect">
+        <div class="list">
+          <div class="item">${img("tlp-food-menu", "gif")}<div><div class="n">~/dev/tlp-food-menu</div><div class="s">Plugin folder · “Food Menu” version 6.0.10 · Git: radiustheme/tlp-food-menu</div></div>
+            <div class="r"><span class="tag green">Found on WordPress.org as tlp-food-menu</span><button class="btn sm blue" data-add>Add…</button></div></div>
+          <div class="item">${img("wp-logo-showcase", "png")}<div><div class="n">~/svn/wp-logo-showcase</div><div class="s">SVN working copy · r3790122 · plugins.svn.wordpress.org/wp-logo-showcase</div></div>
+            <div class="r"><span class="tag blue">Existing checkout</span><button class="btn sm blue" data-add>Add…</button></div></div>
+        </div>
+        <p class="faint" style="font-size:11.5px;margin-top:8px">Dropping a folder on the sidebar or the + button does the same.</p>
+      </div>`;
+  }
+  const n = picked.size;
+  return { title: "Add Plugins or Themes", body, foot: `<button class="link" data-manual>Set Up Manually…</button><span class="spacer"></span><button class="btn" data-close>Cancel</button>${tab === "mine" ? `<button class="btn blue" data-go="bulk" ${n ? "" : "disabled"}>Add ${n} Product${n === 1 ? "" : "s"}…</button>` : ""}` };
+}
+
+function setupStep() {
+  const row = (state, k, v, act = "") => `<div class="srow"><span class="${state}">${state === "ok" ? svg.ok : state === "need" ? svg.warn : svg.dot}</span><span class="k">${k}</span><span class="v">${v}</span><span>${act}</span></div>`;
+  return { title: "Set Up Food Menu", body: `
+    <div class="hero">${img("tlp-food-menu", "gif")}<div><h3>Food Menu – Restaurant Menu &amp; Online Ordering</h3><div class="s">Plugin · tlp-food-menu · live 6.0.9 · 2,000+ active installs</div></div></div>
+    <div class="setup">
+      ${row("ok", "Working copy", `<span class="mono">~/svn/tlp-food-menu</span><div class="sub">New checkout: trunk in full and the list of tags (about 3 MB)</div>`, '<button class="btn sm">Change…</button>')}
+      ${row("ok", "Development folder", `<span class="mono">~/dev/tlp-food-menu</span><div class="sub">Found in ~/dev · header says Food Menu 6.0.10</div>`, '<button class="btn sm">Change…</button>')}
+      ${row("ok", "Assets folder", `<span class="mono">~/dev/tlp-food-menu/.wordpress-org</span><div class="sub">Banners and icons found · mirrored to /assets on release</div>`, '<button class="btn sm">Change…</button>')}
+      ${row("ok", "Build command", `<span class="mono">composer install --no-dev &amp;&amp; npm run build</span><div class="sub">From composer.json and package.json</div>`, '<button class="btn sm">Edit…</button>')}
+      ${row("ok", "GitHub", `radiustheme/tlp-food-menu<div class="sub">From the development folder's git remote · GitHub releases off</div>`, '<button class="btn sm">Change…</button>')}
+      ${row("ok", "WordPress.org account", `techlabpro1<div class="sub">Uses the SVN password already saved for techlabpro1 (8 products)</div>`, '<button class="btn sm">Change…</button>')}
+      ${row("opt", "Release mode", `Assisted<div class="sub">You approve every release; same as your other products</div>`, '<button class="btn sm">Change…</button>')}
+    </div>
+    <p class="faint" style="font-size:11.5px;margin-top:10px">Everything above was found automatically; change anything now or later in Edit Product.</p>`,
+    foot: `<button class="btn" data-go="find">Back</button><span class="spacer"></span><button class="btn" data-close>Cancel</button><button class="btn blue" data-go="progress">Add Food Menu</button>` };
+}
+
+function bulkStep() {
+  const rows = mine.filter((p) => picked.has(p[0]));
+  const dev = { "tlp-food-menu": "~/dev/tlp-food-menu", "testimonial-slider-and-showcase": "~/dev/testimonial-slider" };
+  return { title: `Set Up ${rows.length} Products`, body: `
+    <div class="banner">${svg.ok.replace("<svg", '<svg width="15" height="15" style="color:var(--blue);flex:none"')}<span>All use the WordPress.org account <b>techlabpro1</b> and its saved password. Each gets a light checkout in <span class="mono">~/svn</span>.</span><button class="btn sm" style="margin-left:auto">Change Folder…</button></div>
+    <div class="list" style="padding:2px 0"><table><thead><tr><th>Product</th><th>Working copy</th><th>Development folder</th><th>Build</th></tr></thead><tbody>
+      ${rows.map(([slug, name, , , ext]) => `<tr><td><div style="display:flex;gap:8px;align-items:center">${img(slug, ext).replace("<img", '<img style="width:24px;height:24px;border-radius:6px"')}<span style="max-width:200px;overflow:hidden;text-overflow:ellipsis">${name.split(" – ")[0]}</span></div></td>
+        <td class="mono">~/svn/${slug.length > 22 ? slug.slice(0, 20) + "…" : slug}</td>
+        <td>${dev[slug] ? `<span class="mono">${dev[slug]}</span> <span class="tag green">found</span>` : '<span class="tag orange">not found</span> <button class="link">Choose…</button>'}</td>
+        <td>${dev[slug] ? '<span class="mono">npm run build</span>' : '<span class="faint">—</span>'}</td></tr>`).join("")}
+    </tbody></table></div>
+    <p class="faint" style="font-size:11.5px;margin-top:10px">A development folder is optional: without one you release from a ZIP or folder you pick each time.</p>`,
+    foot: `<button class="btn" data-go="find">Back</button><span class="spacer"></span><button class="btn" data-close>Cancel</button><button class="btn blue" data-go="progress">Add ${rows.length} Products</button>` };
+}
+
+function progressStep() {
+  const rows = mine.filter((p) => picked.has(p[0]));
+  const states = [["done", "Added", 100], ["run", "Checking out trunk… 61%", 61], ["wait", "Waiting", 0]];
+  return { title: "Adding Products", body: `<div class="prog">${rows.map(([slug, name, , , ext], i) => {
+      const [st, label, pct] = states[Math.min(i, 2)];
+      return `<div class="pitem">${img(slug, ext)}<div><div style="font-weight:600">${name.split(" – ")[0]}</div><div class="muted" style="font-size:11.5px">${st === "run" ? '<span class="spinner"></span> ' : st === "done" ? "✓ " : ""}${label}</div></div><div class="bar ${st === "done" ? "done" : ""}"><i style="width:${pct}%"></i></div></div>`; }).join("")}</div>
+    <p class="muted" style="margin-top:12px;font-size:12px">You can close this window; adding continues and each product appears in the sidebar when it's ready.</p>`,
+    foot: `<span class="spacer"></span><button class="btn">Run in Background</button><button class="btn blue" disabled>Open Food Menu</button>` };
+}
+
+function render() {
+  const all = mine.filter((p) => p[5]);
+  $("#side").innerHTML = (step === "empty" ? [] : all).map(([slug, name, ver, , ext]) => `<li>${img(slug, ext)}<div><div>${name.split(" – ")[0]}</div><div class="s">${ver} · live</div></div></li>`).join("");
+  $("#count").textContent = step === "empty" ? "0" : "8";
+  if (step === "empty") {
+    $("#scrim").style.display = "none";
+    $("#main").innerHTML = `<div class="empty-main"><div class="box"><div style="font-size:34px">⚓︎</div><h2>Add your first plugin or theme</h2><p class="muted" style="margin-bottom:14px">Search WordPress.org, enter your WordPress.org username to add all your products at once, or drop a folder here.</p>
+      <div class="search" style="text-align:left">${svg.search}<input placeholder="Plugin name, slug, or your WordPress.org username"></div>
+      <p class="faint" style="margin-top:10px;font-size:12px">Or <button class="link">choose a folder</button> · <button class="link">set up manually</button></p></div></div>`;
+  } else {
+    $("#scrim").style.display = "flex"; $("#main").innerHTML = "";
+    const s = { find: findStep, setup: setupStep, bulk: bulkStep, progress: progressStep }[step]();
+    const order = ["find", step === "bulk" ? "bulk" : "setup", "progress"];
+    $("#sheet").innerHTML = `<div class="sheet-head"><h2>${s.title}</h2><div class="steps">${["Find", "Set up", "Add"].map((l, i) => `<span class="${order.indexOf(step) === i ? "on" : order.indexOf(step) > i ? "done" : ""}">${order.indexOf(step) > i ? "✓ " : ""}${l}</span>`).join("<span>›</span>")}</div></div>
+      ${step === "find" ? `<div class="seg">${[["search", "Search WordPress.org"], ["mine", "My Plugins & Themes"], ["folder", "Folder or ZIP"]].map(([k, l]) => `<button class="${tab === k ? "on" : ""}" data-tab="${k}">${l}</button>`).join("")}</div>` : ""}
+      <div class="sheet-body">${s.body}</div><div class="sheet-foot">${s.foot}</div>`;
+  }
+  $$(".controls [data-step]").forEach((b) => b.classList.toggle("on", b.dataset.step === step));
+  $$(".controls [data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === tab));
+  notes(); wire();
+}
+function wire() {
+  $$("#sheet [data-tab]").forEach((b) => b.onclick = () => { tab = b.dataset.tab; render(); });
+  $$("[data-go]").forEach((b) => b.onclick = () => { step = b.dataset.go; render(); });
+  $$("[data-add]").forEach((b) => b.onclick = () => { step = "setup"; render(); });
+  $$("[data-all]").forEach((b) => b.onclick = () => { mine.filter((p) => !p[5]).forEach((p) => picked.add(p[0])); render(); });
+  $$('.item input[type=checkbox]').forEach((c) => c.onchange = () => { const s = c.closest(".item").dataset.slug; c.checked ? picked.add(s) : picked.delete(s); render(); });
+  $$(".item:not(.added)").forEach((r) => { if (tab === "mine" && step === "find") r.onclick = (e) => { if (e.target.tagName === "INPUT") return; const s = r.dataset.slug; picked.has(s) ? picked.delete(s) : picked.add(s); render(); }; });
+  const q = $("#q"); if (q) { q.oninput = () => { query = q.value; const pos = q.selectionStart; render(); const n = $("#q"); n.focus(); n.setSelectionRange(pos, pos); }; }
+  const d = $("#drop"); if (d) { d.ondragover = (e) => { e.preventDefault(); if (!over) { over = true; render(); } }; d.ondragleave = () => { over = false; render(); }; }
+}
+function notes() {
+  $("#notes").innerHTML = `<h3>What changes in Add Product</h3><ul>
+    <li><b>One place to find a product</b> instead of choosing a method first: search WordPress.org by name or slug, or paste a plugin page or SVN URL. Results show the icon, version and installs, and mark products already added. <span class="src">GitHub Desktop clone list, plugins/info query_plugins</span></li>
+    <li><b>My Plugins &amp; Themes</b>: enter your WordPress.org username once and see everything you publish (15 for techlabpro1: 8 added, 7 not). Tick several and add them in one go. <span class="src">query_plugins / query_themes by author</span></li>
+    <li><b>Folder or ZIP</b>: drop a working copy, a development folder or a release ZIP; ReleaseDock says what it is and finds the matching WordPress.org product. Works on the sidebar and the + button too.</li>
+    <li><b>Set up is detected, not typed</b>: working copy location, development folder (looked for in ~/dev, ~/Sites, Local sites), assets folder (.wordpress-org), build command (package.json, composer.json), GitHub remote, and the WordPress.org account with its already-saved password. Each row shows where it came from and can be changed.</li>
+    <li><b>Several at once</b>: one table with a row per product; the shared account and folder apply to all; missing development folders are marked, not blocking.</li>
+    <li><b>Adding runs in the background</b> with progress per product; each appears in the sidebar when ready. Checkouts stay light (trunk plus the tag list), as today.</li>
+    <li><b>First launch</b> shows the same search in the empty window, so the first product is one step away.</li>
+    <li>Kept: <b>Set Up Manually…</b> for products not in the directory yet, and every existing check (existing folder must be a working copy of the same product, etc.).</li>
+  </ul>`;
+}
+$$(".controls [data-step]").forEach((b) => b.onclick = () => { step = b.dataset.step; render(); });
+$$(".controls [data-tab]").forEach((b) => b.onclick = () => { tab = b.dataset.tab; step = "find"; render(); });
+$$("[data-theme]").forEach((b) => b.onclick = () => { document.documentElement.dataset.theme = b.dataset.theme; $$("[data-theme]").forEach((x) => x.classList.toggle("on", x === b)); });
+document.addEventListener("click", (e) => { if (e.target.closest("[data-close]")) { step = "empty"; render(); } });
+render();
+</script>
+</body>
+</html>

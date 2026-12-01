@@ -1,7 +1,7 @@
-import { Menu } from "@tauri-apps/api/menu";
 import { AppInfo, Product, ReleaseRow, settingsApi, SvnStatus } from "../api";
 import { GearIcon, HistoryIcon, OverviewIcon, PlusIcon, ReleaseIcon } from "./Icons";
 import { ProductIcon } from "./ProductIcon";
+import appIcon from "../../src-tauri/icons/128x128.png";
 import type { Selection } from "../App";
 
 interface Props {
@@ -13,13 +13,18 @@ interface Props {
   onAddProduct: () => void;
   /** For Swift's badges: releases waiting for approval, and recoveries. */
   releases: ReleaseRow[];
-  onEditProduct: (id: string) => void;
-  onDeleteProduct: (product: Product) => void;
+  /** Right-click: the product menu (components/productMenu.ts), or the bulk menu for a multi-selection. */
+  onProductMenu: (event: React.MouseEvent, product: Product) => void;
+  /** The product whose menu is open, outlined like a native context-menu target. */
+  menuTarget?: string;
+  /** Products picked with ⌘-click (Ctrl-click on Windows and Linux) for bulk actions. */
+  multi: Set<string>;
+  onMultiChange: (ids: Set<string>) => void;
   /** Status at a glance (research P1 #1): local changes, unread commits, server ahead, server unreachable. */
   marks?: (productId: string) => { local: number; unread: number; behind: boolean; problem?: string };
 }
 
-export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct, releases, onEditProduct, onDeleteProduct, marks }: Props) {
+export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct, releases, onProductMenu, menuTarget, multi, onMultiChange, marks }: Props) {
   // Swift `Sidebar.badge`: New Release counts releases awaiting approval, History counts recoveries.
   const badges: Partial<Record<Selection["kind"], number>> = {
     newRelease: releases.filter((r) => r.state === "previewed" || r.state === "approved").length,
@@ -30,15 +35,17 @@ export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct
       <Icon />{label}{!!badges[key] && <span className="badge">{badges[key]}</span>}
     </li>
   );
-  // A native context menu, like Swift's product list.
-  async function productMenu(event: React.MouseEvent, product: Product) {
-    event.preventDefault();
-    const menu = await Menu.new({ items: [
-      { text: "Edit…", action: () => onEditProduct(product.id) },
-      { item: "Separator" },
-      { text: "Delete…", action: () => onDeleteProduct(product) },
-    ] });
-    await menu.popup();
+  // ⌘-click adds to or removes from the multi-selection (Ctrl-click is a right-click on macOS).
+  function clickProduct(event: React.MouseEvent, product: Product) {
+    const adding = event.metaKey || (info?.platform !== "macos" && event.ctrlKey);
+    if (adding) {
+      const next = new Set(multi.size ? multi : selection.kind === "product" ? [selection.id] : []);
+      if (next.has(product.id)) next.delete(product.id); else next.add(product.id);
+      onMultiChange(next);
+      return;
+    }
+    if (multi.size) onMultiChange(new Set());
+    onSelect({ kind: "product", id: product.id });
   }
   return (
     <aside className="sidebar">
@@ -49,10 +56,10 @@ export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct
           {nav("newRelease", "New Release", ReleaseIcon)}
           {nav("history", "History", HistoryIcon)}
         </ul>
-        <div className="side-head">Products <span>{products.length}</span></div>
+        <div className="side-head">Products <span>{multi.size > 1 ? `${multi.size} selected` : products.length}</span></div>
         <ul className="nav">
           {products.map((p) => (
-            <li key={p.id} className={`prod ${selection.kind === "product" && selection.id === p.id ? "sel" : ""}`} onClick={() => onSelect({ kind: "product", id: p.id })} onContextMenu={(e) => productMenu(e, p)}>
+            <li key={p.id} className={`prod ${selection.kind === "product" && selection.id === p.id ? "sel" : ""} ${multi.has(p.id) ? "multi" : ""} ${menuTarget === p.id ? "ctx" : ""}`} onClick={(e) => clickProduct(e, p)} onContextMenu={(e) => onProductMenu(e, p)}>
               <ProductIcon id={p.id} type={p.type} />
               <div className="txt">
                 <div className="n">{shortName(p.name)}</div>
@@ -70,6 +77,7 @@ export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct
         </div>
         <div className="foot-row">
           <div className="ident">
+            <img src={appIcon} alt="" />
             <div><div className="t">ReleaseDock</div><div className="v">Version {info?.version ?? ""}</div></div>
           </div>
           <button className="icon-btn" title="Add Product… ⇧⌘N" onClick={onAddProduct}><PlusIcon /></button>

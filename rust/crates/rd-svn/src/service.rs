@@ -45,6 +45,12 @@ pub trait SvnServicing: Send + Sync {
     async fn diff_summary(&self, old_url: &str, new_url: &str) -> Result<Vec<SvnDiffSummaryEntry>, SvnError>;
     /// `svn cleanup --vacuum-pristines`: frees space taken by pristine copies nothing uses any more.
     async fn vacuum(&self, path: &Path) -> Result<(), SvnError>;
+    /// `svn info -R` of a working-copy path: every versioned item with its path. Local only.
+    async fn info_recursive(&self, path: &Path) -> Result<Vec<(String, SvnInfo)>, SvnError>;
+    /// `svn cat -r BASE`: a file as it was last updated or committed, before local edits. Local only.
+    async fn cat_base(&self, path: &Path) -> Result<Vec<u8>, SvnError>;
+    /// `svn diff -c <revision>` under `url`: what one commit changed there (text files only).
+    async fn diff_revision(&self, url: &str, revision: i64) -> Result<String, SvnError>;
     /// `svn relocate`: points the working copy at the same repository under a new URL.
     async fn relocate(&self, path: &Path, to_url: &str) -> Result<(), SvnError>;
     /// Marks conflicts as resolved with the given choice.
@@ -685,6 +691,43 @@ impl SvnServicing for SvnService {
         ];
         let result = self.svn(args).await?;
         Ok(Self::parse_diff_summary(&Self::xml(&result)?, old_url))
+    }
+
+    async fn info_recursive(&self, path: &Path) -> Result<Vec<(String, SvnInfo)>, SvnError> {
+        let result = self
+            .svn(vec![
+                "info".into(),
+                "--xml".into(),
+                "--recursive".into(),
+                Self::path_target(path),
+            ])
+            .await?;
+        let root = Self::xml(&result)?;
+        Ok(root
+            .descendants("entry")
+            .into_iter()
+            .filter_map(|entry| Some((entry.attribute("path")?.to_owned(), Self::parse_info(entry))))
+            .collect())
+    }
+
+    async fn cat_base(&self, path: &Path) -> Result<Vec<u8>, SvnError> {
+        Ok(self
+            .svn(vec!["cat".into(), "-r".into(), "BASE".into(), Self::path_target(path)])
+            .await?
+            .standard_output)
+    }
+
+    async fn diff_revision(&self, url: &str, revision: i64) -> Result<String, SvnError> {
+        Ok(self
+            .svn(vec![
+                "diff".into(),
+                "--internal-diff".into(),
+                "-c".into(),
+                revision.to_string(),
+                Self::target(url),
+            ])
+            .await?
+            .stdout())
     }
 
     async fn vacuum(&self, path: &Path) -> Result<(), SvnError> {

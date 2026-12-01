@@ -362,3 +362,65 @@ async fn compares_a_tag_with_trunk_and_vacuums() {
     );
     svn.vacuum(&wc).await.unwrap();
 }
+
+#[tokio::test]
+async fn lists_every_working_copy_item_and_reads_the_base_copy() {
+    let Some(repo) = LocalSvnRepository::new_or_skip() else {
+        return;
+    };
+    repo.create_plugin("sample-plugin", Some("1.0.0"), "Sample Plugin")
+        .unwrap();
+    let work = TempDir::new();
+    let svn = service();
+    let wc = work.path("wc");
+    svn.checkout(&format!("{}/sample-plugin/trunk", repo.url()), &wc, SvnDepth::Infinity)
+        .await
+        .unwrap();
+    let original = std::fs::read(wc.join("readme.txt")).unwrap();
+    std::fs::write(wc.join("readme.txt"), "edited\n").unwrap();
+
+    let items = svn.info_recursive(&wc).await.unwrap();
+    let readme = items
+        .iter()
+        .find(|(path, _)| path.ends_with("readme.txt"))
+        .expect("readme.txt is listed");
+    assert_eq!(readme.1.kind, SvnNodeKind::File);
+    assert!(readme.1.last_changed_revision.is_some());
+    assert!(
+        items
+            .iter()
+            .any(|(path, info)| std::path::Path::new(path) == wc && info.kind == SvnNodeKind::Dir)
+    );
+
+    assert_eq!(
+        svn.cat_base(&wc.join("readme.txt")).await.unwrap(),
+        original,
+        "BASE ignores the edit"
+    );
+}
+
+#[tokio::test]
+async fn shows_the_changes_of_one_revision() {
+    let Some(repo) = LocalSvnRepository::new_or_skip() else {
+        return;
+    };
+    repo.create_plugin("sample-plugin", Some("1.0.0"), "Sample Plugin")
+        .unwrap();
+    let work = TempDir::new();
+    let svn = service();
+    let trunk = format!("{}/sample-plugin/trunk", repo.url());
+    let wc = work.path("wc");
+    svn.checkout(&trunk, &wc, SvnDepth::Infinity).await.unwrap();
+    std::fs::write(wc.join("readme.txt"), "a new line\n").unwrap();
+    svn.commit(std::slice::from_ref(&wc), "Edit readme", None)
+        .await
+        .unwrap();
+    let head = svn.info(&trunk).await.unwrap().last_changed_revision.unwrap();
+
+    let diff = svn
+        .diff_revision(&format!("{}/sample-plugin", repo.url()), head)
+        .await
+        .unwrap();
+    assert!(diff.contains("readme.txt"), "{diff}");
+    assert!(diff.contains("+a new line"), "{diff}");
+}

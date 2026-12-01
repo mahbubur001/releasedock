@@ -10,6 +10,7 @@
 pub mod context;
 pub mod plugin_strategy;
 pub mod readme_rules;
+pub mod release_checks;
 pub mod service;
 pub mod strategy;
 mod text;

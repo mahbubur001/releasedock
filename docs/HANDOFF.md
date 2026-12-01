@@ -1,6 +1,6 @@
 # Handoff: where the work stands and how to continue
 
-Last updated: 2026-11-29 (beta.7 published, beta.8 work committed). Read this first on a new computer. It is written so that
+Last updated: 2026-12-01 (product screen v3, product menu, Fresh Checkout and Commit to Trunk built; not committed yet). Read this first on a new computer. It is written so that
 work can resume at exactly this point, with the same files and the same design.
 
 ## 1. Where things stand
@@ -12,7 +12,8 @@ work can resume at exactly this point, with the same files and the same design.
 | **Tauri app** (`desktop/`) | **Stable 0.4.0** published 2026-11-29 (`desktop-v0.4.0`, the repository's Latest release), after beta.1–9. Release it with `desktop-release.yml`: `X.Y.Z-beta.N` for a beta, `X.Y.Z` (needs a CHANGELOG section) for stable. |
 | **Design** | Layout v2 approved: `design-preview/layout-v2.html` (open it in a browser). Its CSS is ported into `desktop/src/styles/app.css`. |
 | **Plan** | `docs/plans/2026-11-26-layout-v2-and-cross-platform.md`. Phases 1–3 are done; Phase 4 is in progress. |
-| **Research** | `docs/research/SVN_CLIENTS_RESEARCH.md` (Versions and SmartSVN study, P1–P3 feature list). |
+| **Research** | `docs/research/SVN_CLIENTS_RESEARCH.md` (Versions and SmartSVN study, P1–P3 feature list); `docs/research/PRODUCT_SCREEN_RESEARCH.md` (product screen, WordPress.org APIs and directory rules). |
+| **Product screen v3** | Built from `design-preview/product-screen-v3.html` (plan `docs/plans/2026-12-01-product-screen-v3.md`, Phases 1–5b done). Code: `desktop/src/screens/product/`, `desktop/src-tauri/src/product_screen.rs`, `product_menu.rs`; core: `rd-integrations::directory_stats` / `directory_feed`, `rd-validation::release_checks`, pipeline `fresh_checkout` / `commit_to_trunk`. **Next:** Add Product v2 (`design-preview/add-product-v2.html`) waits for approval. |
 
 ### Decisions already made
 - **Cross-platform stack:** Tauri 2, a Rust core and a React + TypeScript UI.
@@ -130,6 +131,13 @@ The public key is a repository **variable**, not a secret: it is built into the 
   Updates are still verified with the updater key.
 
 ## 5. Exactly where work stopped
+
+**2026-12-01:** product screen v3, the product context menu (an in-app HTML menu: native macOS popup menus on this
+Mac show no item icons), Fresh Checkout, Commit to Trunk and Download Version are built and tested (all Rust, desktop
+and frontend checks green) but **not committed**. Add Product v2 is a preview waiting for approval.
+Dev note: `npm run tauri dev` sometimes quits the app by itself; running Vite (`npm run dev`) and
+`src-tauri/target/debug/releasedock-desktop` separately keeps it up. Test on a copy of the data (`RELEASEDOCK_DATA_DIR`).
+
 
 **2026-11-29: seven betas published**, each with `gh workflow run desktop-release.yml … -f publish=true` (§4b):
 
