@@ -4,6 +4,8 @@ All notable changes to ReleaseDock are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+## [0.5.0-beta.1] - 2026-12-01
+
 ### Added
 - Product screen v3 (Overview, Activity, Releases, Files), designed in `design-preview/product-screen-v3.html`:
   - Overview: freshness strip, Needs attention with one action per problem, WordPress.org numbers (installs,
@@ -30,6 +32,7 @@ All notable changes to ReleaseDock are documented here. The format follows [Keep
 
 ### Fixed
 - The app icon is back in the sidebar footer.
+- A readme named `README.txt` (any capitalisation, as WordPress.org allows) is found for the Stable tag and release checks.
 
 ## [0.4.0] - 2026-11-29
 

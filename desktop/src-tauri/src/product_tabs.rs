@@ -104,8 +104,16 @@ pub async fn released_versions(state: State<'_, AppState>, product_id: String) -
     let product = product(&state, &product_id)?;
     let base = product.svn_repository_url.trim_end_matches('/').to_owned();
     let svn: Arc<rd_svn::SvnService> = state.svn.clone();
-    let (tags_url, readme_url) = (format!("{base}/tags"), format!("{base}/trunk/readme.txt"));
-    let (list, log, readme) = tokio::join!(svn.list(&tags_url, false), svn.log(&tags_url, 200), svn.cat(&readme_url));
+    let (tags_url, trunk_url) = (format!("{base}/tags"), format!("{base}/trunk"));
+    let (list, log, trunk) = tokio::join!(svn.list(&tags_url, false), svn.log(&tags_url, 200), svn.list(&trunk_url, false));
+    // WordPress.org reads readme.txt in any case (README.txt is common).
+    let readme_name = trunk.ok().and_then(|entries| {
+        entries.into_iter().map(|e| e.name).find(|n| n.eq_ignore_ascii_case("readme.txt"))
+    });
+    let readme = match readme_name {
+        Some(name) => svn.cat(&format!("{base}/trunk/{name}")).await,
+        None => Err(rd_svn::SvnError::UnexpectedOutput("trunk has no readme.txt".into())),
+    };
     let list = list.map_err(|e| e.to_string())?;
     let log = log.unwrap_or_default();
     let mut tags: Vec<TagRow> = list

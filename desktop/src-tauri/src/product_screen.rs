@@ -191,11 +191,16 @@ fn local_tags(wc: &Path) -> Vec<String> {
 pub async fn product_health(state: State<'_, AppState>, product_id: String) -> Result<ProductHealth> {
     let product = product(&state, &product_id)?;
     let wc = product.working_copy_dir();
-    let readme_path = match product.product_type {
-        ProductType::Plugin => wc.join("trunk").join("readme.txt"),
-        ProductType::Theme => wc.join("readme.txt"),
+    let readme_dir = match product.product_type {
+        ProductType::Plugin => wc.join("trunk"),
+        ProductType::Theme => wc.clone(),
     };
-    let trunk_readme = std::fs::read_to_string(&readme_path).ok();
+    let readme_path = readme_in(&readme_dir);
+    let trunk_readme = readme_path.as_ref().and_then(|p| std::fs::read_to_string(p).ok());
+    let readme_name = readme_path
+        .as_ref()
+        .and_then(|p| p.file_name())
+        .map_or("readme.txt".to_owned(), |n| n.to_string_lossy().into_owned());
     let parsed = trunk_readme.as_deref().map(rd_versioning::readme::parse);
     let mut health = ProductHealth::default();
     if let Some(readme) = &parsed {
@@ -237,7 +242,7 @@ pub async fn product_health(state: State<'_, AppState>, product_id: String) -> R
         {
             Some(tag) => {
                 let url = format!(
-                    "{}/tags/{tag}/readme.txt",
+                    "{}/tags/{tag}/{readme_name}",
                     product.svn_repository_url.trim_end_matches('/')
                 );
                 state
@@ -294,6 +299,15 @@ fn changelog_entries(section: &str, version: &str) -> Vec<String> {
         .filter(|line| !line.is_empty())
         .take(30)
         .collect()
+}
+
+/// readme.txt in any case (WordPress.org accepts README.txt too).
+fn readme_in(dir: &Path) -> Option<PathBuf> {
+    std::fs::read_dir(dir)
+        .ok()?
+        .filter_map(|e| e.ok())
+        .find(|e| e.file_name().to_string_lossy().eq_ignore_ascii_case("readme.txt"))
+        .map(|e| e.path())
 }
 
 fn unicode_length(text: &str) -> usize {
@@ -712,6 +726,21 @@ mod tests {
         assert_eq!(changelog_entries(section, "1.0.23"), ["Old entry"]);
         assert!(changelog_entries(section, "1.0.2").is_empty(), "1.0.2 is not 1.0.23");
         assert_eq!(changelog_entries("#### 2.0\n- One\n#### 1.9\n- Two", "2.0"), ["One"]);
+    }
+
+    #[test]
+    fn finds_the_readme_in_any_case() {
+        let dir = std::env::temp_dir().join(format!("rd-readme-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("folder");
+        assert_eq!(readme_in(&dir), None);
+        std::fs::write(dir.join("README.txt"), "=== X ===").expect("write");
+        assert_eq!(
+            readme_in(&dir)
+                .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
+                .as_deref(),
+            Some("README.txt")
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
