@@ -47,6 +47,7 @@ export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct
     if (multi.size) onMultiChange(new Set());
     onSelect({ kind: "product", id: product.id });
   }
+  const addShortcut = info?.platform === "macos" ? "⇧⌘N" : "Ctrl+Shift+N";
   return (
     <aside className="sidebar">
       <div className="traffic" data-tauri-drag-region />
@@ -56,7 +57,9 @@ export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct
           {nav("newRelease", "New Release", ReleaseIcon)}
           {nav("history", "History", HistoryIcon)}
         </ul>
-        <div className="side-head">Products <span>{multi.size > 1 ? `${multi.size} selected` : products.length}</span></div>
+        <div className="side-head">Products <span>{multi.size > 1 ? `${multi.size} selected` : products.length}</span>
+          <button className="icon-btn add" title={`Add Product… ${addShortcut}`} onClick={onAddProduct}><PlusIcon /></button>
+        </div>
         <ul className="nav">
           {products.map((p) => (
             <li key={p.id} className={`prod ${selection.kind === "product" && selection.id === p.id ? "sel" : ""} ${multi.has(p.id) ? "multi" : ""} ${menuTarget === p.id ? "ctx" : ""}`} onClick={(e) => clickProduct(e, p)} onContextMenu={(e) => onProductMenu(e, p)}>
@@ -68,6 +71,9 @@ export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct
               <Marks m={marks?.(p.id)} />
             </li>
           ))}
+          <li className="add-row" onClick={onAddProduct}>
+            <span className="plus"><PlusIcon /></span>Add Product…<span className="key">{addShortcut}</span>
+          </li>
         </ul>
       </div>
       <div className="side-foot">
@@ -80,7 +86,6 @@ export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct
             <img src={appIcon} alt="" />
             <div><div className="t">ReleaseDock</div><div className="v">Version {info?.version ?? ""}</div></div>
           </div>
-          <button className="icon-btn" title="Add Product… ⇧⌘N" onClick={onAddProduct}><PlusIcon /></button>
           <button className="icon-btn" title="Settings…" onClick={() => settingsApi.open()}><GearIcon /></button>
         </div>
       </div>
