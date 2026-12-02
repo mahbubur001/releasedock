@@ -19,12 +19,25 @@
 
 /* New Release */
 .new-release { max-width: 960px; }
+/* Kept for Product Sheet's number stepper, which it also styled before the step rail replaced it. */
 .stepper { display: flex; gap: 6px; margin-bottom: 18px; }
-.stepper .step { flex: 1; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 9px; color: var(--label-2); font-size: 13px; background: var(--fill); }
-.stepper .step .n { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; background: var(--fill-2); }
-.stepper .step.done .n { background: var(--green); color: #fff; }
-.stepper .step.cur { color: var(--label); font-weight: 600; background: var(--fill-2); }
-.stepper .step.cur .n { background: var(--blue); color: #fff; }
+/* Step rail (design-preview/release-progress.html, A1) */
+.rail { display: flex; align-items: flex-start; margin: 4px 0 22px; }
+.rail .s { flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 112px; text-align: center; }
+.rail .dot { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; position: relative;
+  background: var(--fill); color: var(--label-3); box-shadow: inset 0 0 0 1.5px var(--fill-2); transition: background-color .3s var(--ease-out), box-shadow .3s var(--ease-out); }
+.rail .dot svg { width: 14px; height: 14px; }
+.rail .lbl { font-size: 12px; font-weight: 600; color: var(--label-3); }
+.rail .sub { font-size: 11px; color: var(--label-3); margin-top: -4px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rail .bar { flex: 1; height: 3px; border-radius: 2px; background: var(--fill-2); margin: 14px -30px 0; overflow: hidden; }
+.rail .bar i { display: block; height: 100%; width: 0; border-radius: 2px; background: var(--green); transition: width .5s var(--ease-out); }
+.rail .bar.half i { width: 50%; background: linear-gradient(90deg, var(--green), var(--blue)); }
+.rail .bar.full i { width: 100%; }
+.rail .s.done .dot { background: var(--green); color: #fff; box-shadow: none; }
+.rail .s.done .lbl { color: var(--label-2); }
+.rail .s.cur .dot { background: var(--blue); color: #fff; box-shadow: 0 0 0 4px color-mix(in srgb, var(--blue) 22%, transparent); }
+.rail .s.cur .lbl { color: var(--label); }
+.rail .s.cur .sub { color: var(--blue); }
 .picker { display: flex; align-items: center; gap: 12px; }
 .picker select { flex: 1; font: inherit; font-size: 14px; font-weight: 600; background: transparent; color: var(--label); border: 0; outline: none; }
 .picker .path { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -421,4 +434,54 @@ button.guidance { border: 0; background: transparent; color: var(--blue); paddin
   .diffbox .hl-n { color: #d0bf69; }
   .diffbox .hl-k { color: #fc5fa3; }
   .diffbox .hl-v { color: #67b7a4; }
+}
+
+/* Running a release (design-preview/release-progress.html, B and C) */
+.card.run { padding: 0; overflow: hidden; }
+.run-hero { display: flex; gap: 14px; align-items: center; padding: 18px 20px 16px; }
+.run-hero .glyph { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; flex: none; color: #fff; background: var(--blue); }
+.run-hero .glyph svg { width: 20px; height: 20px; }
+.run-hero .t { min-width: 0; }
+.run-hero h3 { font-size: 14.5px; font-weight: 650; }
+.run-hero p { color: var(--label-2); font-size: 12px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.run-hero .right { margin-left: auto; text-align: right; font-variant-numeric: tabular-nums; flex: none; }
+.run-hero .pct { font-size: 22px; font-weight: 650; letter-spacing: -.02em; }
+.run-hero .eta { font-size: 11px; color: var(--label-3); }
+.pbar { margin: 0 20px; height: 8px; border-radius: 4px; background: var(--fill-2); overflow: hidden; position: relative; }
+.pbar i { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 4px; overflow: hidden; transition: width .35s var(--ease-out);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--blue) 70%, var(--teal)), var(--blue)); }
+.pbar i::after { content: ""; position: absolute; inset: 0; width: 40%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent); animation: pbar-sheen 1.6s ease-in-out infinite; }
+.pbar.indet i { width: 32%; animation: pbar-indet 1.4s var(--ease-out) infinite; }
+@keyframes pbar-sheen { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+@keyframes pbar-indet { from { left: -32%; } to { left: 100%; } }
+.pmeta { display: flex; justify-content: space-between; gap: 16px; margin: 8px 20px 16px; font-size: 11.5px; color: var(--label-2); font-variant-numeric: tabular-nums; min-height: 15px; }
+.pmeta span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pmeta .mono { color: var(--label-3); max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: right; }
+.counts { display: flex; gap: 8px; margin: -4px 20px 16px; }
+.counts span { font-size: 11px; padding: 2px 8px; border-radius: 10px; font-variant-numeric: tabular-nums; }
+.counts .a { color: var(--green); background: color-mix(in srgb, var(--green) 13%, transparent); }
+.counts .m { color: var(--blue); background: color-mix(in srgb, var(--blue) 13%, transparent); }
+.counts .d { color: var(--red); background: color-mix(in srgb, var(--red) 13%, transparent); }
+.tl-head { padding: 10px 20px; border-top: .5px solid var(--separator); font-size: 12px; color: var(--label-2); }
+.tl { list-style: none; padding: 0 20px 14px; margin: 0; max-height: 300px; overflow: auto; }
+.tl li { display: grid; grid-template-columns: 18px 1fr auto; gap: 10px; align-items: center; padding: 4px 0; font-size: 12.5px; position: relative; }
+.tl li::before { content: ""; position: absolute; left: 8.5px; top: -6px; bottom: 50%; width: 1px; background: var(--separator); }
+.tl li:first-child::before, .tl li.g::before, .tl li.g + li::before { display: none; }
+.tl .mk { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; position: relative; z-index: 1; background: var(--card); }
+.tl .mk svg { width: 12px; height: 12px; }
+.tl .ok .mk { color: var(--green); }
+.tl .ok .txt { color: var(--label-2); }
+.tl .warn .mk { color: var(--orange); }
+.tl .now .txt { color: var(--label); font-weight: 600; }
+.tl .now .mk .spinner { width: 12px; height: 12px; border-width: 1.5px; }
+.tl .wait .mk::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--fill-2); }
+.tl .wait .txt { color: var(--label-3); }
+.tl .st { font-size: 10.5px; color: var(--label-3); }
+.tl .grp { grid-column: 1 / -1; border: 0; background: none; padding: 6px 0 4px; text-align: left; font: inherit; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--label-3); }
+.actionbar .say { display: flex; align-items: center; gap: 6px; }
+.actionbar .say svg { width: 14px; height: 14px; flex: none; }
+.actionbar .say.lock { color: var(--orange); }
+@media (prefers-reduced-motion: reduce) {
+  .pbar i::after { animation: none; display: none; }
+  .pbar.indet i { animation: none; left: 0; width: 100%; opacity: .45; }
 }

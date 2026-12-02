@@ -171,6 +171,19 @@ export interface PipelineEvent {
   at: number;
 }
 
+/** How far a running `svn commit` got (`commit-progress` events). */
+export interface CommitProgress {
+  releaseId: string;
+  paths: number;
+  totalPaths: number;
+  filesSent: number;
+  totalFiles: number;
+  /** 0–1; never 1 before svn reports the committed revision. */
+  fraction: number;
+  action?: string;
+  path?: string;
+}
+
 export interface CommandError {
   message: string;
   needsCredentials: boolean;
@@ -196,6 +209,8 @@ export const releases = {
   /** Swift `CommitMessageTemplate.problem`; null when the template is fine (or empty). */
   templateProblem: (template: string) => invoke<string | null>("commit_template_problem", { template }),
   cancel: (releaseId: string) => invoke<ReleaseRecord>("cancel_release", { releaseId }),
+  /** Stops a preparing or publishing release until its commit starts; false once it can't be. */
+  cancelRunning: (releaseId: string) => invoke<boolean>("cancel_running_release", { releaseId }),
   /** Swift “Inspect Repository”: asks the server whether an interrupted commit landed. */
   recover: (releaseId: string) => invoke<ReleaseRecord>("recover_release", { releaseId }),
   /** Only for a release verified as not committed. */

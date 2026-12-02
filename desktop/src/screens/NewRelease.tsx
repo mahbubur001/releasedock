@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { dropsClaimed, overSidebar } from "../components/dropGuard";
 import { open } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
-  AssetImage, errorText, needsCredentials, PipelineEvent, PreviewChange, Product, productTabs, ReleaseKind, ReleaseMode, ReleaseRecord, ReleaseRow,
+  AssetImage, CommitProgress, errorText, needsCredentials, PipelineEvent, PreviewChange, Product, productTabs, ReleaseKind, ReleaseMode, ReleaseRecord, ReleaseRow,
   releases, ReviewDetails, swiftDate, UiTestRelease,
 } from "../api";
 import { ProductIcon } from "../components/ProductIcon";
@@ -25,6 +25,9 @@ function credentialsError(e: unknown): string | undefined {
   const text = errorText(e);
   return /authentication (failed|required)/i.test(text) ? "WordPress.org rejected the SVN credentials. Nothing was committed." : undefined;
 }
+
+/** `ReleaseError::Cancelled`: the run stopped because the user cancelled it. */
+const CANCELLED = /^The release was cancelled\./;
 
 const IS_MAC = typeof navigator !== "undefined" && /Mac/.test(navigator.platform || navigator.userAgent);
 
@@ -82,6 +85,13 @@ export function NewRelease(props: Props) {
   const [askCredentials, setAskCredentials] = useState(false);
   const [confirmPublish, setConfirmPublish] = useState(false);
   const [runningTitle, setRunningTitle] = useState("Checking the release…");
+  // What is running, for Cancel Release: preparing and publishing stop until the commit starts.
+  const [op, setOp] = useState<RunKind>("other");
+  const [startedAt, setStartedAt] = useState(() => Date.now());
+  const [commitProgress, setCommitProgress] = useState<CommitProgress>();
+  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const cancelRequested = useRef(false);
 
   useEffect(() => { if (!productId && products[0]) setProductId(products[0].id); }, [products, productId]);
   useEffect(() => { if (product?.type !== "plugin") setKind("version"); }, [product]);
@@ -99,7 +109,8 @@ export function NewRelease(props: Props) {
   // Progress from the pipeline.
   useEffect(() => {
     const off = listen<PipelineEvent>("pipeline-event", (e) => setLog((l) => [...l, e.payload]));
-    return () => { off.then((f) => f()); };
+    const offProgress = listen<CommitProgress>("commit-progress", (e) => setCommitProgress(e.payload));
+    return () => { off.then((f) => f()); offProgress.then((f) => f()); };
   }, []);
 
   // Drag a ZIP or folder onto the window — only while this screen is shown.
@@ -164,17 +175,27 @@ export function NewRelease(props: Props) {
     onRestoreTaken?.();
     setModeOverride(restore.mode);
     setProductId(restore.productId);
-    setStage("running"); setLog([]); setError(undefined); setRecord(undefined);
+    setStage("running"); setLog([]); setError(undefined); setRecord(undefined); beginRun("prepare");
     setRunningTitle(`Exporting ${restore.oldVersion} from the repository`);
     releases.prepareRestore(restore).then((result) => {
       show(result);
       const exported = result.source?.folder?.path ?? result.source?.zip?.path;
       if (exported) setSource({ path: exported, kind: result.source?.zip ? "zip" : "folder" });
     }, (e) => {
-      setError(errorText(e));
+      if (!wasCancelled(e)) setError(errorText(e));
       setStage("package");
     }).finally(() => { setRunningTitle("Checking the release…"); onChanged(); });
   }, [restore]);
+
+  function beginRun(kind: RunKind) {
+    setOp(kind); setStartedAt(Date.now()); setCommitProgress(undefined); setCancelling(false); setConfirmCancel(false);
+    cancelRequested.current = false;
+  }
+
+  /** The run ended because the user cancelled it (Swift has no cancel while running). */
+  function wasCancelled(e: unknown): boolean {
+    return cancelRequested.current && CANCELLED.test(errorText(e));
+  }
 
   function show(result: ReleaseRecord) {
     setRecord(result);
@@ -196,13 +217,14 @@ export function NewRelease(props: Props) {
 
   async function prepare(chosen = source, chosenMode = mode): Promise<ReleaseRecord | undefined> {
     if (!product || !chosen) return;
-    setStage("running"); setLog([]); setError(undefined); setRecord(undefined);
+    setStage("running"); setLog([]); setError(undefined); setRecord(undefined); beginRun("prepare");
     try {
       const result = await releases.prepare({ productId: product.id, sourcePath: chosen.path, mode: chosenMode, kind, commitTemplate: template || undefined });
       show(result);
       return result;
     } catch (e) {
-      if (needsCredentials(e)) { setAskCredentials(true); setError(credentialsError(e)); } else setError(errorText(e));
+      if (wasCancelled(e)) setError(undefined);
+      else if (needsCredentials(e)) { setAskCredentials(true); setError(credentialsError(e)); } else setError(errorText(e));
       setStage("package");
     } finally {
       onChanged();
@@ -212,10 +234,12 @@ export function NewRelease(props: Props) {
   async function publish(target = record, automatic = false) {
     if (!target || stage === "publishing") return;
     setConfirmPublish(false);
-    setStage("publishing"); setError(undefined);
+    setStage("publishing"); setError(undefined); beginRun("publish");
     try {
       show(await releases.approveAndPublish(target.id, automatic));
     } catch (e) {
+      // Cancelled before the commit: back to Package, as Cancel Release on Review does.
+      if (wasCancelled(e)) { setStage("package"); setRecord(undefined); return; }
       if (needsCredentials(e)) { setAskCredentials(true); setError(credentialsError(e)); } else setError(errorText(e));
       // The record decides what comes next (it may now need recovery).
       const latest = await releases.get(target.id).catch(() => null);
@@ -223,6 +247,17 @@ export function NewRelease(props: Props) {
     } finally {
       onChanged();
     }
+  }
+
+  /** Cancel Release while preparing or publishing (design-preview/release-progress.html, D). */
+  async function cancelRun(id: string | undefined) {
+    setConfirmCancel(false);
+    if (!id) return;
+    cancelRequested.current = true;
+    try {
+      if (await releases.cancelRunning(id)) setCancelling(true);
+      else cancelRequested.current = false;
+    } catch (e) { cancelRequested.current = false; setError(errorText(e)); }
   }
 
   async function cancel() {
@@ -255,7 +290,7 @@ export function NewRelease(props: Props) {
   async function revertAndCheckAgain() {
     const id = record?.productID ?? product?.id;
     if (!id) return;
-    setStage("running"); setRunningTitle("Backing up and reverting the working copy");
+    setStage("running"); setRunningTitle("Backing up and reverting the working copy"); beginRun("other");
     try {
       await productTabs.revert(id);
     } catch (e) {
@@ -270,7 +305,7 @@ export function NewRelease(props: Props) {
 
   async function recover() {
     if (!record) return;
-    setStage("running"); setRunningTitle("Inspecting the repository");
+    setStage("running"); setRunningTitle("Inspecting the repository"); beginRun("other");
     try { show(await releases.recover(record.id)); } catch (e) { setError(errorText(e)); setStage("done"); }
     finally { setRunningTitle("Checking the release…"); onChanged(); }
   }
@@ -295,9 +330,18 @@ export function NewRelease(props: Props) {
 
   const canStart = !!product && !!source && svnInstalled && !templateProblem;
 
+  // The current run: its events, its release, and whether its commit has started.
+  const runLog = log.filter((e) => e.at >= startedAt - 1000);
+  const runningId = record?.id ?? log[log.length - 1]?.releaseId;
+  const committing = stage === "publishing" && runLog.some((e) => e.releaseId === runningId && (e.state === "publishing" || e.state === "verifying"));
+  const progress = commitProgress?.releaseId === runningId ? commitProgress : undefined;
+  const runSubtitle = stage === "publishing" && record
+    ? `${shortName(record.productName)} ${record.version ?? ""} · ${(product?.svnRepositoryURL ?? "").replace(/^\w+:\/\//, "").replace(/\/$/, "")}`
+    : product ? `${shortName(product.name)} · ${MODE_LABEL[mode]}` : "";
+
   return (
     <div className="pad new-release" style={visible ? undefined : { display: "none" }}>
-      <Steps stage={stage} />
+      <Steps stage={stage} record={record} source={source?.path} runLog={runLog} progress={progress} checking={op === "prepare"} />
       {error && <div className="card problem"><b>{stage === "package" ? "Could not prepare the release" : "Something stopped the release"}</b><p className="selectable">{error}</p></div>}
 
       {stage === "package" && (
@@ -371,8 +415,20 @@ export function NewRelease(props: Props) {
 
       {(stage === "running" || stage === "publishing") && (
         <>
-          <Progress log={log} title={stage === "running" ? runningTitle : "Publishing to WordPress.org…"} />
-          <ActionBar note="You can cancel at any time before the commit." symbol="ⓘ" />
+          <RunProgress kind={stage === "publishing" ? "publish" : op === "prepare" ? "checks" : "other"} log={log} runLog={runLog}
+            title={stage === "running" ? runningTitle : "Publishing to WordPress.org…"} subtitle={runSubtitle}
+            progress={progress} changes={record?.preview?.changes} startedAt={startedAt} />
+          {committing ? (
+            <ActionBar note="The commit is being sent. It can't be cancelled now. Keep ReleaseDock open." symbol={<LockGlyph />} tone="lock">
+              <button className="btn" disabled title="A release cannot be cancelled once publishing started; use recovery.">Cancel Release</button>
+            </ActionBar>
+          ) : (
+            <ActionBar note={stage === "publishing" ? "You can cancel until the commit starts." : "You can cancel at any time before the commit."} symbol="ⓘ">
+              {op !== "other" && runningId && (
+                <button className="btn danger" disabled={cancelling} onClick={() => setConfirmCancel(true)}>{cancelling ? "Cancelling…" : "Cancel Release"}</button>
+              )}
+            </ActionBar>
+          )}
         </>
       )}
 
@@ -399,6 +455,9 @@ export function NewRelease(props: Props) {
           </div>
         </div>
       )}
+      {confirmCancel && (stage === "running" || stage === "publishing") && !committing && (
+        <CancelConfirm onKeep={() => setConfirmCancel(false)} onCancel={() => cancelRun(runningId)} />
+      )}
       {confirmPublish && record && <PublishConfirm record={record} onCancel={() => setConfirmPublish(false)} onPublish={() => publish()} />}
       {askCredentials && product && (
         <Credentials product={product} onClose={() => setAskCredentials(false)}
@@ -408,17 +467,69 @@ export function NewRelease(props: Props) {
   );
 }
 
-function Steps({ stage }: { stage: Stage }) {
+const MODE_LABEL: Record<ReleaseMode, string> = { assisted: "Assisted", dryRun: "Dry Run", automatic: "Automatic" };
+
+/** The pipeline's preparation states, in order: the Checks bar fills by them. */
+const CHECK_STEPS = ["detected", "inspected", "validated", "staged", "previewed"];
+const UPCOMING_CHECKS: Record<string, string> = {
+  inspected: "Inspect the package", validated: "Run the checks", staged: "Stage into the working copy", previewed: "Build the SVN preview",
+};
+
+type RunKind = "prepare" | "publish" | "other";
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/** The step rail (design-preview/release-progress.html, A1): finished steps in green, live status under the current one. */
+function Steps({ stage, record, source, runLog, progress, checking }: {
+  stage: Stage; record?: ReleaseRecord; source?: string; runLog: PipelineEvent[]; progress?: CommitProgress; checking: boolean;
+}) {
   const order: [Stage[], string][] = [[["package"], "Package"], [["running"], "Checks"], [["review"], "Review"], [["publishing", "done"], "Publish"]];
   const current = order.findIndex(([s]) => s.includes(stage));
+  const published = stage === "done" && record?.state === "completed";
+  const isDone = (i: number) => i < current || (published && i === current);
+  const step = CHECK_STEPS.indexOf(runLog[runLog.length - 1]?.state ?? "");
+  const warnings = record?.validation?.results.filter((r) => r.status === "warning").length ?? 0;
+  const last = runLog[runLog.length - 1]?.state;
+  const sub = (i: number): string => {
+    if (i === 0) return isDone(0) && source ? source.split(/[\\/]/).pop() ?? "" : "";
+    if (i === 1) {
+      if (isDone(1)) return warnings ? plural(warnings, "warning") : "Passed";
+      return checking && step >= 0 ? `Step ${step + 1} of ${CHECK_STEPS.length}` : "";
+    }
+    if (i === 2) return isDone(2) && record?.mode !== "dryRun" ? "Approved" : "";
+    if (published) return record?.committedRevision ? `Revision ${record.committedRevision}` : "Published";
+    if (stage === "done") return record?.state === "cancelled" ? "Cancelled" : record?.state === "recoveryRequired" ? "Needs recovery" : "Stopped";
+    if (stage !== "publishing") return "";
+    if (last === "verifying") return "Verifying";
+    if (progress) return `${progress.paths} / ${progress.totalPaths} files`;
+    return last === "publishing" ? "Committing" : "Preparing";
+  };
   return (
-    <div className="stepper">
-      {order.map(([, label], i) => (
-        <div key={label} className={`step ${i < current ? "done" : i === current ? "cur" : ""}`}><span className="n">{i < current ? "✓" : i + 1}</span>{label}</div>
-      ))}
+    <div className="rail">
+      {order.map(([, label], i) => {
+        const state = isDone(i) ? "done" : i === current ? "cur" : "";
+        const text = sub(i);
+        return (
+          <Fragment key={label}>
+            {i > 0 && <div className={`bar ${isDone(i) ? "full" : i === current ? "half" : ""}`}><i /></div>}
+            <div className={`s ${state}`}>
+              <span className="dot">{state === "done" ? <CheckGlyph /> : i + 1}</span>
+              <span className="lbl">{label}</span>
+              {text && <span className="sub" title={text}>{text}</span>}
+            </div>
+          </Fragment>
+        );
+      })}
     </div>
   );
 }
+
+const CheckGlyph = () => (
+  <svg viewBox="0 0 16 16" aria-hidden><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+);
+const LockGlyph = () => (
+  <svg viewBox="0 0 16 16" aria-hidden><rect x="3" y="7" width="10" height="7" rx="1.6" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="M5.3 7V5a2.7 2.7 0 0 1 5.4 0v2" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>
+);
 
 function Choice({ on, title, detail, onClick }: { on: boolean; title: string; detail: string; onClick: () => void }) {
   return (
@@ -429,22 +540,150 @@ function Choice({ on, title, detail, onClick }: { on: boolean; title: string; de
 }
 
 /** Swift's ActionBar: a note on the left, the actions on the right. */
-function ActionBar({ note, symbol, children }: { note: string; symbol: string; children?: React.ReactNode }) {
+function ActionBar({ note, symbol, tone, children }: { note: string; symbol: React.ReactNode; tone?: "lock"; children?: React.ReactNode }) {
   return (
     <div className="actionbar">
-      <span className="say">{symbol} {note}</span>
+      <span className={`say ${tone ?? ""}`}>{symbol} {note}</span>
       {children}
     </div>
   );
 }
 
-function Progress({ log, title }: { log: PipelineEvent[]; title: string }) {
+const elapsed = (ms: number) => {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+};
+
+function warningsIn(message: string): number {
+  const match = /\((\d+) warning\(s\)\)/.exec(message);
+  return match ? Number(match[1]) : 0;
+}
+
+/** A running preparation or publish (design-preview/release-progress.html, B and C). The messages are the pipeline's, verbatim. */
+function RunProgress({ kind, log, runLog, title, subtitle, progress, changes, startedAt }: {
+  kind: "checks" | "publish" | "other"; log: PipelineEvent[]; runLog: PipelineEvent[]; title: string; subtitle: string;
+  progress?: CommitProgress; changes?: PreviewChange[]; startedAt: number;
+}) {
+  const [now, setNow] = useState(() => Date.now());
+  const [showChecks, setShowChecks] = useState(false);
+  const list = useRef<HTMLUListElement>(null);
+  useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
+  useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight }); }, [log.length]);
+  const time = elapsed(now - startedAt);
+  const last = runLog[runLog.length - 1];
+
+  let heading = title, glyph = <ShieldGlyph />, fraction: number | undefined, right = "", detail = last?.message ?? "", detailRight = "";
+  let upcoming: string[] = [];
+  const verifying = runLog.some((e) => e.state === "verifying");
+  const committing = runLog.some((e) => e.state === "publishing");
+  if (kind === "checks") {
+    const step = CHECK_STEPS.indexOf(last?.state ?? "");
+    if (step >= 0) {
+      fraction = (step + 1) / CHECK_STEPS.length;
+      right = `Step ${step + 1} of ${CHECK_STEPS.length} · ${time}`;
+      upcoming = CHECK_STEPS.slice(step + 1).map((s) => UPCOMING_CHECKS[s]);
+    } else right = time;
+  } else if (kind === "publish") {
+    glyph = <UploadGlyph />;
+    if (verifying) {
+      heading = "Verifying the commit…"; right = time;
+    } else if (committing && progress) {
+      heading = "Sending files to WordPress.org…";
+      fraction = progress.fraction;
+      const sending = progress.filesSent > 0;
+      right = `${sending ? progress.filesSent : progress.paths} of ${sending ? progress.totalFiles : progress.totalPaths} · ${time}`;
+      detail = sending ? "Transmitting file data" : progress.action ?? "";
+      detailRight = sending ? plural(progress.totalFiles, "file") : progress.path ?? "";
+      upcoming = ["Verify the commit in the repository"];
+    } else {
+      right = committing ? time : `Preparing · ${time}`;
+      upcoming = committing ? ["Verify the commit in the repository"] : ["Commit to WordPress.org", "Verify the commit in the repository"];
+    }
+  } else right = time;
+
+  // While publishing, the checks that led here fold into one row.
+  const folded = kind === "publish" ? log.filter((e) => CHECK_STEPS.includes(e.state)) : [];
+  const rows = kind === "publish" && !showChecks ? log.filter((e) => !CHECK_STEPS.includes(e.state)) : log;
+  const warnings = folded.reduce((n, e) => n + warningsIn(e.message), 0);
+  const counts = kind === "publish" && (committing || verifying) && changes ? {
+    added: changes.filter((c) => c.kind === "added" && !c.isDirectory).length,
+    modified: changes.filter((c) => c.kind === "modified" || c.kind === "replaced").length,
+    deleted: changes.filter((c) => c.kind === "deleted").length,
+  } : undefined;
+
   return (
-    <div className="card">
-      <div className="progress-head"><span className="spinner" />{title}</div>
-      <ul className="event-log">
-        {log.map((e, i) => <li key={i}><span className={`tag ${stateTone(e.state)}`}>{stateLabel[e.state] ?? e.state}</span>{e.message}</li>)}
+    <div className="card run">
+      <div className="run-hero">
+        <span className="glyph">{glyph}</span>
+        <div className="t"><h3>{heading}</h3>{subtitle && <p>{subtitle}</p>}</div>
+        <div className="right">
+          {fraction !== undefined && <div className="pct">{Math.round(fraction * 100)}%</div>}
+          <div className="eta">{right}</div>
+        </div>
+      </div>
+      <div className={`pbar ${fraction === undefined ? "indet" : ""}`} role="progressbar" aria-valuemin={0} aria-valuemax={100}
+        aria-valuenow={fraction === undefined ? undefined : Math.round(fraction * 100)}>
+        <i style={fraction === undefined ? undefined : { width: `${fraction * 100}%` }} />
+      </div>
+      <div className="pmeta"><span>{detail}</span><span className="mono">{detailRight}</span></div>
+      {counts && (
+        <div className="counts">
+          <span className="a">+{counts.added} added</span><span className="m">~{counts.modified} modified</span><span className="d">−{counts.deleted} deleted</span>
+        </div>
+      )}
+      <div className="tl-head">Activity</div>
+      <ul className="tl selectable" ref={list}>
+        {folded.length > 0 && (
+          <li className="g"><button className="grp" onClick={() => setShowChecks((v) => !v)}>
+            {showChecks ? "▾" : "▸"} Checks · {plural(folded.length, "step")}{warnings ? ` · ${plural(warnings, "warning")}` : ""}
+          </button></li>
+        )}
+        {rows.map((e, i) => {
+          const latest = i === rows.length - 1;
+          const tone = latest ? "now" : warningsIn(e.message) ? "warn" : "ok";
+          return (
+            <li key={`${e.at}-${i}`} className={tone}>
+              <span className="mk">{latest ? <span className="spinner" /> : tone === "warn" ? <WarnDot /> : <DoneDot />}</span>
+              <span className="txt">{e.message}</span>
+              <span className="st">{stateLabel[e.state] ?? e.state}</span>
+            </li>
+          );
+        })}
+        {upcoming.map((text) => (
+          <li key={text} className="wait"><span className="mk" /><span className="txt">{text}</span><span className="st" /></li>
+        ))}
       </ul>
+    </div>
+  );
+}
+
+const ShieldGlyph = () => (
+  <svg viewBox="0 0 20 20" aria-hidden><path d="M10 2.5l6 2.3v4.6c0 3.9-2.6 6.6-6 8.1-3.4-1.5-6-4.2-6-8.1V4.8z" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" /><path d="M7.2 10l2 2 3.6-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
+);
+const UploadGlyph = () => (
+  <svg viewBox="0 0 20 20" aria-hidden><path d="M10 13V3.5M6 7l4-4 4 4M4 12.5v2.5a1.5 1.5 0 0 0 1.5 1.5h9a1.5 1.5 0 0 0 1.5-1.5v-2.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+);
+const DoneDot = () => (
+  <svg viewBox="0 0 16 16" aria-hidden><circle cx="8" cy="8" r="7" fill="currentColor" /><path d="M4.8 8.2l2.2 2.2 4.2-4.6" fill="none" stroke="var(--card)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+);
+const WarnDot = () => (
+  <svg viewBox="0 0 16 16" aria-hidden><circle cx="8" cy="8" r="7" fill="currentColor" /><path d="M8 4.5v4.2M8 11v.3" stroke="var(--card)" strokeWidth="1.8" strokeLinecap="round" /></svg>
+);
+
+/** Cancel Release while a run is under way: it stops work in progress, so it asks first (design D). */
+function CancelConfirm({ onKeep, onCancel }: { onKeep: () => void; onCancel: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { e.preventDefault(); onKeep(); } };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onKeep]);
+  return (
+    <div className="scrim" onClick={onKeep}>
+      <div className="card sheet" onClick={(e) => e.stopPropagation()}>
+        <h3>Cancel this release?</h3>
+        <p className="muted">The running check stops and the working copy is restored. Nothing has been sent to WordPress.org.</p>
+        <div className="actions"><button className="btn" autoFocus onClick={onKeep}>Keep Going</button><button className="btn danger" onClick={onCancel}>Cancel Release</button></div>
+      </div>
     </div>
   );
 }

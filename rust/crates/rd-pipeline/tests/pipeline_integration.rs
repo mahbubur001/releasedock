@@ -1259,3 +1259,129 @@ async fn clean_up_releases_a_locked_working_copy() {
     h.pipeline.clean_up_working_copy(product.id).await.unwrap();
     assert!(h.pipeline.update_working_copy(product.id).await.unwrap().is_clean());
 }
+
+// MARK: Cancelling a running release
+
+/// Waits for `id`'s event starting with `prefix`, then asks the pipeline to cancel.
+async fn cancel_on(
+    h: &Harness,
+    events: &mut tokio::sync::broadcast::Receiver<rd_pipeline::PipelineEvent>,
+    id: rd_model::Id,
+    prefix: &str,
+) -> bool {
+    loop {
+        let event = events.recv().await.unwrap();
+        if event.release_id == id && event.message.starts_with(prefix) {
+            return h.pipeline.request_cancel(id);
+        }
+    }
+}
+
+#[tokio::test]
+async fn cancelling_while_checks_run_restores_the_working_copy() {
+    let h = harness!();
+    let product = h.plugin();
+    let record = h.create(&product, h.zip("1.1.0"));
+    let mut events = h.pipeline.events();
+    let (result, signalled) = tokio::join!(
+        h.pipeline.cancellable(record.id, h.pipeline.prepare(record.id)),
+        cancel_on(&h, &mut events, record.id, "Checking the SVN repository"),
+    );
+    assert!(signalled);
+    assert!(
+        matches!(result, Err(ReleaseError::Cancelled)),
+        "{:?}",
+        result.map(|r| r.state)
+    );
+    assert_eq!(h.stored(&record).state, ReleaseState::Cancelled);
+    assert_eq!(h.local_change_count(&product).await, 0);
+    assert!(!h.pipeline.request_cancel(record.id), "nothing is running any more");
+}
+
+#[tokio::test]
+async fn cancelling_after_the_working_copy_was_staged_restores_it() {
+    let h = harness!();
+    let product = h.plugin();
+    let record = h.create(&product, h.zip("1.1.0"));
+    let mut events = h.pipeline.events();
+    let (result, signalled) = tokio::join!(
+        h.pipeline.cancellable(record.id, h.pipeline.prepare(record.id)),
+        cancel_on(
+            &h,
+            &mut events,
+            record.id,
+            "Applying the candidate to the SVN working copy"
+        ),
+    );
+    assert!(signalled);
+    assert!(
+        matches!(result, Err(ReleaseError::Cancelled)),
+        "{:?}",
+        result.map(|r| r.state)
+    );
+    assert_eq!(h.stored(&record).state, ReleaseState::Cancelled);
+    assert_eq!(h.local_change_count(&product).await, 0);
+}
+
+#[tokio::test]
+async fn cancelling_while_publishing_rechecks_commits_nothing() {
+    let h = harness!();
+    let product = h.plugin();
+    let mut record = h.create(&product, h.zip("1.1.0"));
+    h.pipeline.prepare(record.id).await.unwrap();
+    record = h.pipeline.approve(record.id, ApprovalKind::User).await.unwrap();
+    let mut events = h.pipeline.events();
+    let (result, signalled) = tokio::join!(
+        h.pipeline.cancellable(record.id, h.pipeline.publish(record.id)),
+        cancel_on(
+            &h,
+            &mut events,
+            record.id,
+            "Re-checking the working copy and repository"
+        ),
+    );
+    assert!(signalled);
+    assert!(
+        matches!(result, Err(ReleaseError::Cancelled)),
+        "{:?}",
+        result.map(|r| r.state)
+    );
+    assert_eq!(h.stored(&record).state, ReleaseState::Cancelled);
+    assert_eq!(h.svn.commit_count(), 0);
+    assert_eq!(h.local_change_count(&product).await, 0);
+}
+
+/// Once the commit starts, cancelling is refused: stopping it halfway would need recovery.
+#[tokio::test]
+async fn a_started_commit_cannot_be_cancelled_and_reports_progress() {
+    let h = harness!();
+    let product = h.plugin();
+    let mut record = h.create(&product, h.zip("1.1.0"));
+    record = h.pipeline.prepare(record.id).await.unwrap();
+    let expected = record.preview.as_ref().unwrap().changes.len();
+    h.pipeline.approve(record.id, ApprovalKind::User).await.unwrap();
+    let mut events = h.pipeline.events();
+    let mut progress = h.pipeline.commit_progress();
+    let (result, signalled) = tokio::join!(
+        h.pipeline.cancellable(record.id, h.pipeline.publish(record.id)),
+        cancel_on(&h, &mut events, record.id, "Committing to"),
+    );
+    assert!(!signalled);
+    assert_eq!(result.unwrap().state, ReleaseState::Completed);
+
+    let mut last = None;
+    while let Ok(event) = progress.try_recv() {
+        assert_eq!(event.release_id, record.id);
+        last = Some(event);
+    }
+    let last = last.expect("commit progress was reported");
+    assert_eq!(last.total_paths, expected);
+    assert_eq!(last.paths, expected, "the last report counts every path");
+    assert!(last.files_sent > 0 && last.files_sent <= last.total_files);
+    assert!(last.fraction > 0.0 && last.fraction < 1.0);
+    let path = last.path.unwrap();
+    assert!(
+        !path.starts_with('/') && !path.contains(":\\"),
+        "paths are relative to the working copy: {path}"
+    );
+}

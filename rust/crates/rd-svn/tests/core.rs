@@ -394,3 +394,57 @@ fn not_installed_message() {
         "The commit did not finish normally (interrupted). Its outcome is unknown; ReleaseDock will inspect the repository before doing anything else."
     );
 }
+
+// MARK: Streaming commit output
+
+#[cfg(unix)]
+#[tokio::test]
+async fn output_observer_sees_stdout_as_it_arrives() {
+    let seen = Arc::new(std::sync::Mutex::new(Vec::<u8>::new()));
+    let sink = seen.clone();
+    let observer: OutputObserver = Arc::new(move |chunk: &[u8]| sink.lock().unwrap().extend_from_slice(chunk));
+    let result = with_output_observer(observer, async {
+        ProcessRunner::default()
+            .run(ProcessRequest::new("/bin/echo", vec!["hello".into()]))
+            .await
+    })
+    .await
+    .unwrap();
+    assert_eq!(result.stdout(), "hello\n", "the result still has all of stdout");
+    assert_eq!(seen.lock().unwrap().as_slice(), b"hello\n");
+}
+
+#[test]
+fn commit_progress_counts_paths_and_file_data() {
+    let mut progress = CommitProgress::new();
+    // Chunks split mid-line, as a pipe delivers them.
+    for chunk in [
+        "Adding         /wc/tags/1.1.0\nSend".as_bytes(),
+        "ing        /wc/trunk/readme.txt\nAdding  (bin)  /wc/trunk/ïcon.png\n".as_bytes(),
+        b"Deleting       /wc/trunk/old.php\nReplacing      /wc/trunk/x.php\n",
+        b"Transmitting file data ..",
+        b".",
+    ] {
+        progress.feed(chunk);
+    }
+    assert_eq!(progress.paths, 5);
+    assert_eq!(progress.last, Some(("Replacing".into(), "/wc/trunk/x.php".into())));
+    assert!(progress.transmitting);
+    assert_eq!(progress.files_sent, 3);
+    assert!(
+        (progress.fraction(5, 3) - 0.99).abs() < 1e-9,
+        "never 100% before svn says it committed"
+    );
+    assert!((progress.fraction(10, 10) - 0.4).abs() < 1e-9);
+    assert_eq!(progress.fraction(0, 0), 0.0);
+
+    progress.feed(b"done\nCommitting transaction...\nCommitted revision 4.\n");
+    assert_eq!(
+        (progress.paths, progress.files_sent),
+        (5, 3),
+        "trailing lines aren't paths or files"
+    );
+    // "Addingfoo" is not a path line.
+    progress.feed(b"Addingfoo\n");
+    assert_eq!(progress.paths, 5);
+}

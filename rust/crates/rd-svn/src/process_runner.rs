@@ -7,6 +7,7 @@ use std::fmt;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::process::{ExitStatus, Stdio};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
 use tokio::process::{Child, Command};
@@ -30,6 +31,24 @@ pub async fn with_cancellation<F: Future>(token: CancellationToken, future: F) -
 
 fn current_cancellation() -> Option<CancellationToken> {
     CANCELLATION.try_with(CancellationToken::clone).ok()
+}
+
+/// Receives a process's standard output in the chunks the child writes it.
+pub type OutputObserver = Arc<dyn Fn(&[u8]) + Send + Sync>;
+
+tokio::task_local! {
+    /// The observer of the current task, set with [`with_output_observer`].
+    static OUTPUT_OBSERVER: OutputObserver;
+}
+
+/// Runs `future` so that every process started inside it also hands its standard output to
+/// `observer` as it arrives (for progress). The result still carries all of the output.
+pub async fn with_output_observer<F: Future>(observer: OutputObserver, future: F) -> F::Output {
+    OUTPUT_OBSERVER.scope(observer, future).await
+}
+
+fn current_output_observer() -> Option<OutputObserver> {
+    OUTPUT_OBSERVER.try_with(Arc::clone).ok()
 }
 
 /// A request to run an external executable. Arguments are always passed as a
@@ -294,7 +313,8 @@ impl ProcessRunning for ProcessRunner {
 
         let stdout = child.stdout.take();
         let stderr = child.stderr.take();
-        let read = async { tokio::join!(read_all(stdout), read_all(stderr)) };
+        let observer = current_output_observer();
+        let read = async { tokio::join!(read_all(stdout, observer), read_all(stderr, None)) };
         let wait = supervise(
             &mut child,
             request.timeout,
@@ -322,10 +342,20 @@ impl ProcessRunning for ProcessRunner {
     }
 }
 
-async fn read_all<R: AsyncRead + Unpin>(reader: Option<R>) -> Vec<u8> {
+async fn read_all<R: AsyncRead + Unpin>(reader: Option<R>, observer: Option<OutputObserver>) -> Vec<u8> {
     let mut data = Vec::new();
-    if let Some(mut reader) = reader {
+    let Some(mut reader) = reader else { return data };
+    let Some(observe) = observer else {
         let _ = reader.read_to_end(&mut data).await;
+        return data;
+    };
+    let mut buffer = [0u8; 8192];
+    while let Ok(count) = reader.read(&mut buffer).await {
+        let Some(chunk) = buffer.get(..count).filter(|c| !c.is_empty()) else {
+            break;
+        };
+        observe(chunk);
+        data.extend_from_slice(chunk);
     }
     data
 }

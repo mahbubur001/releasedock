@@ -130,11 +130,23 @@ async fn working_copy_round_trip() {
     assert!(svn.diff(&wc).await.unwrap().contains("+changed"));
 
     svn.copy(&trunk, &wc.join("tags/1.1.0")).await.unwrap();
-    let revision = svn
-        .commit(std::slice::from_ref(&wc), "Release 1.1.0\n\nWith ünïcode", None)
-        .await
-        .unwrap();
+    let changes = svn.status(&wc, false).await.unwrap().len();
+    let progress = Arc::new(std::sync::Mutex::new(CommitProgress::new()));
+    let sink = progress.clone();
+    let observer: OutputObserver = Arc::new(move |chunk: &[u8]| sink.lock().unwrap().feed(chunk));
+    let revision = with_output_observer(
+        observer,
+        svn.commit(std::slice::from_ref(&wc), "Release 1.1.0\n\nWith ünïcode", None),
+    )
+    .await
+    .unwrap();
     assert_eq!(revision, 3);
+    let progress = progress.lock().unwrap().clone();
+    assert_eq!(
+        progress.paths, changes,
+        "svn commit prints a line for every path svn status listed"
+    );
+    assert!(progress.transmitting && progress.files_sent > 0);
     assert!(
         svn.exists(&format!("{base}/tags/1.1.0/assets/img/logo@2x.png"))
             .await

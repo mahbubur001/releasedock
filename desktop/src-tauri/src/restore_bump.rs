@@ -98,7 +98,7 @@ pub async fn prepare_restore(
     let created = pipeline
         .create_restore_release(id, &old_version, &new_version, &notes, Some(mode))
         .await?;
-    Ok(pipeline.prepare(created.id).await?)
+    Ok(pipeline.cancellable(created.id, Box::pin(pipeline.prepare(created.id))).await?)
 }
 
 // MARK: Bump

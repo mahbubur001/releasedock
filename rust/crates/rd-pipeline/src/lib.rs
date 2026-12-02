@@ -31,7 +31,7 @@ pub mod working_copy;
 
 pub use app_services::{NoopNotificationService, NotificationServicing, UpdateServicing};
 pub use error::ReleaseError;
-pub use pipeline::{FreshCheckout, PipelineDependencies, PipelineEvent, ReleasePipelineService};
+pub use pipeline::{CommitProgressEvent, FreshCheckout, PipelineDependencies, PipelineEvent, ReleasePipelineService};
 pub use staging::{ReleaseStaging, ReleaseStagingService};
 pub use strategy::{
     PluginReleaseStrategy, ReleaseStrategy, RepositoryStrategy, StrategyProvider, ThemeReleaseStrategy,

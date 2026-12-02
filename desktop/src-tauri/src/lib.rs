@@ -69,6 +69,7 @@ pub fn run() {
             release::prepare_release,
             release::approve_and_publish,
             release::cancel_release,
+            release::cancel_running_release,
             release::recover_release,
             release::abandon_release,
             release::refresh_directory_status,

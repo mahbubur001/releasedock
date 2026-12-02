@@ -54,8 +54,22 @@ fn id(text: &str) -> Result<Id> {
     Id::parse(text).ok_or_else(|| "Invalid id".into())
 }
 
-/// Forwards pipeline progress to the window as `pipeline-event`.
+/// Forwards pipeline progress to the window as `pipeline-event`, and a running commit's
+/// progress as `commit-progress`.
 pub fn forward_events(app: AppHandle, pipeline: Arc<ReleasePipelineService>) {
+    let mut progress = pipeline.commit_progress();
+    let progress_app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        loop {
+            match progress.recv().await {
+                Ok(event) => {
+                    let _ = progress_app.emit("commit-progress", event);
+                }
+                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+            }
+        }
+    });
     let mut events = pipeline.events();
     tauri::async_runtime::spawn(async move {
         loop {
@@ -307,7 +321,8 @@ pub async fn prepare_release(
     let product_id = id(&product_id)?;
     let created = pipeline.create_release(product_id, source, Some(mode), kind, template)?;
     remember_commit_template(&state, product_id, template);
-    Ok(pipeline.prepare(created.id).await?)
+    // Boxed: moving the large pipeline future by value overflows the worker stack in debug builds.
+    Ok(pipeline.cancellable(created.id, Box::pin(pipeline.prepare(created.id))).await?)
 }
 
 /// Swift `rememberCommitTemplate`: the next release of this product starts with the same
@@ -332,12 +347,17 @@ pub async fn approve_and_publish(
     let id = id(&release_id)?;
     let current = rd_store::ReleaseRepository::release(state.store.as_ref().map_err(|e| CommandError::from(e.clone()))?.as_ref(), id)
         .map_err(|e| e.to_string())?;
-    if current.is_some_and(|r| r.state != rd_records::ReleaseState::Approved) {
-        // Swift `approveAndPublish(automatic:)`: the pipeline checks the AutomationGate itself.
-        let kind = if automatic == Some(true) { ApprovalKind::Automatic } else { ApprovalKind::User };
-        pipeline.approve(id, kind).await?;
-    }
-    let published = pipeline.publish(id).await?;
+    let needs_approval = current.is_some_and(|r| r.state != rd_records::ReleaseState::Approved);
+    let published = pipeline
+        .cancellable(id, Box::pin(async {
+            if needs_approval {
+                // Swift `approveAndPublish(automatic:)`: the pipeline checks the AutomationGate itself.
+                let kind = if automatic == Some(true) { ApprovalKind::Automatic } else { ApprovalKind::User };
+                pipeline.approve(id, kind).await?;
+            }
+            pipeline.publish(id).await
+        }))
+        .await?;
     // Record the directory's starting point right away; the monitor follows up. Silent, as in
     // Swift: a failed check must not read like a failed release.
     if published.is_directory_tracked()
@@ -358,6 +378,13 @@ pub async fn refresh_directory_status(state: State<'_, AppState>, release_id: St
 #[tauri::command]
 pub async fn publish_github_release(state: State<'_, AppState>, release_id: String) -> Result<ReleaseRecord> {
     Ok(pipeline(&state)?.publish_github_release(id(&release_id)?).await?)
+}
+
+/// Stops a release that is preparing or publishing, until its commit starts. `false` when
+/// nothing is running for it or the commit has started (it can't be cancelled then).
+#[tauri::command]
+pub fn cancel_running_release(state: State<'_, AppState>, release_id: String) -> Result<bool> {
+    Ok(pipeline(&state)?.request_cancel(id(&release_id)?))
 }
 
 #[tauri::command]

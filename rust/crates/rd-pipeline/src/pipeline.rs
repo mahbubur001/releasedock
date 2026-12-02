@@ -32,12 +32,13 @@ use rd_records::{
 use rd_store::{ProductRepository, ReleaseRepository};
 use rd_support::{commit_template, hashing, path_safety, redact::redact};
 use rd_svn::{
-    SvnConflictChoice, SvnCredentials, SvnError, SvnErrorKind, SvnItemStatus, SvnServicing, SvnStatusEntry,
-    SvnTranscript, TranscriptScope,
+    CancellationToken, CommitProgress, OutputObserver, SvnConflictChoice, SvnCredentials, SvnError, SvnErrorKind,
+    SvnItemStatus, SvnServicing, SvnStatusEntry, SvnTranscript, TranscriptScope, with_cancellation,
+    with_output_observer,
 };
 use rd_validation::{ValidationContext, ValidationService, ValidationServicing};
 use rd_versioning::{ProductDetector, VersionBumpService, php_version};
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::future::Future;
 use std::path::{Path, PathBuf};
@@ -53,6 +54,24 @@ pub struct PipelineEvent {
     pub state: ReleaseState,
     pub message: String,
     pub at: SwiftDate,
+}
+
+/// How far a running `svn commit` got, for the progress bar (Swift has no equivalent).
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CommitProgressEvent {
+    pub release_id: Id,
+    /// Paths svn reported (`Adding`, `Sending`, `Deleting`…) of the preview's changes.
+    pub paths: usize,
+    pub total_paths: usize,
+    /// Files whose content svn sent, of those the preview adds or modifies.
+    pub files_sent: usize,
+    pub total_files: usize,
+    /// Between 0 and 1; never 1 before svn reports the committed revision.
+    pub fraction: f64,
+    /// The latest path's action (`Sending`…) and its path inside the working copy.
+    pub action: Option<String>,
+    pub path: Option<String>,
 }
 
 /// Everything the pipeline talks to. Swift's initializer defaults are
@@ -173,6 +192,23 @@ pub struct ReleasePipelineService {
     /// they are inside the Swift actor (where `move` has no suspension point).
     transitions: Mutex<()>,
     events: broadcast::Sender<PipelineEvent>,
+    /// Commit progress, apart from `events` so a fast commit can't push those out.
+    progress: broadcast::Sender<CommitProgressEvent>,
+    /// The cancellation of each release running in [`ReleasePipelineService::cancellable`];
+    /// removed when its commit starts, which can no longer be cancelled.
+    running: Mutex<HashMap<Id, CancellationToken>>,
+}
+
+/// Removes a release's cancellation when its run ends (also when the future is dropped).
+struct RunningGuard<'a> {
+    running: &'a Mutex<HashMap<Id, CancellationToken>>,
+    id: Id,
+}
+
+impl Drop for RunningGuard<'_> {
+    fn drop(&mut self) {
+        self.running.lock().unwrap_or_else(|p| p.into_inner()).remove(&self.id);
+    }
 }
 
 /// Holds a product's place in the busy set; dropping it (also when the operation's future
@@ -250,11 +286,14 @@ impl ReleasePipelineService {
     pub fn new(dependencies: PipelineDependencies) -> Self {
         // Swift buffers the newest 100 events per observer.
         let (events, _) = broadcast::channel(100);
+        let (progress, _) = broadcast::channel(100);
         Self {
             deps: dependencies,
             busy_products: Mutex::new(HashSet::new()),
             transitions: Mutex::new(()),
             events,
+            progress,
+            running: Mutex::new(HashMap::new()),
         }
     }
 
@@ -268,6 +307,11 @@ impl ReleasePipelineService {
     /// behind skips the oldest (`RecvError::Lagged`), like Swift's `.bufferingNewest(100)`.
     pub fn events(&self) -> broadcast::Receiver<PipelineEvent> {
         self.events.subscribe()
+    }
+
+    /// A new subscription to commit progress (see [`CommitProgressEvent`]).
+    pub fn commit_progress(&self) -> broadcast::Receiver<CommitProgressEvent> {
+        self.progress.subscribe()
     }
 
     fn emit(&self, record: &ReleaseRecord, message: &str) {
@@ -287,6 +331,133 @@ impl ReleasePipelineService {
             raw(&record.state),
             message
         );
+    }
+
+    // MARK: Cancelling a running release
+
+    /// Runs `body` (preparing, approving or publishing release `id`) so that
+    /// [`Self::request_cancel`] can stop it until its commit starts. The running svn
+    /// command is terminated, then the release is cancelled as from Review: the working copy
+    /// is restored (backed up if it holds other changes) and the result is
+    /// [`ReleaseError::Cancelled`].
+    pub async fn cancellable<T>(&self, id: Id, body: impl Future<Output = Result<T>>) -> Result<T> {
+        let token = CancellationToken::new();
+        self.running
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .insert(id, token.clone());
+        let result = {
+            let _guard = RunningGuard {
+                running: &self.running,
+                id,
+            };
+            with_cancellation(token.clone(), body).await
+        };
+        if !token.is_cancelled() {
+            return result;
+        }
+        // Outside the cancelled scope, so restoring the working copy can run svn.
+        let record = self.load(id)?;
+        if record.state.is_terminal() || record.state.may_have_committed() {
+            return result;
+        }
+        self.cancel(id).await?;
+        Err(ReleaseError::Cancelled)
+    }
+
+    /// Asks the release running in [`Self::cancellable`] to stop. `false` when nothing is
+    /// running for it or its commit has started.
+    pub fn request_cancel(&self, id: Id) -> bool {
+        match self.running.lock().unwrap_or_else(|p| p.into_inner()).get(&id) {
+            Some(token) => {
+                token.cancel();
+                true
+            }
+            None => false,
+        }
+    }
+
+    fn cancel_requested(&self, id: Id) -> bool {
+        self.running
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .get(&id)
+            .is_some_and(CancellationToken::is_cancelled)
+    }
+
+    /// Stops before a step whose result a terminated svn command could have falsified
+    /// (a repository snapshot or code check that failed only because it was stopped).
+    fn stop_if_cancelled(&self, id: Id) -> Result<()> {
+        if self.cancel_requested(id) {
+            Err(ReleaseError::Cancelled)
+        } else {
+            Ok(())
+        }
+    }
+
+    /// The point of no return: from here on, [`Self::request_cancel`] no longer reaches
+    /// the release. Checked and removed in one step, so a cancel either lands before or is refused.
+    fn enter_commit(&self, id: Id) -> Result<()> {
+        let mut running = self.running.lock().unwrap_or_else(|p| p.into_inner());
+        if running.get(&id).is_some_and(CancellationToken::is_cancelled) {
+            return Err(ReleaseError::Cancelled);
+        }
+        running.remove(&id);
+        Ok(())
+    }
+
+    /// Follows the commit's output and broadcasts its progress, at most ten times a second.
+    fn commit_observer(
+        &self,
+        release_id: Id,
+        preview: &ReleasePreview,
+        wc: &Path,
+    ) -> (OutputObserver, Box<dyn Fn() + Send + Sync>) {
+        use std::time::{Duration, Instant};
+        let total_paths = preview.changes.len();
+        let total_files = preview
+            .changes
+            .iter()
+            .filter(|c| {
+                !c.is_directory && matches!(c.kind, ChangeKind::Added | ChangeKind::Modified | ChangeKind::Replaced)
+            })
+            .count();
+        let state = Arc::new(Mutex::new((CommitProgress::new(), None::<Instant>)));
+        let sender = self.progress.clone();
+        let root = wc.to_path_buf();
+        let report = move |progress: &CommitProgress| {
+            let (action, path) = progress.last.clone().unzip();
+            let path = path.map(|p| {
+                Path::new(&p)
+                    .strip_prefix(&root)
+                    .map_or_else(|_| p.clone(), |r| r.to_string_lossy().replace('\\', "/"))
+            });
+            let _ = sender.send(CommitProgressEvent {
+                release_id,
+                paths: progress.paths,
+                total_paths,
+                files_sent: progress.files_sent,
+                total_files,
+                fraction: progress.fraction(total_paths, total_files),
+                action,
+                path,
+            });
+        };
+        let report = Arc::new(report);
+        let observe = {
+            let state = state.clone();
+            let report = report.clone();
+            move |chunk: &[u8]| {
+                let mut state = state.lock().unwrap_or_else(|p| p.into_inner());
+                state.0.feed(chunk);
+                if state.1.is_none_or(|at| at.elapsed() >= Duration::from_millis(100)) {
+                    state.1 = Some(Instant::now());
+                    report(&state.0);
+                }
+            }
+        };
+        let finish = move || report(&state.lock().unwrap_or_else(|p| p.into_inner()).0);
+        (Arc::new(observe), Box::new(finish))
     }
 
     // MARK: Helpers
@@ -524,6 +695,8 @@ impl ReleasePipelineService {
         let _lock = self.lock_product(product.id)?;
         match self.run_preparation(&mut record, &product).await {
             Ok(record) => Ok(record),
+            // `cancellable` cancels it once this operation has let go of the product.
+            Err(error) if self.cancel_requested(id) => Err(error),
             Err(error) => {
                 let _ = self.fail(&mut record, &product, &error).await;
                 Err(error)
@@ -612,6 +785,7 @@ impl ReleasePipelineService {
         // 2. Validate against the repository.
         self.emit(record, "Checking the SVN repository");
         let snapshot = self.gather_snapshot(product, record.version.as_deref(), strategy).await;
+        self.stop_if_cancelled(record.id)?;
         record.repository = Some(snapshot.clone());
         record.previous_version = snapshot
             .current_version
@@ -697,6 +871,7 @@ impl ReleasePipelineService {
             let report = code_checker
                 .check(&candidate.root_dir(), &php_files, product, requires_php.as_deref())
                 .await;
+            self.stop_if_cancelled(record.id)?;
             record.code_checks = Some(report);
             let mut checked = context.clone();
             checked.code_checks = record.code_checks.clone();
@@ -713,6 +888,7 @@ impl ReleasePipelineService {
                 return Ok(record.clone());
             }
         }
+        self.stop_if_cancelled(record.id)?;
         self.emit(record, "Applying the candidate to the SVN working copy");
         record.working_copy_modified = true;
         self.deps.releases.save_release(record)?;
@@ -1086,9 +1262,11 @@ impl ReleasePipelineService {
         let product = &product;
 
         let _lock = self.lock_product(product.id)?;
+        self.stop_if_cancelled(record.id)?;
         // Pre-flight: the approved preview must be exactly what is about to be committed.
         self.emit(record, "Re-checking the working copy and repository");
         let current = self.build_preview(record, product, strategy).await?;
+        self.stop_if_cancelled(record.id)?;
         if current.fingerprint != approval.preview_fingerprint {
             record.approval = None;
             record.preview = Some(current.clone());
@@ -1175,6 +1353,7 @@ impl ReleasePipelineService {
         }
         record.revision_before = self.svn().info(&base).await?.last_changed_revision;
 
+        self.enter_commit(record.id)?;
         // Persist "publishing" before the commit so a crash is recoverable.
         self.move_with(record, ReleaseState::Publishing, &format!("Committing to {base}"))?;
         let wc = product.working_copy_dir();
@@ -1186,11 +1365,15 @@ impl ReleasePipelineService {
                 );
             }
         }
-        match self
-            .svn()
-            .commit(std::slice::from_ref(&wc), &current.commit_message, credentials.as_ref())
-            .await
-        {
+        let (observer, finish_progress) = self.commit_observer(record.id, &current, &wc);
+        let committed = with_output_observer(
+            observer,
+            self.svn()
+                .commit(std::slice::from_ref(&wc), &current.commit_message, credentials.as_ref()),
+        )
+        .await;
+        finish_progress();
+        match committed {
             Ok(revision) => {
                 record.committed_revision = Some(revision);
                 self.move_with(

@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReleaseDock — Release Progress & Step Rail Preview</title>
+<!-- Built on the Tauri app's own styles. Replaces the plain stepper and the running/publishing card in NewRelease.tsx. -->
+<link rel="stylesheet" href="../desktop/src/styles/app.css">
+<link rel="stylesheet" href="../desktop/src/styles/extra.css">
+<style>
+  body { background: var(--content); color: var(--label); font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; padding: 24px; }
+  .pv { max-width: 940px; margin: 0 auto 44px; }
+  .pv > h1 { font-size: 13px; font-weight: 600; color: var(--label-2); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
+  .pv > p.note { color: var(--label-2); margin-bottom: 12px; max-width: 80ch; line-height: 1.45; }
+  .pv > p.note b { color: var(--label); }
+  .win { border-radius: 10px; box-shadow: var(--card-ring); background: var(--content); padding: 22px 28px; }
+  .win + .win { margin-top: 12px; }
+  .cap { font-size: 11px; color: var(--label-3); text-transform: uppercase; letter-spacing: .05em; margin: 0 0 10px; }
+  .pick { display: inline-block; font-size: 10.5px; font-weight: 600; color: var(--green); background: color-mix(in srgb, var(--green) 14%, transparent); padding: 1px 7px; border-radius: 9px; margin-left: 6px; text-transform: none; letter-spacing: 0; }
+
+  /* ── A1 · Connected rail ─────────────────────────────── */
+  .rail { display: flex; align-items: flex-start; }
+  .rail .s { flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 96px; text-align: center; }
+  .rail .dot { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700;
+    background: var(--fill); color: var(--label-3); box-shadow: inset 0 0 0 1.5px var(--fill-2); position: relative; transition: background .3s var(--ease-out), box-shadow .3s var(--ease-out); }
+  .rail .dot svg { width: 14px; height: 14px; }
+  .rail .lbl { font-size: 12px; font-weight: 600; color: var(--label-3); }
+  .rail .sub { font-size: 11px; color: var(--label-3); margin-top: -4px; font-variant-numeric: tabular-nums; }
+  .rail .bar { flex: 1; height: 3px; border-radius: 2px; background: var(--fill-2); margin-top: 14px; overflow: hidden; margin-inline: -24px; }
+  .rail .bar i { display: block; height: 100%; width: 0; background: var(--green); border-radius: 2px; transition: width .5s var(--ease-out); }
+  .rail .s.done .dot { background: var(--green); color: #fff; box-shadow: none; }
+  .rail .s.done .lbl { color: var(--label-2); }
+  .rail .s.done .sub { color: var(--label-3); }
+  .rail .s.cur .dot { background: var(--blue); color: #fff; box-shadow: 0 0 0 4px color-mix(in srgb, var(--blue) 22%, transparent); }
+  .rail .s.cur .dot::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid transparent; border-top-color: var(--blue); animation: spin 1.1s linear infinite; }
+  .rail .s.cur .lbl { color: var(--label); }
+  .rail .s.cur .sub { color: var(--blue); }
+  .rail .bar.half i { width: 50%; background: linear-gradient(90deg, var(--green), var(--blue)); }
+  .rail .bar.full i { width: 100%; }
+
+  /* ── A2 · Segmented progress ─────────────────────────── */
+  .seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .seg .s { display: flex; flex-direction: column; gap: 8px; }
+  .seg .track { height: 4px; border-radius: 2px; background: var(--fill-2); overflow: hidden; }
+  .seg .track i { display: block; height: 100%; width: 0; border-radius: 2px; }
+  .seg .row { display: flex; align-items: center; gap: 8px; }
+  .seg .ic { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; font-weight: 700; background: var(--fill-2); color: var(--label-3); flex: none; }
+  .seg .ic svg { width: 10px; height: 10px; }
+  .seg b { font-size: 12.5px; color: var(--label-3); font-weight: 600; }
+  .seg small { display: block; font-size: 11px; color: var(--label-3); }
+  .seg .done .track i { width: 100%; background: var(--green); }
+  .seg .done .ic { background: var(--green); color: #fff; }
+  .seg .done b { color: var(--label-2); }
+  .seg .cur .track i { width: 62%; background: var(--blue); }
+  .seg .cur .ic { background: var(--blue); color: #fff; }
+  .seg .cur b { color: var(--label); }
+  .seg .cur small { color: var(--blue); }
+
+  /* ── Progress panel ─────────────────────────────────── */
+  .panel { border-radius: 12px; box-shadow: var(--card-ring); background: var(--card); overflow: hidden; margin-top: 22px; }
+  .hero { display: flex; gap: 14px; align-items: center; padding: 18px 20px 16px; }
+  .hero .glyph { width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; flex: none; color: #fff; background: var(--blue); }
+  .hero .glyph svg { width: 20px; height: 20px; }
+  .hero .glyph.orange { background: var(--orange); }
+  .hero h3 { font-size: 14.5px; font-weight: 650; }
+  .hero p { color: var(--label-2); font-size: 12px; margin-top: 2px; }
+  .hero .right { margin-left: auto; text-align: right; font-variant-numeric: tabular-nums; }
+  .hero .pct { font-size: 22px; font-weight: 650; letter-spacing: -.02em; }
+  .hero .eta { font-size: 11px; color: var(--label-3); }
+
+  .pbar { margin: 0 20px; height: 8px; border-radius: 4px; background: var(--fill-2); overflow: hidden; position: relative; }
+  .pbar i { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 4px; background: linear-gradient(90deg, color-mix(in srgb, var(--blue) 70%, var(--teal)), var(--blue)); transition: width .35s var(--ease-out); overflow: hidden; }
+  .pbar i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent); width: 40%; animation: sheen 1.6s ease-in-out infinite; }
+  .pbar.indet i { width: 32%; animation: indet 1.4s var(--ease-out) infinite; }
+  @keyframes sheen { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+  @keyframes indet { from { left: -32%; } to { left: 100%; } }
+  .pmeta { display: flex; justify-content: space-between; margin: 8px 20px 16px; font-size: 11.5px; color: var(--label-2); font-variant-numeric: tabular-nums; }
+  .pmeta .mono { color: var(--label-3); max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .counts { display: flex; gap: 8px; margin: 0 20px 16px; }
+  .counts span { font-size: 11px; padding: 2px 8px; border-radius: 10px; font-variant-numeric: tabular-nums; }
+  .counts .a { color: var(--green); background: color-mix(in srgb, var(--green) 13%, transparent); }
+  .counts .m { color: var(--blue); background: color-mix(in srgb, var(--blue) 13%, transparent); }
+  .counts .d { color: var(--red); background: color-mix(in srgb, var(--red) 13%, transparent); }
+
+  .tl-head { display: flex; align-items: center; padding: 10px 20px; border-top: .5px solid var(--separator); font-size: 12px; color: var(--label-2); }
+  .tl-head .btn { margin-left: auto; }
+  .tl { list-style: none; padding: 4px 20px 14px; margin: 0; max-height: 300px; overflow: auto; }
+  .tl li { display: grid; grid-template-columns: 18px 1fr auto; gap: 10px; align-items: center; padding: 4px 0; font-size: 12.5px; position: relative; }
+  .tl li::before { content: ""; position: absolute; left: 8.5px; top: -6px; bottom: 50%; width: 1px; background: var(--separator); }
+  .tl li:first-child::before { display: none; }
+  .tl .mk { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; position: relative; z-index: 1; background: var(--card); }
+  .tl .mk svg { width: 12px; height: 12px; }
+  .tl .ok .mk { color: var(--green); }
+  .tl .ok .txt { color: var(--label-2); }
+  .tl .warn .mk { color: var(--orange); }
+  .tl .now .txt { color: var(--label); font-weight: 600; }
+  .tl .now .mk .spinner { width: 12px; height: 12px; border-width: 1.5px; }
+  .tl .wait .mk::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--fill-2); }
+  .tl .wait .txt { color: var(--label-3); }
+  .tl .st { font-size: 10.5px; color: var(--label-3); font-variant-numeric: tabular-nums; }
+  .tl .grp { grid-column: 1 / -1; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--label-3); padding: 8px 0 2px 28px; }
+  .tl li.g::before { display: none; }
+
+  .actionbar { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 10px; box-shadow: var(--card-ring); background: var(--group); margin-top: 12px; }
+  .actionbar .say { color: var(--label-2); font-size: 12px; margin-right: auto; display: flex; align-items: center; gap: 6px; }
+  .actionbar .say svg { width: 14px; height: 14px; flex: none; }
+  .actionbar .say.lock { color: var(--orange); }
+  .btn.danger-outline { color: var(--red); }
+  .btn[disabled] { opacity: .45; }
+
+  .sheet-demo { position: relative; min-height: 250px; border-radius: 10px; box-shadow: var(--card-ring); background: var(--content); overflow: hidden; display: grid; place-items: center; }
+  .sheet-demo .card { width: 400px; padding: 20px; display: flex; flex-direction: column; gap: 10px; box-shadow: var(--window-shadow); }
+  .sheet-demo h3 { font-size: 14px; }
+  .sheet-demo p { color: var(--label-2); line-height: 1.45; }
+  .sheet-demo .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px; }
+  .controls { display: flex; gap: 8px; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="check" viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="check-c" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="M4.8 8.2l2.2 2.2 4.2-4.6" fill="none" stroke="var(--card)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="warn-c" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="M8 4.5v4.2M8 11v.3" stroke="var(--card)" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="upload" viewBox="0 0 20 20"><path d="M10 13V3.5M6 7l4-4 4 4M4 12.5v2.5a1.5 1.5 0 0 0 1.5 1.5h9a1.5 1.5 0 0 0 1.5-1.5v-2.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="shield" viewBox="0 0 20 20"><path d="M10 2.5l6 2.3v4.6c0 3.9-2.6 6.6-6 8.1-3.4-1.5-6-4.2-6-8.1V4.8z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M7.2 10l2 2 3.6-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="lock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="7" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.3 7V5a2.7 2.7 0 0 1 5.4 0v2" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+  <symbol id="info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.3" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 7.2v4M8 4.8v.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+</svg>
+
+<!-- ───────────────────────── A. Step rail ───────────────────────── -->
+<section class="pv">
+  <h1>A · Step rail — two options</h1>
+  <p class="note">Today's four grey pills read as tabs, not progress. Both options make the flow read left to right,
+    show what's finished in green, and put a short live status under the current step
+    (“Step 3 of 5”, “214 / 340 files”). Pick one.</p>
+
+  <div class="win">
+    <div class="cap">A1 · Connected rail <span class="pick">Recommended</span></div>
+    <div class="rail" id="railDemo">
+      <div class="s done"><span class="dot"><svg><use href="#check"/></svg></span><span class="lbl">Package</span><span class="sub">shopbuilder.3.4.5.zip</span></div>
+      <div class="bar full"><i></i></div>
+      <div class="s done"><span class="dot"><svg><use href="#check"/></svg></span><span class="lbl">Checks</span><span class="sub">2 warnings</span></div>
+      <div class="bar full"><i></i></div>
+      <div class="s done"><span class="dot"><svg><use href="#check"/></svg></span><span class="lbl">Review</span><span class="sub">Approved</span></div>
+      <div class="bar half"><i></i></div>
+      <div class="s cur"><span class="dot">4</span><span class="lbl">Publish</span><span class="sub" id="railSub">214 / 340 files</span></div>
+    </div>
+  </div>
+
+  <div class="win">
+    <div class="cap">A1 · same rail while Checks run</div>
+    <div class="rail">
+      <div class="s done"><span class="dot"><svg><use href="#check"/></svg></span><span class="lbl">Package</span><span class="sub">shopbuilder.3.4.5.zip</span></div>
+      <div class="bar half"><i></i></div>
+      <div class="s cur"><span class="dot">2</span><span class="lbl">Checks</span><span class="sub">Step 3 of 5</span></div>
+      <div class="bar"><i></i></div>
+      <div class="s"><span class="dot">3</span><span class="lbl">Review</span></div>
+      <div class="bar"><i></i></div>
+      <div class="s"><span class="dot">4</span><span class="lbl">Publish</span></div>
+    </div>
+  </div>
+
+  <div class="win">
+    <div class="cap">A2 · Segmented progress</div>
+    <div class="seg">
+      <div class="s done"><div class="track"><i></i></div><div class="row"><span class="ic"><svg><use href="#check"/></svg></span><div><b>Package</b><small>shopbuilder.3.4.5.zip</small></div></div></div>
+      <div class="s done"><div class="track"><i></i></div><div class="row"><span class="ic"><svg><use href="#check"/></svg></span><div><b>Checks</b><small>2 warnings</small></div></div></div>
+      <div class="s done"><div class="track"><i></i></div><div class="row"><span class="ic"><svg><use href="#check"/></svg></span><div><b>Review</b><small>Approved</small></div></div></div>
+      <div class="s cur"><div class="track"><i></i></div><div class="row"><span class="ic">4</span><div><b>Publish</b><small>214 / 340 files</small></div></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────────────────── B. Checks running ───────────────────────── -->
+<section class="pv">
+  <h1>B · Checks running — progress bar + Cancel Release</h1>
+  <p class="note">The bar fills by pipeline stage (Detected → Inspected → Validated → Staged → Previewed), which the
+    app already gets as events, so <b>no backend change</b> is needed for this bar. The log becomes a timeline:
+    done ✓, current with a spinner, upcoming greyed. Messages stay verbatim. <b>Cancel Release</b> is now a real
+    button. It stops the running svn command and restores the working copy, the same as cancelling from Review.</p>
+
+  <div class="panel">
+    <div class="hero">
+      <span class="glyph"><svg><use href="#shield"/></svg></span>
+      <div><h3>Checking the release…</h3><p>ShopBuilder 3.4.5 · Assisted</p></div>
+      <div class="right"><div class="pct">60%</div><div class="eta">Step 3 of 5 · 0:42</div></div>
+    </div>
+    <div class="pbar"><i style="width:60%"></i></div>
+    <div class="pmeta"><span>Checking PHP syntax and running Plugin Check</span><span class="mono">php -l · 913 files</span></div>
+    <div class="tl-head">Activity <button class="btn sm">Show Transcript</button></div>
+    <ul class="tl">
+      <li class="ok"><span class="mk"><svg><use href="#check-c"/></svg></span><span class="txt">Release detected from ZIP shopbuilder.3.4.5.zip</span><span class="st">Detected</span></li>
+      <li class="ok"><span class="mk"><svg><use href="#check-c"/></svg></span><span class="txt">Inspected 913 files; version 3.4.5</span><span class="st">Inspected</span></li>
+      <li class="ok"><span class="mk"><svg><use href="#check-c"/></svg></span><span class="txt">Checking the SVN repository</span><span class="st">Inspected</span></li>
+      <li class="warn"><span class="mk"><svg><use href="#warn-c"/></svg></span><span class="txt">All required checks passed (2 warning(s))</span><span class="st">Validated</span></li>
+      <li class="now"><span class="mk"><span class="spinner"></span></span><span class="txt">Checking PHP syntax and running Plugin Check</span><span class="st">Validated</span></li>
+      <li class="wait"><span class="mk"></span><span class="txt">Stage into the working copy</span><span class="st"></span></li>
+      <li class="wait"><span class="mk"></span><span class="txt">Build the SVN preview</span><span class="st"></span></li>
+    </ul>
+  </div>
+  <div class="actionbar">
+    <span class="say"><svg><use href="#info"/></svg>You can cancel at any time before the commit.</span>
+    <button class="btn danger-outline">Cancel Release</button>
+  </div>
+</section>
+
+<!-- ───────────────────────── C. Publishing ───────────────────────── -->
+<section class="pv">
+  <h1>C · Publishing — live commit progress</h1>
+  <p class="note">Two phases. <b>C1 · Re-checking</b> (before <code>svn commit</code> starts): the bar is indeterminate and
+    <b>Cancel Release</b> still works. <b>C2 · Committing</b>: the bar counts files as svn reports them
+    (<code>Adding / Sending / Deleting</code>, then <code>Transmitting file data</code>) against the 340 changes in
+    the approved preview. Cancel is <b>locked</b> with a reason, because stopping a commit halfway is what needs
+    recovery. That safety rule doesn't change. <i>C2's file count needs one backend change: stream svn commit output
+    to the UI. Until then it falls back to the C1 indeterminate bar.</i></p>
+
+  <div class="controls">
+    <button class="btn sm" onclick="runCommit()">▶ Replay commit</button>
+  </div>
+
+  <div class="cap">C1 · Re-checking before the commit</div>
+  <div class="panel" style="margin-top:0">
+    <div class="hero">
+      <span class="glyph"><svg><use href="#upload"/></svg></span>
+      <div><h3>Publishing to WordPress.org…</h3><p>ShopBuilder 3.4.5 → tags/3.4.5 · plugins.svn.wordpress.org/shopbuilder</p></div>
+      <div class="right"><div class="pct" style="font-size:13px;color:var(--label-2)">Preparing</div><div class="eta">0:04</div></div>
+    </div>
+    <div class="pbar indet"><i></i></div>
+    <div class="pmeta"><span>Re-checking the working copy and repository</span><span></span></div>
+  </div>
+  <div class="actionbar">
+    <span class="say"><svg><use href="#info"/></svg>You can cancel until the commit starts.</span>
+    <button class="btn danger-outline">Cancel Release</button>
+  </div>
+
+  <div class="cap" style="margin-top:22px">C2 · Committing</div>
+  <div class="panel" style="margin-top:0">
+    <div class="hero">
+      <span class="glyph"><svg><use href="#upload"/></svg></span>
+      <div><h3 id="cTitle">Sending files to WordPress.org…</h3><p>ShopBuilder 3.4.5 → tags/3.4.5 · plugins.svn.wordpress.org/shopbuilder</p></div>
+      <div class="right"><div class="pct" id="cPct">63%</div><div class="eta" id="cEta">214 of 340 · 1:12</div></div>
+    </div>
+    <div class="pbar"><i id="cBar" style="width:63%"></i></div>
+    <div class="pmeta"><span id="cAct">Sending</span><span class="mono" id="cFile">trunk/includes/Widgets/ProductGrid/Render.php</span></div>
+    <div class="counts"><span class="a">+8 added</span><span class="m">~252 modified</span><span class="d">−80 deleted</span></div>
+    <div class="tl-head">Activity <button class="btn sm">Show Transcript</button></div>
+    <ul class="tl">
+      <li class="g"><span class="grp">Checks · 6 steps · 2 warnings</span></li>
+      <li class="ok"><span class="mk"><svg><use href="#check-c"/></svg></span><span class="txt">Staged 913 files into tags/3.4.5</span><span class="st">Staged</span></li>
+      <li class="ok"><span class="mk"><svg><use href="#check-c"/></svg></span><span class="txt">Preview: 8 added, 252 modified, 80 deleted</span><span class="st">Previewed</span></li>
+      <li class="ok"><span class="mk"><svg><use href="#check-c"/></svg></span><span class="txt">Approved by user</span><span class="st">Approved</span></li>
+      <li class="ok"><span class="mk"><svg><use href="#check-c"/></svg></span><span class="txt">Re-checking the working copy and repository</span><span class="st">Approved</span></li>
+      <li class="now"><span class="mk"><span class="spinner"></span></span><span class="txt">Committing to https://plugins.svn.wordpress.org/shopbuilder</span><span class="st">Publishing</span></li>
+      <li class="wait"><span class="mk"></span><span class="txt">Verify the commit in the repository</span><span class="st"></span></li>
+    </ul>
+  </div>
+  <div class="actionbar">
+    <span class="say lock"><svg><use href="#lock"/></svg>The commit is being sent. It can't be cancelled now. Keep ReleaseDock open.</span>
+    <button class="btn" disabled title="A release cannot be cancelled once publishing started; use recovery.">Cancel Release</button>
+  </div>
+</section>
+
+<!-- ───────────────────────── D. Cancel confirm ───────────────────────── -->
+<section class="pv">
+  <h1>D · Cancel while checks run — confirmation</h1>
+  <p class="note">Cancelling mid-run stops work in progress, so it asks first. Esc keeps going and Return does nothing
+    unless focus is on a button, matching the Publish confirm.</p>
+  <div class="sheet-demo">
+    <div class="card">
+      <h3>Cancel this release?</h3>
+      <p>The running check stops and the working copy is restored. Nothing has been sent to WordPress.org.</p>
+      <div class="two"><button class="btn" autofocus>Keep Going</button><button class="btn danger">Cancel Release</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────────────────── E. Add Product entry point ───────────────────────── -->
+<section class="pv">
+  <h1>E · Add Product — easier to find</h1>
+  <p class="note">The Add Product flow already exists (the approved add-product-v2: search WordPress.org, pick from your
+    account, or a folder/ZIP). The only ways in today are a small <b>+</b> at the very bottom of the sidebar, ⇧⌘N, or
+    dropping a ZIP on the sidebar. On a short window that bottom row is off screen, which is why it's easy to miss.
+    Proposal: a <b>+</b> on the <b>Products</b> header, which is always visible, and a quiet <b>Add Product…</b> row at the end of the list.</p>
+  <div class="win" style="padding:0;display:flex;overflow:hidden">
+    <aside style="width:250px;background:var(--sidebar);padding:10px 8px;display:flex;flex-direction:column;gap:2px">
+      <div style="display:flex;align-items:center;padding:6px 6px 4px;font-size:11px;font-weight:600;color:var(--label-3)">
+        Products <span style="margin-left:6px;font-weight:500">8</span>
+        <button class="icon-btn" title="Add Product… ⇧⌘N" style="margin-left:auto;width:22px;height:22px;color:var(--label-2)">
+          <svg viewBox="0 0 16 16" style="width:13px;height:13px"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div style="padding:6px 8px;border-radius:7px;font-size:13px">ShopBuilder <small style="display:block;color:var(--label-3);font-size:11px">3.4.4 · live</small></div>
+      <div style="padding:6px 8px;border-radius:7px;font-size:13px">Team <small style="display:block;color:var(--label-3);font-size:11px">6.0.7 · live</small></div>
+      <div style="padding:6px 8px;border-radius:7px;font-size:13px">The Post Grid <small style="display:block;color:var(--label-3);font-size:11px">7.9.11 · live</small></div>
+      <div style="display:flex;align-items:center;gap:10px;padding:7px 8px;margin-top:4px;border-radius:7px;border:1px dashed var(--separator);color:var(--label-2);font-size:12.5px">
+        <span style="width:24px;height:24px;border-radius:6px;background:var(--fill-2);display:grid;place-items:center">
+          <svg viewBox="0 0 16 16" style="width:12px;height:12px"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        </span>Add Product…<span style="margin-left:auto;color:var(--label-3);font-size:11px">⇧⌘N</span>
+      </div>
+    </aside>
+    <div style="flex:1;padding:20px;color:var(--label-3);font-size:12px;display:grid;place-items:center">Both open the existing Add Product sheet.</div>
+  </div>
+</section>
+
+<script>
+  // C2 demo: the file counter the commit would stream.
+  const files = ["trunk/readme.txt", "trunk/shopbuilder.php", "trunk/includes/Admin/Settings.php", "trunk/assets/js/frontend.min.js",
+    "trunk/includes/Widgets/ProductGrid/Render.php", "trunk/languages/shopbuilder.pot", "tags/3.4.5"];
+  let timer;
+  function runCommit() {
+    clearInterval(timer);
+    let n = 0; const total = 340; const start = Date.now();
+    const bar = document.getElementById("cBar"), pct = document.getElementById("cPct"), eta = document.getElementById("cEta");
+    const act = document.getElementById("cAct"), file = document.getElementById("cFile"), sub = document.getElementById("railSub");
+    const title = document.getElementById("cTitle");
+    title.textContent = "Sending files to WordPress.org…";
+    timer = setInterval(() => {
+      n = Math.min(total, n + Math.ceil(Math.random() * 9));
+      const p = Math.round(n / total * 100);
+      const secs = Math.round((Date.now() - start) / 1000);
+      bar.style.width = p + "%"; pct.textContent = p + "%";
+      eta.textContent = `${n} of ${total} · 0:${String(secs).padStart(2, "0")}`;
+      sub.textContent = `${n} / ${total} files`;
+      act.textContent = n < 8 ? "Adding" : n < 260 ? "Sending" : n < total ? "Deleting" : "Transmitting file data";
+      file.textContent = files[Math.floor(Math.random() * files.length)];
+      if (n >= total) { clearInterval(timer); title.textContent = "Verifying the commit…"; file.textContent = "svn log -l 1"; }
+    }, 90);
+  }
+</script>
+</body>
+</html>

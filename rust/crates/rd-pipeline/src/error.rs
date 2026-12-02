@@ -61,6 +61,9 @@ pub enum ReleaseError {
     },
     #[error("{0}")]
     RestoreNotPossible(String),
+    /// The user cancelled a running preparation or publish before the commit started.
+    #[error("The release was cancelled. Nothing was committed and the working copy was restored.")]
+    Cancelled,
 
     // Errors Swift rethrows from other services.
     #[error(transparent)]
