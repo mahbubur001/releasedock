@@ -1,6 +1,6 @@
 # Handoff: where the work stands and how to continue
 
-Last updated: 2026-12-01 (0.5.0 released: product screen v3, product menu, Add Product v2). Read this first on a new computer. It is written so that
+Last updated: 2026-12-02 (0.6.0 released: release progress, Cancel while running, Add Product slug lookup). Read this first on a new computer. It is written so that
 work can resume at exactly this point, with the same files and the same design.
 
 ## 1. Where things stand
@@ -9,7 +9,7 @@ work can resume at exactly this point, with the same files and the same design.
 |---|---|
 | **Swift macOS app** (`App/`, `Packages/ReleaseDockKit`) | **Retiring.** Last release **0.3.1 (build 10)**, 2026-11-29: shows a notice pointing users to the new app (Phase 6, option A). Its releases no longer take the repository's Latest release. Building it needs Xcode. |
 | **Rust core** (`rust/`) | **Done** (Phase 3). 11 crates, about 375 tests, CI green on macOS, Windows and Linux (`.github/workflows/rust.yml`). Reads and writes the Swift app's database and files unchanged. |
-| **Tauri app** (`desktop/`) | **Stable 0.5.0** published 2026-12-01 (`desktop-v0.5.0`, the repository's Latest release; beta `0.5.0-beta.1` the same day): product screen v3, product menu, Add Product v2. Release it with `desktop-release.yml`: `X.Y.Z-beta.N` for a beta, `X.Y.Z` (needs a CHANGELOG section) for stable. Builds now cache Rust (`Swatinem/rust-cache`); GitHub's macOS runners can queue for a long time — re-run the failed job (`gh run rerun <id> --failed`). |
+| **Tauri app** (`desktop/`) | **Stable 0.6.0** published 2026-12-02 (`desktop-v0.6.0`, the repository's Latest release): release progress and Cancel while running, on top of 0.5.0 (product screen v3, product menu, Add Product v2). Release it with `desktop-release.yml`: `X.Y.Z-beta.N` for a beta, `X.Y.Z` (needs a CHANGELOG section) for stable. Builds now cache Rust (`Swatinem/rust-cache`); GitHub's macOS runners can queue for a long time — re-run the failed job (`gh run rerun <id> --failed`). |
 | **Design** | Layout v2 approved: `design-preview/layout-v2.html` (open it in a browser). Its CSS is ported into `desktop/src/styles/app.css`. |
 | **Plan** | `docs/plans/2026-11-26-layout-v2-and-cross-platform.md`. Phases 1–3 are done; Phase 4 is in progress. |
 | **Research** | `docs/research/SVN_CLIENTS_RESEARCH.md` (Versions and SmartSVN study, P1–P3 feature list); `docs/research/PRODUCT_SCREEN_RESEARCH.md` (product screen, WordPress.org APIs and directory rules). |
@@ -131,6 +131,26 @@ The public key is a repository **variable**, not a secret: it is built into the 
   Updates are still verified with the updater key.
 
 ## 5. Exactly where work stopped
+
+**2026-12-02: 0.6.0 released** (stable), from the approved `design-preview/release-progress.html`:
+- **New Release progress:** a step rail with each step's status, a progress panel with an activity timeline, and a
+  live commit counter. svn flushes after every path line and file dot, so `rd-svn` streams commit output
+  (`with_output_observer`, `CommitProgress`) and the pipeline broadcasts `CommitProgressEvent` (Tauri event
+  `commit-progress`).
+- **Cancel Release while running:** `ReleasePipelineService::cancellable` runs prepare and approve+publish under a
+  cancellation token; `request_cancel` (command `cancel_running_release`) stops the running svn command, then the
+  release is cancelled as from Review. `enter_commit` removes the token before `svn commit`, so a started commit can't
+  be cancelled. Tests: four in `rd-pipeline/tests/pipeline_integration.rs`.
+- **Add Product:** + on the Products heading and a row at the end of the list (the footer + is gone). A slug or
+  WordPress.org link is also looked up with `plugin_information` / `theme_information`, because search hides plugins
+  not tested with the last three major WordPress releases (`rd-integrations::directory_search`).
+- **Dev note:** passing the large pipeline futures by value overflowed the worker stack in debug builds; the Tauri
+  commands box them (`Box::pin`) before `cancellable`.
+
+**Waiting for approval:** `design-preview/commit-message-review.html` — the commit message's summary line becomes
+editable on Review (the `ReleaseDock-Release-ID` line stays locked). Building it needs a per-release summary override
+on the record, a command that saves it and rebuilds the preview (the fingerprint covers the message), and the
+Review UI. This differs from the Swift app, which only takes the template on the Package step.
 
 **2026-12-01: 0.5.0 released** (stable, after 0.5.0-beta.1): product screen v3, the product context menu (an in-app
 HTML menu: native macOS popup menus on this Mac show no item icons), Fresh Checkout, Commit to Trunk, Download Version
