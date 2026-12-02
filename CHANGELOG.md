@@ -4,6 +4,20 @@ All notable changes to ReleaseDock are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-02
+
+See how far a release has got, and stop it while it is still safe to.
+
+### Added
+- **Cancel Release while checks run**, and while publishing until the commit starts. The running svn command stops and the working copy is restored. Once the commit is being sent, Cancel is locked and says why: stopping a commit halfway is what needs recovery.
+- **Live publishing progress**: a progress bar that counts the files svn sends to WordPress.org, with the file being sent and the added, modified and deleted counts.
+- **Checks progress**: a progress bar by step (“Step 3 of 5”), the time taken, and an activity timeline that shows what's done, what's running and what comes next.
+- A new step rail for Package → Checks → Review → Publish, with the status of each step under it.
+- **Add Product** is easier to find: a + on the Products heading and an Add Product… row at the end of the product list. The + in the sidebar footer is gone.
+
+### Fixed
+- Add Product finds a plugin or theme by its slug or WordPress.org link even when WordPress.org leaves it out of search (it hides plugins not tested with the last three major WordPress releases).
+
 ## [0.5.0] - 2026-12-01
 
 A new product screen that tells you what needs doing, a right-click menu for every product, and a much faster way to add products. Your data, products and saved passwords carry over as they are.
