@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.6.0",
+    "channel": "",
+    "notes": "See the ReleaseDock changelog for details.",
+    "date": "Wed, 02 Dec 2026 11:40:51 GMT",
+    "html": "<p>See how far a release has got, and stop it while it is still safe to.</p><h3>Added</h3><ul><li><b>Cancel Release while checks run</b>, and while publishing until the commit starts. The running svn command stops and the working copy is restored. Once the commit is being sent, Cancel is locked and says why: stopping a commit halfway is what needs recovery.</li><li><b>Live publishing progress</b>: a progress bar that counts the files svn sends to WordPress.org, with the file being sent and the added, modified and deleted counts.</li><li><b>Checks progress</b>: a progress bar by step (\u201cStep 3 of 5\u201d), the time taken, and an activity timeline that shows what's done, what's running and what comes next.</li><li>A new step rail for Package \u2192 Checks \u2192 Review \u2192 Publish, with the status of each step under it.</li><li><b>Add Product</b> is easier to find: a + on the Products heading and an Add Product\u2026 row at the end of the product list. The + in the sidebar footer is gone.</li></ul><h3>Fixed</h3><ul><li>Add Product finds a plugin or theme by its slug or WordPress.org link even when WordPress.org leaves it out of search (it hides plugins not tested with the last three major WordPress releases).</li></ul>"
+  },
+  {
     "version": "0.5.0",
     "channel": "",
     "notes": "See the ReleaseDock changelog for details.",
