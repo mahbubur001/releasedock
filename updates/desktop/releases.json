@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.7.2",
+    "channel": "",
+    "notes": "See the ReleaseDock changelog for details.",
+    "date": "Thu, 03 Dec 2026 09:03:59 GMT",
+    "html": "<p>Edit the commit message before you publish, and fixes found by checking every new screen.</p><h3>Added</h3><ul><li><b>Edit the commit message on Review</b>: the summary line has Edit\u2026; Return saves, Esc cancels. Saving rebuilds the preview, so Publish approves exactly the new message. The ReleaseDock-Release-ID line stays locked: it is how an interrupted commit is found.</li><li>Commit to Trunk keeps your message and file choice after Cancel, and Edit's Review &amp; Commit keeps its message after Back or a failed commit.</li></ul><h3>Fixed</h3><ul><li>Show Incoming Changes left out files added on WordPress.org.</li><li>The release card said a version was live as soon as it was committed; it now says released until WordPress.org serves it.</li><li>While publishing, the product's sidebar row still said the release was waiting for review.</li><li>After Update Working Copy, the \u2193 \u201cserver has newer\u201d mark stayed until the next check.</li><li>The Review version label, the operation card text and the passed review checks were styled wrongly by other screens' styles.</li><li>The product menu sometimes greyed out Revert Local Changes before it knew about local changes.</li><li>Every product row showed a spinner during background checks; only checks you start show it now.</li><li>The Credentials row ran off the Repository card; a stopped release's step is red; Remove locks its checkbox while it runs.</li><li>Windows: file paths in the progress card.</li></ul>"
+  },
+  {
     "version": "0.7.1",
     "channel": "",
     "notes": "See the ReleaseDock changelog for details.",
