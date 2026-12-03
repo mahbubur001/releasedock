@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.6.2",
+    "channel": "",
+    "notes": "See the ReleaseDock changelog for details.",
+    "date": "Thu, 03 Dec 2026 05:29:24 GMT",
+    "html": "<p>Catches a wrong SVN username before WordPress.org does, shows every product's icon and banner, and lets you download older tags.</p><h3>Added</h3><ul><li><b>SVN username check</b> in the SVN credentials sheet, Add Product and Edit Product. An email address or a character WordPress.org usernames never have shows a message under the field and keeps Save disabled; WordPress.org SVN only accepts the username. A pasted profile link (profiles.wordpress.org/username) becomes the username, and spaces at the ends are removed.</li><li><b>Download older tags</b> in Edit Product \u2192 SVN, off by default. When on, the next Update downloads every tag (every version for a theme). Turning it off keeps tag files already downloaded.</li><li><b>Contents</b> on the product's Repository card: whether the working copy holds every tag or only trunk and assets.</li></ul><h3>Fixed</h3><ul><li>A product added through ReleaseDock's own checkout showed no icon or banner: its <code>assets/</code> folder was left empty unless an assets folder was set. <code>assets/</code> is now always downloaded in full; existing working copies fill in at their next Update.</li><li>The package drop zone on New Release and Overview has its border, padding and spacing between buttons.</li></ul>"
+  },
+  {
     "version": "0.6.1",
     "channel": "",
     "notes": "See the ReleaseDock changelog for details.",

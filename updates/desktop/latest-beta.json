@@ -1,23 +1,23 @@
 {
-  "version": "0.6.1",
-  "notes": "Shows why WordPress.org rejected a release.\n\n### Fixed\n- When WordPress.org's pre-commit hook rejects a release, Release stopped now shows everything the hook said, starting with its reason, one line per line. Before, only the last four lines were shown: the end of the hook's file list, without the reason.\n- The SVN transcript keeps the start of a long error as well as its end, so the cause is no longer cut off.",
-  "pub_date": "2026-12-03T03:45:33Z",
+  "version": "0.6.2",
+  "notes": "Catches a wrong SVN username before WordPress.org does, shows every product's icon and banner, and lets you download older tags.\n\n### Added\n- **SVN username check** in the SVN credentials sheet, Add Product and Edit Product. An email address or a character WordPress.org usernames never have shows a message under the field and keeps Save disabled; WordPress.org SVN only accepts the username. A pasted profile link (profiles.wordpress.org/username) becomes the username, and spaces at the ends are removed.\n- **Download older tags** in Edit Product \u2192 SVN, off by default. When on, the next Update downloads every tag (every version for a theme). Turning it off keeps tag files already downloaded.\n- **Contents** on the product's Repository card: whether the working copy holds every tag or only trunk and assets.\n\n### Fixed\n- A product added through ReleaseDock's own checkout showed no icon or banner: its `assets/` folder was left empty unless an assets folder was set. `assets/` is now always downloaded in full; existing working copies fill in at their next Update.\n- The package drop zone on New Release and Overview has its border, padding and spacing between buttons.",
+  "pub_date": "2026-12-03T05:29:24Z",
   "platforms": {
     "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbnpHUW8zQXBuRjR2QUg0d2ZyKy9UdjNkSjhZQmJOWExrV1NWSGlBUXcrNHFWK25WU09vb2Z2S1JKbjdEYUkzR0tZak5UNEVUdTR3UzBPOUZZeitFekE4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MjY5NDc4CWZpbGU6UmVsZWFzZURvY2suYXBwLnRhci5negl2ZXJzaW9uOjAuNi4xClhwYkFlQ3BaM21LNlYvQ2pOU0taaU9XSmhvd1Z0ekd5MzdtcmJaOFJGNWdENG1TT2UwS1dkRHB5K3JXSnR3L1VjYUhvaENXZ0Q4ZXhIZnVhcFdTOUFnPT0K",
-      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.6.1/ReleaseDock-0.6.1-macos-universal.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbit1ZjVicHUyRHJ5M0NSeFczUTdIdXN2Qm8yUWx6bnA4VjZiN3JMcUdBMWVydWF4ODhKQ0VYMkdCTVlGS1dsYUtCZXlTQktGT2FhdkQzR1BYM2lnbEFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2Mjc1NzM1CWZpbGU6UmVsZWFzZURvY2suYXBwLnRhci5negl2ZXJzaW9uOjAuNi4yCkxvTko3b2JQQUFjUTlma0VkbjU4bk5KV2ZLVTVkaDNIUFkwMFBnZ29DNXE0RTdqWFEySFlNeGI0R1I3cUt0ZllXK1p3ZXZxVzRnU0NtNGI4bHZuVUFBPT0K",
+      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.6.2/ReleaseDock-0.6.2-macos-universal.app.tar.gz"
     },
     "darwin-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbnpHUW8zQXBuRjR2QUg0d2ZyKy9UdjNkSjhZQmJOWExrV1NWSGlBUXcrNHFWK25WU09vb2Z2S1JKbjdEYUkzR0tZak5UNEVUdTR3UzBPOUZZeitFekE4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MjY5NDc4CWZpbGU6UmVsZWFzZURvY2suYXBwLnRhci5negl2ZXJzaW9uOjAuNi4xClhwYkFlQ3BaM21LNlYvQ2pOU0taaU9XSmhvd1Z0ekd5MzdtcmJaOFJGNWdENG1TT2UwS1dkRHB5K3JXSnR3L1VjYUhvaENXZ0Q4ZXhIZnVhcFdTOUFnPT0K",
-      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.6.1/ReleaseDock-0.6.1-macos-universal.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbit1ZjVicHUyRHJ5M0NSeFczUTdIdXN2Qm8yUWx6bnA4VjZiN3JMcUdBMWVydWF4ODhKQ0VYMkdCTVlGS1dsYUtCZXlTQktGT2FhdkQzR1BYM2lnbEFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2Mjc1NzM1CWZpbGU6UmVsZWFzZURvY2suYXBwLnRhci5negl2ZXJzaW9uOjAuNi4yCkxvTko3b2JQQUFjUTlma0VkbjU4bk5KV2ZLVTVkaDNIUFkwMFBnZ29DNXE0RTdqWFEySFlNeGI0R1I3cUt0ZllXK1p3ZXZxVzRnU0NtNGI4bHZuVUFBPT0K",
+      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.6.2/ReleaseDock-0.6.2-macos-universal.app.tar.gz"
     },
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbng0eXZuajhRSjJSamdXZTdobWJZdUs5NHg3NCtoUzUwNERpcjBiak9pQjI4UE1wT2Z5cC9nNUR2clZOUHV0aXlvT1lRVUlhcjhTaDJBQlBpNGpSbUFvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MjY5NTA5CWZpbGU6UmVsZWFzZURvY2tfMC42LjFfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuNi4xCm8wUFJlai8wMTRWQzliSjZxamJ5S1NhVDNSNU1mN3NGQUhqUUVjMDY0VHVHN1k3b0ZTdlArN1p6NDl0S1FpbXJicUVObTUvb25BMFhpRGZnU05qTkFnPT0K",
-      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.6.1/ReleaseDock-0.6.1-windows-x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbjBsV3RCMmpCTi9MVG9TOUo4cjVMUU10V1lwb2ZTNkZXTHVDbEQ3N3h4Y05iOThoNnhEYndmb1pRYTQ4TWR5b2dLODhpZG43b2xuaU15cmlVN2RJTHd3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2Mjc1NDYwCWZpbGU6UmVsZWFzZURvY2tfMC42LjJfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuNi4yCmRob3dJY3NwZUtXMjJRVzFoejBNZlQ4MUdzU3FDN2c3Qi9LQU1xZW1nTmNNeTVCTWdxMGhsTlg3M3kyUE94NXYxOHlVV0VjaExzbWRtOFh2Z1A4TkNBPT0K",
+      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.6.2/ReleaseDock-0.6.2-windows-x64-setup.exe"
     },
     "linux-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbnhJcEhHc2x5Y1loT0hOWDk3cEtiMGlPRXlxWnRnRTZDb1dpalVWSHN1clc0N3c1czVWeEdvdkVmQy9OOEdqV1hKZ0NsaUozWHQzd2pyUjBjMkJEeWdJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2MjY5NTA1CWZpbGU6UmVsZWFzZURvY2tfMC42LjFfYW1kNjQuQXBwSW1hZ2UJdmVyc2lvbjowLjYuMQpFNHUwKzU3L2R2ZDNLZHNoVUFoNU9tRDZDRWd4K0dmOHRSSWtUV0dRdlM4RmVFbHpqZTEwT2Q1WWZkZkZmVDJVM1ZBb3FVdVFjWDZnQ1hEQXh6dXBEQT09Cg==",
-      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.6.1/ReleaseDock-0.6.1-linux-x86_64.AppImage"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbjB5NnRZeDNKRm9UbWdBMXVaWmd4blk0YlVXYnNoTFBrNEd4alNsSXpSWW1oOHhYSzJscDVPRk9EMUdFSWpkekRmeUQxQVdaV1I3L3g3OER3NTQ2U1FnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2Mjc1Mzk1CWZpbGU6UmVsZWFzZURvY2tfMC42LjJfYW1kNjQuQXBwSW1hZ2UJdmVyc2lvbjowLjYuMgpOak5xWWtsVWZkRFB2eGRIMDBZb3pNQ29BOVNScENLRnRmcVJIQmNXNitUNGRtTDVOd0JwNjdERXVRUTZuNHlDTk9hLyswSkJ6R0FzcElQNUhkTE9EZz09Cg==",
+      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.6.2/ReleaseDock-0.6.2-linux-x86_64.AppImage"
     }
   }
 }
