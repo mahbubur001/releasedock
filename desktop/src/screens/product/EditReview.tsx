@@ -5,14 +5,17 @@ import { editApi, errorText, Product, screenApi } from "../../api";
 import { DiffView, parseDiff } from "./DiffView";
 
 /** Review & Commit: the diff of this one file, the checks that fit it, and the commit message. */
-export function ReviewSheet({ product, path, stableTag, onBack, onCommit }: {
+export function ReviewSheet({ product, path, stableTag, onBack, onCommit, message: kept, onMessage }: {
   product: Product; path: string; stableTag?: string | null; onBack: () => void; onCommit: (message: string) => void;
+  /** The message typed last time for this file, kept after Back or a failed commit. */
+  message?: string; onMessage: (message: string) => void;
 }) {
   const [diff, setDiff] = useState<string>();
   const [checks, setChecks] = useState<{ state: string; text: string }[]>();
   const [error, setError] = useState<string>();
   const name = path.split("/").pop() ?? path;
-  const [message, setMessage] = useState(`Update ${name}`);
+  const [message, setMessageState] = useState(kept ?? `Update ${name}`);
+  const setMessage = (m: string) => { setMessageState(m); onMessage(m); };
   useEffect(() => {
     screenApi.fileDiff(product.id, path).then(setDiff, (e) => setError(errorText(e)));
     editApi.checks(product.id, path).then(setChecks, (e) => setChecks([{ state: "warning", text: `The checks couldn't run: ${errorText(e)}` }]));

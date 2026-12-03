@@ -67,6 +67,9 @@ export function FilesTabV3({ product, onChanged, onEdit, onNewRelease, onReadmeU
   // On first load, sub-folders start closed unless something inside them changed.
   const [opened, setOpened] = useState(false);
   const [committing, setCommitting] = useState(false);
+  // What you typed survives Cancel, Back and a failed commit (research feature #9); a commit that lands clears it.
+  const [trunkDraft, setTrunkDraft] = useState<{ message: string; chosen?: string[] }>({ message: "" });
+  const [editMessages, setEditMessages] = useState<Record<string, string>>({});
   useEffect(() => {
     if (opened || !tree.data) return;
     setOpened(true);
@@ -126,6 +129,7 @@ export function FilesTabV3({ product, onChanged, onEdit, onNewRelease, onReadmeU
     wc.setOp({ state: "running", title: `Committing ${path}`, command: <><b>svn commit</b> {path}</>, startedAt });
     try {
       const revision = await screenApi.commitToTrunk(product.id, [path], message);
+      setEditMessages((m) => { const next = { ...m }; delete next[path]; return next; });
       wc.setOp({ state: "done", title: `Committed r${revision} to trunk`, command: message, startedAt, endedAt: Date.now(),
         detail: `Sites keep getting ${stable ?? "the Stable tag"} until you release a new version.`,
         actions: onNewRelease ? <button className="btn sm" onClick={onNewRelease}>Release as New Version…</button> : undefined });
@@ -168,7 +172,8 @@ export function FilesTabV3({ product, onChanged, onEdit, onNewRelease, onReadmeU
               onNewRelease={onNewRelease} onReadmeUpdate={onReadmeUpdate} onResolve={() => { setEditing(undefined); wc.resolve(); }} onReveal={() => reveal(editing)} />
           </Suspense>
         </div>
-        {reviewing && <ReviewSheet product={product} path={reviewing} stableTag={health.data?.readmeFacts.stableTag} onBack={() => setReviewing(undefined)} onCommit={(m) => commitEdited(reviewing, m)} />}
+        {reviewing && <ReviewSheet product={product} path={reviewing} stableTag={health.data?.readmeFacts.stableTag} onBack={() => setReviewing(undefined)} onCommit={(m) => commitEdited(reviewing, m)}
+          message={editMessages[reviewing]} onMessage={(m) => setEditMessages((all) => ({ ...all, [reviewing]: m }))} />}
         {wc.sheets}
       </div>
     );
@@ -268,19 +273,23 @@ export function FilesTabV3({ product, onChanged, onEdit, onNewRelease, onReadmeU
       {committing && (
         <CommitToTrunkSheet product={product} stable={health.data?.readmeFacts.stableTag ?? undefined}
           files={changes.filter((c) => c.path.startsWith("trunk/") && !c.isConflict && !c.isTreeConflict).map((c) => ({ path: c.path, status: c.status }))}
-          onClose={() => setCommitting(false)} onEdit={onEdit}
-          onDone={() => { setCommitting(false); wc.load(); onChanged(); }} />
+          onClose={() => setCommitting(false)} onEdit={onEdit} draft={trunkDraft} onDraft={setTrunkDraft}
+          onDone={() => { setCommitting(false); setTrunkDraft({ message: "" }); wc.load(); onChanged(); }} />
       )}
     </div></div>
   );
 }
 
-function CommitToTrunkSheet({ product, stable, files, onClose, onDone, onEdit }: {
+function CommitToTrunkSheet({ product, stable, files, onClose, onDone, onEdit, draft, onDraft }: {
   product: Product; stable?: string; files: { path: string; status: string }[];
   onClose: () => void; onDone: () => void; onEdit?: () => void;
+  /** The message and choice from last time the sheet was open (kept after Cancel). */
+  draft: { message: string; chosen?: string[] }; onDraft: (draft: { message: string; chosen?: string[] }) => void;
 }) {
-  const [chosen, setChosen] = useState<Set<string>>(new Set(files.map((f) => f.path)));
-  const [message, setMessage] = useState("");
+  const [chosen, setChosenState] = useState<Set<string>>(() => new Set(draft.chosen ? files.map((f) => f.path).filter((p) => draft.chosen!.includes(p)) : files.map((f) => f.path)));
+  const [message, setMessageState] = useState(draft.message);
+  const setMessage = (m: string) => { setMessageState(m); onDraft({ message: m, chosen: [...chosen] }); };
+  const setChosen = (update: (c: Set<string>) => Set<string>) => setChosenState((c) => { const n = update(c); onDraft({ message, chosen: [...n] }); return n; });
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<{ text: string; credentials: boolean }>();
   const [done, setDone] = useState<number>();
