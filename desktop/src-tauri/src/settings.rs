@@ -102,17 +102,14 @@ pub fn is_executable(path: &Path) -> bool {
     let Ok(metadata) = std::fs::metadata(path) else {
         return false;
     };
-    if !metadata.is_file() {
-        return false;
-    }
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        metadata.permissions().mode() & 0o111 != 0
+        metadata.is_file() && metadata.permissions().mode() & 0o111 != 0
     }
     #[cfg(not(unix))]
     {
-        true
+        metadata.is_file()
     }
 }
 
@@ -222,6 +219,8 @@ pub fn os_version() -> String {
     os_version_string().unwrap_or_else(|| std::env::consts::OS.to_owned())
 }
 
+// Used by the macOS and Windows versions of os_version_string; Linux reads /etc/os-release instead.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 fn command_output(program: &str, args: &[&str]) -> Option<String> {
     let output = std::process::Command::new(program).args(args).output().ok()?;
     let text = String::from_utf8_lossy(&output.stdout).trim().to_owned();

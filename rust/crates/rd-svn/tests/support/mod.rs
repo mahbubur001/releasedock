@@ -224,6 +224,8 @@ impl LocalSvnRepository {
     /// `file://` URL of the repository root (`file:///C:/…` on Windows).
     pub fn url(&self) -> String {
         let path = self.root.to_string_lossy().replace('\\', "/");
+        // Windows' canonical paths start with \\?\ (here //?/), which isn't part of a file:// URL.
+        let path = path.strip_prefix("//?/").unwrap_or(&path);
         if path.starts_with('/') {
             format!("file://{path}")
         } else {

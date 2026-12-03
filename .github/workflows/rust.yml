@@ -58,4 +58,5 @@ jobs:
         run: cargo clippy --workspace --all-targets --keep-going -- -D warnings
 
       - name: Test
-        run: cargo test --workspace
+        # --no-fail-fast: one failing test binary doesn't hide the others (useful on Windows).
+        run: cargo test --workspace --no-fail-fast
