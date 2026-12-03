@@ -257,7 +257,15 @@ fn info_xml_parsing() {
             last_changed_revision: Some(3816100),
             last_changed_author: Some("techlabpro1".into()),
             last_changed_date: Some("2026-11-20T10:11:12.345678Z".into()),
-            working_copy_root: Some("/Users/me/svn/tlp-team".into()),
+            // Shown with the system's separators.
+            working_copy_root: Some(
+                if cfg!(windows) {
+                    r"\Users\me\svn\tlp-team"
+                } else {
+                    "/Users/me/svn/tlp-team"
+                }
+                .into()
+            ),
             working_copy_depth: Some(SvnDepth::Immediates),
         }
     );

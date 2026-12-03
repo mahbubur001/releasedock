@@ -112,7 +112,12 @@ async fn working_copy_round_trip() {
         .unwrap();
 
     let status = svn.status(&wc, false).await.unwrap();
-    let item = |suffix: &str| status.iter().find(|e| e.path.ends_with(suffix)).map(|e| e.item);
+    let item = |suffix: &str| {
+        status
+            .iter()
+            .find(|e| Path::new(&e.path).ends_with(suffix))
+            .map(|e| e.item)
+    };
     assert_eq!(item("trunk/readme.txt"), Some(SvnItemStatus::Modified));
     assert_eq!(item("assets/img/logo@2x.png"), Some(SvnItemStatus::Added));
     assert_eq!(

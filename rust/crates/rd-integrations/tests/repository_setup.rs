@@ -207,14 +207,8 @@ async fn local_changes_are_listed_relative_to_the_root() {
     let description = service.describe_working_copy_locally(&checkout).await.unwrap();
     let mut changes = description.local_changes.clone();
     changes.sort();
-    let sep = std::path::MAIN_SEPARATOR;
-    assert_eq!(
-        changes,
-        vec![
-            format!("modified: trunk{sep}readme.txt"),
-            format!("unversioned: trunk{sep}new.php"),
-        ]
-    );
+    // `/` on every system, Windows included.
+    assert_eq!(changes, ["modified: trunk/readme.txt", "unversioned: trunk/new.php"]);
     assert_eq!(description.repository.product_type, Some(ProductType::Plugin));
     assert_eq!(description.repository.versions, vec!["1.0.0".to_owned()]);
     assert_eq!(description.repository.product_name.as_deref(), Some("Sample Plugin"));
