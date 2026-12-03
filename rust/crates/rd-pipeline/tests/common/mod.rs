@@ -44,6 +44,8 @@ impl TempDir {
     pub fn new() -> Self {
         let dir = tempfile::Builder::new().prefix("ReleaseDockTests-").tempdir().unwrap();
         let url = dir.path().canonicalize().unwrap();
+        // Windows canonical paths are verbatim (\\?\C:\…); svn and other tools don't accept that form.
+        let url = std::path::PathBuf::from(url.to_string_lossy().trim_start_matches(r"\\?\").to_owned());
         Self { _dir: dir, url }
     }
 

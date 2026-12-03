@@ -23,6 +23,8 @@ impl TempDir {
             .tempdir()
             .expect("temp dir");
         let path = dir.path().canonicalize().expect("canonical temp dir");
+        // Windows canonical paths are verbatim (\\?\C:\…); svn and other tools don't accept that form.
+        let path = std::path::PathBuf::from(path.to_string_lossy().trim_start_matches(r"\\?\").to_owned());
         Self { _dir: dir, path }
     }
 
