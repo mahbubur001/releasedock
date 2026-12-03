@@ -148,7 +148,9 @@ export function useWorkingCopy(product: Product, onChanged: () => void, onEdit?:
   const live = progress.current;
   let shown = op;
   if (op?.state === "running" && busy) {
-    const received = live?.files ? <>Received <b>{live.files}</b> {live.files === 1 ? "file" : "files"}{live.path ? <> · <span className="mono">{live.path.replace(product.workingCopyPath + "/", "")}</span></> : null}</> : op.detail;
+    // svn prints paths with the system's separator (\ on Windows); show them relative to the working copy, with /.
+    const shownPath = live?.path?.replace(/\\/g, "/").replace(product.workingCopyPath.replace(/\\/g, "/").replace(/\/?$/, "/"), "");
+    const received = live?.files ? <>Received <b>{live.files}</b> {live.files === 1 ? "file" : "files"}{shownPath ? <> · <span className="mono">{shownPath}</span></> : null}</> : op.detail;
     const step = (label: string, i: number, at: number) => ({ label, state: (i < at ? "done" : i === at ? "now" : "next") as OperationStep["state"] });
     if (busy === "Reverting") {
       const at = !live?.phase ? 0 : live.phase === "revert" ? 1 : 2;

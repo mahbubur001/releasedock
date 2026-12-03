@@ -3,8 +3,11 @@
 // http://127.0.0.1:1440/?scenario=… (see src/mock/backend.ts).
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+// @ts-expect-error type error without @types/node package
+import { fileURLToPath } from "node:url";
 
-const mock = (name: string) => new URL(`./src/mock/tauri/${name}.ts`, import.meta.url).pathname;
+// fileURLToPath, not URL.pathname, so Windows paths (C:\…) work too.
+const mock = (name: string): string => fileURLToPath(new URL(`./src/mock/tauri/${name}.ts`, import.meta.url));
 
 export default defineConfig({
   plugins: [react()],
