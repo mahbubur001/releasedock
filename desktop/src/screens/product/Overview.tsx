@@ -265,6 +265,10 @@ function RepositoryCard({ product, onEdit, onBump, busy }: { product: Product; o
   const [stored, setStored] = useState<boolean>();
   const refreshStored = () => productsApi.hasStoredPassword(product.id).then(setStored, () => setStored(undefined));
   useEffect(() => { refreshStored(); }, [product]);
+  // Contents (design-preview/older-tags-option.html): what svn actually holds, not just the setting.
+  const [allTags, setAllTags] = useState<boolean | null>(null);
+  useEffect(() => { productTabs.olderTagsDownloaded(product.id).then(setAllTags, () => setAllTags(null)); }, [product]);
+  const plugin = product.type === "plugin";
   const [removing, setRemoving] = useState<{ sharing: string[]; error?: string }>();
   const askRemove = () => productsApi.sharingPassword(product.id).then((sharing) => setRemoving({ sharing }), () => setRemoving({ sharing: [] }));
   const remove = () => productsApi.removeStoredPassword(product.id).then(
@@ -281,6 +285,13 @@ function RepositoryCard({ product, onEdit, onBump, busy }: { product: Product; o
           <dt>Working copy</dt>
           <dd><span className="mono selectable ell">{tilde(product.workingCopyPath)}</span>
             <button className="btn sm" style={{ marginLeft: "auto", flex: "none" }} onClick={() => api.openFolder(product.workingCopyPath).catch(() => {})}>{SHOW_IN}</button></dd>
+          {allTags !== null && <>
+            <dt>Contents</dt>
+            <dd>{allTags
+              ? <span>{plugin ? "Trunk, assets and every tag" : "Every version"}</span>
+              : <span>{plugin ? "Trunk and assets in full" : "Released version in full"}<span className="muted">{plugin ? " · older tags not downloaded" : " · older versions not downloaded"}</span></span>}
+              <button className="btn sm" style={{ marginLeft: "auto", flex: "none" }} onClick={onEdit}>Change…</button></dd>
+          </>}
           <dt>Development folder</dt>
           <dd>{product.localDevelopmentPath
             ? <><span className="mono selectable ell">{tilde(product.localDevelopmentPath)}</span>

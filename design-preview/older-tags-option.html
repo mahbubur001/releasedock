@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReleaseDock — Older Tags Option</title>
+<link rel="stylesheet" href="../desktop/src/styles/app.css">
+<link rel="stylesheet" href="../desktop/src/styles/extra.css">
+<link rel="stylesheet" href="../desktop/src/styles/product-v3.css">
+<style>
+  body { background: var(--content); color: var(--label); padding: 24px; overflow: auto; user-select: text; -webkit-user-select: text; }
+  .pv { max-width: 820px; margin: 0 auto 40px; }
+  .pv > h1 { font-size: 13px; font-weight: 600; color: var(--label-2); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
+  .pv > p.lead { color: var(--label-2); font-size: 12.5px; margin-bottom: 14px; max-width: 680px; line-height: 1.5; }
+  .pv h2 { font-size: 12px; font-weight: 600; color: var(--label-2); margin: 18px 2px 8px; }
+  /* Same look as the product sheet's grouped rows (.psheet .row / .lbl / .note). */
+  .grouped .row { min-height: 36px; padding: 8px 12px; }
+  .grouped .lbl { width: 170px; }
+  .grouped .val { flex: 1; }
+  .grouped .row + .note, .grouped .note + .row { border-top: .5px solid var(--separator); }
+  .grouped .note { padding: 8px 12px; font-size: 11.5px; color: var(--label-2); line-height: 1.45; }
+  .grouped .val.start { justify-content: flex-start; }
+  .grouped .field { flex: 1; }
+</style>
+</head>
+<body>
+
+<section class="pv">
+  <h1>Older tags: an option, off by default</h1>
+  <p class="lead">ReleaseDock keeps old tags as empty folders: they are frozen copies of past releases and a release never needs their files. This adds a per-product option to download them anyway. Off by default, so nothing changes unless you turn it on. Turning it on downloads every tag at the next Update; turning it off empties them again locally. WordPress.org is never changed either way.</p>
+
+  <h2>Edit Product → SVN (option off, the default)</h2>
+  <div class="grouped">
+    <div class="sec-title">SVN</div>
+    <div class="group">
+      <div class="row"><div class="lbl">Repository URL</div><div class="val"><input class="field" value="https://plugins.svn.wordpress.org/advanced-news-ticker"></div></div>
+      <div class="row"><div class="lbl">Working copy</div><div class="val"><input class="field" value="/Users/radiustheme/svn/advanced-news-ticker"><button class="btn">Choose…</button></div></div>
+      <div class="row"><div class="lbl">WordPress.org username</div><div class="val"><input class="field" value="habibjh"></div></div>
+      <div class="row"><div class="lbl">SVN password</div><div class="val"><input class="field" type="password" placeholder="Leave empty to keep the stored password"></div></div>
+      <div class="note">Use the SVN password from your WordPress.org profile (Account &amp; Security → SVN credentials). It is stored only in the macOS Keychain. Leave both empty if svn already has cached credentials.</div>
+      <div class="row"><div class="lbl">Download older tags</div><div class="val"><button role="switch" aria-checked="false" class="switch" onclick="this.classList.toggle('on')"></button></div></div>
+      <div class="note">Off: older tags stay as empty folders in the working copy. Releases never need their files. On: every tag is downloaded at the next Update (one copy of the plugin per tag).</div>
+    </div>
+  </div>
+
+  <h2>Edit Product → SVN (option on)</h2>
+  <div class="grouped">
+    <div class="group">
+      <div class="row"><div class="lbl">Download older tags</div><div class="val"><button role="switch" aria-checked="true" class="switch on" onclick="this.classList.toggle('on')"></button></div></div>
+      <div class="note">Off: older tags stay as empty folders in the working copy. Releases never need their files. On: every tag is downloaded at the next Update (one copy of the plugin per tag).</div>
+    </div>
+  </div>
+
+  <h2>Product Overview → Repository (new “Working copy contents” row, read-only)</h2>
+  <div class="pv3">
+    <div class="card">
+      <dl class="kv">
+        <dt>SVN URL</dt>
+        <dd><span class="mono selectable ell">https://plugins.svn.wordpress.org/advanced-news-ticker</span><button class="btn sm" style="margin-left:auto;flex:none">Copy</button></dd>
+        <dt>Working copy</dt>
+        <dd><span class="mono selectable ell">~/svn/advanced-news-ticker</span><button class="btn sm" style="margin-left:auto;flex:none">Show in Finder</button></dd>
+        <dt>Contents</dt>
+        <dd><span>Trunk and assets in full<span class="muted"> · older tags not downloaded</span></span><button class="btn sm" style="margin-left:auto;flex:none">Change…</button></dd>
+        <dt>Development folder</dt>
+        <dd><span class="faint">Not set</span></dd>
+      </dl>
+    </div>
+  </div>
+
+  <h2>Same row with the option on</h2>
+  <div class="pv3">
+    <div class="card">
+      <dl class="kv">
+        <dt>Contents</dt>
+        <dd><span>Trunk, assets and every tag</span><button class="btn sm" style="margin-left:auto;flex:none">Change…</button></dd>
+      </dl>
+    </div>
+  </div>
+  <p class="lead" style="margin-top:10px">Change… opens Edit Product, like the Credentials row's Change… does today.</p>
+</section>
+
+</body>
+</html>

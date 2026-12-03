@@ -273,6 +273,9 @@ impl ProductServicing for ProductService {
                     "The SVN username has leading or trailing spaces."
                 );
             }
+            if let Some(problem) = svn_username_problem(username) {
+                error!(ProductField::SvnUsername, problem);
+            }
         }
         if product.release_mode == ReleaseMode::Automatic && !product.automation_enabled {
             warning!(
@@ -326,6 +329,24 @@ fn is_swift_whitespace(c: char) -> bool {
 }
 
 /// `trimmingCharacters(in: .whitespaces)`.
+/// Why WordPress.org SVN would refuse this username, if it would. SVN only accepts the
+/// account's username, never its email address. Spaces at the ends are reported separately.
+pub fn svn_username_problem(username: &str) -> Option<&'static str> {
+    let username = trim_whitespaces(username);
+    if username.contains('@') {
+        return Some(
+            "That's an email address. SVN needs your WordPress.org username: the name in your profile link, profiles.wordpress.org/username.",
+        );
+    }
+    if username
+        .chars()
+        .any(|c| !(c.is_ascii_alphanumeric() || matches!(c, ' ' | '_' | '.' | '-')))
+    {
+        return Some("WordPress.org usernames use only letters, numbers, spaces and - _ .");
+    }
+    None
+}
+
 fn trim_whitespaces(text: &str) -> &str {
     text.trim_matches(is_swift_whitespace)
 }

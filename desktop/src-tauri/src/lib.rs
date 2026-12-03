@@ -81,6 +81,7 @@ pub fn run() {
             product_tabs::activity,
             product_tabs::released_versions,
             product_tabs::working_copy,
+            product_tabs::older_tags_downloaded,
             product_tabs::update_working_copy,
             product_tabs::revert_working_copy,
             product_tabs::clean_up_working_copy,

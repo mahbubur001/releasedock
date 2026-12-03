@@ -342,6 +342,8 @@ impl SvnService {
             last_changed_author: text(commit.and_then(|c| c.child("author"))),
             last_changed_date: text(commit.and_then(|c| c.child("date"))),
             working_copy_root: text(entry.child("wc-info").and_then(|w| w.child("wcroot-abspath"))),
+            working_copy_depth: text(entry.child("wc-info").and_then(|w| w.child("depth")))
+                .and_then(|depth| SvnDepth::from_raw(&depth)),
         }
     }
 

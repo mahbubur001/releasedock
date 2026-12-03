@@ -10,6 +10,7 @@ import {
 } from "../api";
 import { ProductIcon } from "../components/ProductIcon";
 import { shortName } from "../components/Sidebar";
+import { useSvnUsername } from "../components/useSvnUsername";
 import { ago, stateLabel, stateTone } from "./format";
 import type { RestoreRequest } from "./RestoreBump";
 
@@ -1238,18 +1239,22 @@ function Credentials({ product, onClose, onSaved }: { product: Product; onClose:
   const [username, setUsername] = useState(product.svnUsername ?? "");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string>();
+  const user = useSvnUsername(username, setUsername);
+  const canSave = !!username.trim() && !!password && !user.error;
   async function save() {
-    try { await releases.storeCredentials(product.id, username, password); onSaved(); } catch (e) { setError(errorText(e)); }
+    if (!canSave) return;
+    try { await releases.storeCredentials(product.id, username.trim(), password); onSaved(); } catch (e) { setError(errorText(e)); }
   }
   return (
     <div className="scrim" onClick={onClose}>
       <div className="card sheet" onClick={(e) => e.stopPropagation()}>
         <h3>SVN credentials for {product.name}</h3>
         <p className="muted">Enter your WordPress.org username (case-sensitive) and the SVN password generated under Profile → Account &amp; Security → SVN credentials. The password is stored only in {IS_MAC ? "your macOS Keychain" : "your system's credential store"} and passed to svn through standard input.</p>
-        <input className="field" placeholder="Username" value={username} onChange={(e) => setUsername(e.target.value)} />
+        <input {...user.inputProps} placeholder="Username" />
+        {user.message && <p className={`field-msg${user.error ? " error" : ""}`}>{user.message}</p>}
         <input className="field" type="password" placeholder="SVN password" value={password} onChange={(e) => setPassword(e.target.value)} />
         {error && <p className="problem-text">{error}</p>}
-        <div className="actions"><button className="btn" onClick={onClose}>Cancel</button><button className="btn blue" disabled={!username || !password} onClick={save}>{IS_MAC ? "Save to Keychain" : "Save"}</button></div>
+        <div className="actions"><button className="btn" onClick={onClose}>Cancel</button><button className="btn blue" disabled={!canSave} onClick={save}>{IS_MAC ? "Save to Keychain" : "Save"}</button></div>
       </div>
     </div>
   );

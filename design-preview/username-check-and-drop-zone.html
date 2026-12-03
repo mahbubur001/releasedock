@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReleaseDock — SVN Username Check and Package Drop Zone</title>
+<link rel="stylesheet" href="../desktop/src/styles/app.css">
+<link rel="stylesheet" href="../desktop/src/styles/extra.css">
+<style>
+  body { background: var(--content); color: var(--label); padding: 24px; overflow: auto; user-select: text; -webkit-user-select: text; }
+  .pv { max-width: 900px; margin: 0 auto 40px; }
+  .pv > h1 { font-size: 13px; font-weight: 600; color: var(--label-2); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 4px; }
+  .pv > p.lead { color: var(--label-2); font-size: 12.5px; margin-bottom: 14px; max-width: 680px; line-height: 1.5; }
+  .pv h2 { font-size: 12px; font-weight: 600; color: var(--label-2); margin: 18px 2px 8px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+  .sheet-demo { width: auto; }
+  .narrow { max-width: 480px; }
+
+  /* ---------- Proposed CSS (goes into extra.css) ---------- */
+  .drop.new { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 18px 20px; border: 1.5px dashed var(--label-3); border-radius: 12px; transition: border-color 150ms ease, background-color 150ms ease; }
+  .drop.new > div:first-child { flex: 1 1 260px; min-width: 0; }
+  .drop.new .t { font-weight: 600; }
+  .drop.new .s { color: var(--label-2); font-size: 12px; margin-top: 3px; line-height: 1.4; }
+  .drop.new .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+  .drop.new.over { background: color-mix(in srgb, var(--blue) 8%, transparent); border-color: var(--blue); }
+  .drop.new.compact { padding: 14px 18px; }
+
+  .field.invalid, .field.invalid:focus { box-shadow: 0 0 0 1px var(--red), 0 0 0 4px color-mix(in srgb, var(--red) 22%, transparent); }
+  .field-msg { font-size: 11.5px; line-height: 1.4; margin: -4px 2px 0; color: var(--label-2); }
+  .field-msg.error { color: var(--red); }
+  .sheet .field { width: 100%; }
+  /* ---------- end proposed CSS ---------- */
+
+  .old-drop { margin-top: 0; }
+  .old-drop .t { }
+  .tag-note { font-size: 11px; color: var(--label-2); margin: 6px 2px 0; }
+  table.rules { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  table.rules td { padding: 7px 10px; border-top: .5px solid var(--separator); vertical-align: top; }
+  table.rules td:first-child { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 11.5px; white-space: nowrap; }
+  table.rules tr:first-child td { border-top: 0; }
+</style>
+</head>
+<body>
+
+<!-- ===================================================== 1. Drop zone -->
+<section class="pv">
+  <h1>1 · Package drop zone (New Release and Overview)</h1>
+  <p class="lead">The drop zone has had no base style: only its drag-over and compact variants were defined, so the text and buttons sit flush with no border, padding or gaps. Proposed: a dashed drop area like Add Product's, text on the left, buttons on the right with 8px between them. When the window is narrow the buttons wrap below the text.</p>
+
+  <h2>Now</h2>
+  <div class="h-sec">Package</div>
+  <div class="old-drop">
+    <div><div>Drop a ZIP package or an updated folder</div><div>The source is read-only. Only a cleaned copy is ever published.</div></div>
+    <div><button class="btn">Choose Folder…</button><button class="btn blue">Choose ZIP…</button></div>
+  </div>
+
+  <h2>Proposed — New Release</h2>
+  <div class="h-sec">Package</div>
+  <div class="drop new">
+    <div><div class="t">Drop a ZIP package or an updated folder</div><div class="s">The source is read-only. Only a cleaned copy is ever published.</div></div>
+    <div class="btns"><button class="btn">Choose Folder…</button><button class="btn blue">Choose ZIP…</button></div>
+  </div>
+
+  <h2>Proposed — with a development folder set</h2>
+  <div class="drop new">
+    <div><div class="t">Drop a ZIP package or an updated folder</div><div class="s">The source is read-only. Only a cleaned copy is ever published.</div></div>
+    <div class="btns"><button class="btn">Choose Folder…</button><button class="btn">Use Development Folder</button><button class="btn blue">Choose ZIP…</button></div>
+  </div>
+
+  <h2>Proposed — dragging a file over it</h2>
+  <div class="drop new over">
+    <div><div class="t">Drop a ZIP package or an updated folder</div><div class="s">The source is read-only. Only a cleaned copy is ever published.</div></div>
+    <div class="btns"><button class="btn">Choose Folder…</button><button class="btn blue">Choose ZIP…</button></div>
+  </div>
+
+  <h2>Proposed — narrow window</h2>
+  <div class="narrow">
+    <div class="drop new">
+      <div><div class="t">Drop a ZIP package or an updated folder</div><div class="s">The source is read-only. Only a cleaned copy is ever published.</div></div>
+      <div class="btns"><button class="btn">Choose Folder…</button><button class="btn">Use Development Folder</button><button class="btn blue">Choose ZIP…</button></div>
+    </div>
+  </div>
+
+  <h2>Proposed — Overview (compact)</h2>
+  <div class="drop new compact">
+    <div><div class="t">Drop a ZIP or folder to start a release</div><div class="s">ReleaseDock detects the product and version from the package headers.</div></div>
+    <div class="btns"><button class="btn">Choose Folder…</button><button class="btn blue">Choose ZIP…</button></div>
+  </div>
+</section>
+
+<!-- ===================================================== 2. Username check -->
+<section class="pv">
+  <h1>2 · SVN username check</h1>
+  <p class="lead">WordPress.org SVN only accepts the account's <b>username</b>. An email address is refused as “SVN rejected the credentials”, which is what happened with <code>habibjh.me@gmail.com</code>. The username field now cleans what it can and explains what it can't, as you type. Save stays disabled while the username has a problem. The same check runs in the SVN credentials sheet, in Add Product and in the product's settings, and again in the app's core before anything is stored.</p>
+
+  <h2>Rules</h2>
+  <div class="card" style="padding:4px 6px">
+    <table class="rules">
+      <tr><td>␣habibjh␣</td><td>Spaces before or after are removed when you leave the field. No message.</td></tr>
+      <tr><td>profiles.wordpress.org/habibjh/</td><td>A pasted profile link becomes <code>habibjh</code> straight away, with a note saying so.</td></tr>
+      <tr><td>habibjh.me@gmail.com</td><td>Error as soon as an <code>@</code> is typed: it's an email address, use the username from the profile link.</td></tr>
+      <tr><td>habib/jh, habib#jh</td><td>Error: WordPress.org usernames use only letters, numbers, spaces and <code>- _ .</code></td></tr>
+      <tr><td>HabibJH</td><td>Allowed. Capitals stay as typed (SVN usernames are case-sensitive; the sheet already says so).</td></tr>
+    </table>
+  </div>
+
+  <h2>Try it — SVN credentials sheet</h2>
+  <div class="row2">
+    <div class="card sheet sheet-demo" id="live">
+      <h3>SVN credentials for News Ticker for Elementor</h3>
+      <p class="muted">Enter your WordPress.org username (case-sensitive) and the SVN password generated under Profile → Account &amp; Security → SVN credentials. The password is stored only in your macOS Keychain and passed to svn through standard input.</p>
+      <input class="field" id="u" placeholder="Username" spellcheck="false" autocomplete="off" value="habibjh.me@gmail.com">
+      <p class="field-msg" id="msg" hidden></p>
+      <input class="field" id="p" type="password" placeholder="SVN password" value="secret">
+      <div class="actions"><button class="btn">Cancel</button><button class="btn blue" id="save">Save to Keychain</button></div>
+    </div>
+    <div>
+      <p class="muted" style="font-size:12.5px;line-height:1.5">Type in the username field, or click an example:</p>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px" id="examples">
+        <button class="btn sm">habibjh</button>
+        <button class="btn sm">habibjh.me@gmail.com</button>
+        <button class="btn sm">https://profiles.wordpress.org/habibjh/</button>
+        <button class="btn sm">  habibjh  </button>
+        <button class="btn sm">habib/jh</button>
+        <button class="btn sm"></button>
+      </div>
+      <p class="tag-note" style="margin-top:10px">The last button clears the field.</p>
+    </div>
+  </div>
+
+  <h2>Static states</h2>
+  <div class="row2">
+    <div class="card sheet sheet-demo">
+      <h3>SVN credentials for News Ticker for Elementor</h3>
+      <input class="field invalid" value="habibjh.me@gmail.com">
+      <p class="field-msg error">That's an email address. SVN needs your WordPress.org username: the name in your profile link, profiles.wordpress.org/<i>username</i>.</p>
+      <input class="field" type="password" placeholder="SVN password" value="secret">
+      <div class="actions"><button class="btn">Cancel</button><button class="btn blue" disabled>Save to Keychain</button></div>
+    </div>
+    <div class="card sheet sheet-demo">
+      <h3>SVN credentials for News Ticker for Elementor</h3>
+      <input class="field" value="habibjh">
+      <p class="field-msg">Taken from your profile link.</p>
+      <input class="field" type="password" placeholder="SVN password" value="secret">
+      <div class="actions"><button class="btn">Cancel</button><button class="btn blue">Save to Keychain</button></div>
+    </div>
+  </div>
+
+  <h2>Add Product and product settings — same field, same messages</h2>
+  <div class="card narrow" style="max-width:560px">
+    <div style="display:grid;grid-template-columns:170px 1fr;gap:6px 12px;align-items:start">
+      <span class="muted" style="padding-top:6px">WordPress.org username</span>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <input class="field invalid" value="habibjh.me@gmail.com" style="width:100%">
+        <p class="field-msg error" style="margin:0 2px">That's an email address. SVN needs your WordPress.org username: the name in your profile link, profiles.wordpress.org/<i>username</i>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+// Same logic as the planned desktop/src/svnUsername.ts and rd-store check.
+function checkSvnUsername(raw, { final = false } = {}) {
+  let value = final ? raw.trim() : raw;
+  let note;
+  const link = raw.trim().match(/^(?:https?:\/\/)?profiles\.wordpress\.org\/([^/?#\s]+)\/?(?:[?#].*)?$/i);
+  if (link) { value = decodeURIComponent(link[1]); note = "Taken from your profile link."; }
+  const t = value.trim();
+  if (!t) return { value };
+  if (t.includes("@")) return { value, error: "That's an email address. SVN needs your WordPress.org username: the name in your profile link, profiles.wordpress.org/username." };
+  if (/[^A-Za-z0-9 _.\-]/.test(t)) return { value, error: "WordPress.org usernames use only letters, numbers, spaces and - _ ." };
+  return { value, note };
+}
+const u = document.getElementById("u"), msg = document.getElementById("msg"), save = document.getElementById("save"), p = document.getElementById("p");
+function render(final) {
+  const r = checkSvnUsername(u.value, { final });
+  if (r.value !== u.value) u.value = r.value;
+  u.classList.toggle("invalid", !!r.error);
+  msg.hidden = !(r.error || r.note);
+  msg.textContent = r.error || r.note || "";
+  msg.classList.toggle("error", !!r.error);
+  save.disabled = !!r.error || !u.value.trim() || !p.value;
+}
+u.addEventListener("input", () => render(false));
+u.addEventListener("blur", () => render(true));
+p.addEventListener("input", () => render(false));
+document.querySelectorAll("#examples button").forEach((b) => b.addEventListener("click", () => { u.value = b.textContent; render(false); u.focus(); }));
+render(false);
+</script>
+</body>
+</html>

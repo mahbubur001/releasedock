@@ -7,7 +7,7 @@ mod common;
 use common::{LocalSvnRepository, TempDir, strings};
 use rd_integrations::{RepositorySetupError, RepositorySetupService};
 use rd_model::ProductType;
-use rd_svn::SvnService;
+use rd_svn::{SvnDepth, SvnService, SvnServicing};
 use std::sync::Arc;
 
 fn service() -> RepositorySetupService {
@@ -294,4 +294,98 @@ async fn describe_real_repository_and_checkout() {
         );
         assert!(start.elapsed() < std::time::Duration::from_secs(3));
     }
+}
+
+/// The product screen shows the icon and banner from the working copy's `assets/`, so it is
+/// always checked out in full, with or without an assets folder to sync from.
+#[tokio::test]
+async fn checkout_and_update_fill_the_directory_assets() {
+    let Some(repo) = LocalSvnRepository::new_or_skip() else {
+        return;
+    };
+    let work = TempDir::new();
+    let service = service();
+    repo.create_plugin("sample-plugin", Some("1.0.0"), "Sample Plugin")
+        .unwrap();
+    let icon = work.path("icon-128x128.png");
+    std::fs::write(&icon, b"png").unwrap();
+    let url = format!("{}/sample-plugin", repo.url());
+    repo.run(&strings(&[
+        "import",
+        "-m",
+        "Add icon",
+        &icon.to_string_lossy(),
+        &format!("{url}/assets/icon-128x128.png"),
+    ]))
+    .unwrap();
+
+    let description = service.describe_remote(&url, None).await.unwrap();
+    let destination = work.path("checkout");
+    service
+        .checkout(&description, ProductType::Plugin, &destination)
+        .await
+        .unwrap();
+    let product = service.make_product(&description, ProductType::Plugin, &destination);
+    assert_eq!(product.assets_path, None);
+    assert!(destination.join("assets/icon-128x128.png").exists());
+
+    // A working copy checked out before this change has an empty assets/; the next update fills it.
+    let assets = destination.join("assets");
+    repo.run(&strings(&["update", "--set-depth", "empty", &assets.to_string_lossy()]))
+        .unwrap();
+    assert!(!assets.join("icon-128x128.png").exists());
+    let svn = SvnService::new();
+    rd_integrations::repository_layout::prepare_working_copy(&product, Some("1.0.0"), &svn)
+        .await
+        .unwrap();
+    assert!(assets.join("icon-128x128.png").exists());
+}
+
+/// Older tags stay empty folders unless the product asks for every tag; turning the option off
+/// never deletes tag files already downloaded.
+#[tokio::test]
+async fn older_tags_download_only_when_the_product_asks() {
+    let Some(repo) = LocalSvnRepository::new_or_skip() else {
+        return;
+    };
+    let work = TempDir::new();
+    let service = service();
+    repo.create_plugin("sample-plugin", Some("1.0.0"), "Sample Plugin")
+        .unwrap();
+    let url = format!("{}/sample-plugin", repo.url());
+    let description = service.describe_remote(&url, None).await.unwrap();
+    let destination = work.path("checkout");
+    service
+        .checkout(&description, ProductType::Plugin, &destination)
+        .await
+        .unwrap();
+    let mut product = service.make_product(&description, ProductType::Plugin, &destination);
+    assert!(!product.download_all_tags);
+    let tag_readme = destination.join("tags/1.0.0/readme.txt");
+    let svn = SvnService::new();
+    let tags_depth = || async {
+        svn.info(&destination.join("tags").to_string_lossy())
+            .await
+            .unwrap()
+            .working_copy_depth
+    };
+    assert_eq!(tags_depth().await, Some(SvnDepth::Immediates));
+
+    rd_integrations::repository_layout::prepare_working_copy(&product, Some("1.0.0"), &svn)
+        .await
+        .unwrap();
+    assert!(!tag_readme.exists());
+
+    product.download_all_tags = true;
+    rd_integrations::repository_layout::prepare_working_copy(&product, Some("1.0.0"), &svn)
+        .await
+        .unwrap();
+    assert!(tag_readme.exists());
+    assert_eq!(tags_depth().await, Some(SvnDepth::Infinity));
+
+    product.download_all_tags = false;
+    rd_integrations::repository_layout::prepare_working_copy(&product, Some("1.0.0"), &svn)
+        .await
+        .unwrap();
+    assert!(tag_readme.exists(), "turning the option off keeps what was downloaded");
 }

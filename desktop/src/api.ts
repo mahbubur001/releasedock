@@ -25,6 +25,8 @@ export interface Product {
   buildCommand?: string;
   githubRepositoryURL?: string;
   githubRelease?: { enabled: boolean; tagPrefix: string };
+  /** Download every tag into the working copy; off (missing) keeps older tags as empty folders. */
+  downloadAllTags?: boolean;
 }
 
 export interface ReleaseRow {
@@ -336,6 +338,8 @@ export const productTabs = {
   releasedVersions: (productId: string) => invoke<{ tags: TagRow[]; stableTag?: string }>("released_versions", { productId }),
   workingCopy: (productId: string) => invoke<WorkingCopyState>("working_copy", { productId }),
   update: (productId: string) => invoke<WorkingCopyState>("update_working_copy", { productId }),
+  /** Whether every tag is downloaded in full (svn's depth); null without a working copy. */
+  olderTagsDownloaded: (productId: string) => invoke<boolean | null>("older_tags_downloaded", { productId }),
   revert: (productId: string) => invoke<string | null>("revert_working_copy", { productId }),
   cleanUp: (productId: string) => invoke<void>("clean_up_working_copy", { productId }),
   /** One read-only `svn info`: whether `svn update` would bring changes from WordPress.org. */

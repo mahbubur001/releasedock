@@ -206,3 +206,31 @@ fn save_updates_the_timestamp_and_delete_removes() {
         dir.path("data/Products/theme-acme/svn").to_string_lossy()
     );
 }
+
+const EMAIL_USERNAME: &str = "That's an email address. SVN needs your WordPress.org username: the name in your profile link, profiles.wordpress.org/username.";
+const USERNAME_CHARACTERS: &str = "WordPress.org usernames use only letters, numbers, spaces and - _ .";
+
+#[test]
+fn svn_username_problems() {
+    assert_eq!(svn_username_problem("habibjh"), None);
+    assert_eq!(svn_username_problem("Habib_JH-2.0"), None);
+    assert_eq!(svn_username_problem("habib jh"), None);
+    assert_eq!(svn_username_problem(""), None);
+    assert_eq!(svn_username_problem("habibjh.me@gmail.com"), Some(EMAIL_USERNAME));
+    assert_eq!(svn_username_problem("habib@"), Some(EMAIL_USERNAME));
+    assert_eq!(svn_username_problem("habib/jh"), Some(USERNAME_CHARACTERS));
+    assert_eq!(svn_username_problem("habib#jh"), Some(USERNAME_CHARACTERS));
+    assert_eq!(svn_username_problem("habibé"), Some(USERNAME_CHARACTERS));
+}
+
+#[test]
+fn validation_rejects_an_email_as_svn_username() {
+    let dir = TempDir::new();
+    let service = service(&dir, "data");
+    let mut product = product_with_working_copy(dir.path("wc").to_str().unwrap());
+    product.svn_username = Some("habibjh.me@gmail.com".into());
+    let issues = service.validate(&product);
+    assert!(has_error(&issues, ProductField::SvnUsername));
+    assert!(issues.iter().any(|i| i.message == EMAIL_USERNAME));
+    assert_eq!(service.save(&product).unwrap_err().to_string(), EMAIL_USERNAME);
+}

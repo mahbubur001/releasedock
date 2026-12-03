@@ -161,6 +161,28 @@ pub async fn clean_up_working_copy(state: State<'_, AppState>, product_id: Strin
     Ok(pipeline.clean_up_working_copy(id).await?)
 }
 
+/// Whether the working copy holds every tag (a theme's every version) in full, from svn's
+/// sticky depth; None without a working copy. Shown as the Repository card's Contents row.
+#[tauri::command]
+pub async fn older_tags_downloaded(state: State<'_, AppState>, product_id: String) -> Result<Option<bool>> {
+    let product = product(&state, &product_id)?;
+    let wc = product.working_copy_dir();
+    let tags = match product.product_type {
+        rd_model::ProductType::Plugin => wc.join("tags"),
+        rd_model::ProductType::Theme => wc,
+    };
+    if !tags.exists() {
+        return Ok(None);
+    }
+    Ok(state
+        .svn
+        .info(&tags.to_string_lossy())
+        .await
+        .ok()
+        .and_then(|info| info.working_copy_depth)
+        .map(|depth| depth == rd_svn::SvnDepth::Infinity))
+}
+
 #[tauri::command]
 pub async fn update_working_copy(state: State<'_, AppState>, product_id: String) -> Result<WorkingCopyState> {
     let id = Id::parse(&product_id).ok_or("Invalid product id")?;

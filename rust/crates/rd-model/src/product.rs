@@ -179,6 +179,10 @@ pub struct Product {
     /// Commit summary used last for this product (commit-template tokens).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub commit_message_template: Option<String>,
+    /// Download every tag into the working copy; off keeps older tags as empty folders.
+    /// Desktop only: omitted when off, so the Swift app's data stays unchanged.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub download_all_tags: bool,
     pub created_at: SwiftDate,
     pub updated_at: SwiftDate,
 }
@@ -214,6 +218,7 @@ impl Product {
             github_release: None,
             svn_username: None,
             commit_message_template: None,
+            download_all_tags: false,
             created_at: now,
             updated_at: now,
         }

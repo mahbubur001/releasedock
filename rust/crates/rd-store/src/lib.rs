@@ -20,5 +20,6 @@ pub use diagnostics::{DiagnosticsError, DiagnosticsService, LogEntry, LogSource}
 pub use migrations::{INITIAL_SCHEMA, Migration, Migrator};
 pub use product_service::{
     ProductField, ProductService, ProductServiceError, ProductServicing, ProductSuggestion, ProductValidationIssue,
+    svn_username_problem,
 };
 pub use store::{ProductRepository, ReleaseRepository, SettingsRepository, Store, StoreError, encode};

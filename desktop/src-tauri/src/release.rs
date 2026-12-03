@@ -410,6 +410,10 @@ pub fn store_credentials(state: State<'_, AppState>, product_id: String, usernam
     let store = state.store.as_ref().map_err(|e| CommandError::from(e.clone()))?;
     let mut product = store.product(id(&product_id)?).map_err(|e| e.to_string())?.ok_or("The product no longer exists.")?;
     let host = url_host(&product.svn_repository_url).ok_or("The product's SVN URL has no host.")?;
+    let username = username.trim().to_owned();
+    if let Some(problem) = rd_store::svn_username_problem(&username) {
+        return Err(problem.into());
+    }
     if let Some(previous) = product.svn_username.as_deref().filter(|p| *p != username) {
         let _ = state.keychain.delete_password(&KeychainItem::svn(&host, previous));
     }

@@ -210,8 +210,14 @@ pub async fn prepare_working_copy(
             } else {
                 svn.update(&wc, None).await?;
             }
-            if product.assets_path.is_some() && wc.join("assets").exists() {
+            // Always in full, with or without an assets folder to sync: the product screen shows
+            // the icon and banner from here. It holds only directory images.
+            if wc.join("assets").exists() {
                 svn.update(&wc.join("assets"), Some(SvnDepth::Infinity)).await?;
+            }
+            // Only ever deepens: turning the option off keeps tag files already downloaded.
+            if product.download_all_tags && wc.join("tags").exists() {
+                svn.update(&wc.join("tags"), Some(SvnDepth::Infinity)).await?;
             }
         }
         ProductType::Theme => {
@@ -222,7 +228,9 @@ pub async fn prepare_working_copy(
             } else {
                 svn.update(&wc, None).await?;
             }
-            if let Some(current_version) = current_version {
+            if product.download_all_tags {
+                svn.update(&wc, Some(SvnDepth::Infinity)).await?;
+            } else if let Some(current_version) = current_version {
                 svn.update(&wc.join(current_version), Some(SvnDepth::Infinity)).await?;
             }
         }

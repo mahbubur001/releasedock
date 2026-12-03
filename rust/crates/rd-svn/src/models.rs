@@ -98,6 +98,8 @@ pub struct SvnInfo {
     pub last_changed_author: Option<String>,
     pub last_changed_date: Option<String>,
     pub working_copy_root: Option<String>,
+    /// The working copy's sticky depth for this path (`wc-info/depth`); None for a URL.
+    pub working_copy_depth: Option<SvnDepth>,
 }
 
 pub use rd_model::SvnItemStatus;
@@ -204,6 +206,12 @@ impl SvnDepth {
             Self::Immediates => "immediates",
             Self::Infinity => "infinity",
         }
+    }
+
+    pub fn from_raw(raw: &str) -> Option<Self> {
+        [Self::Empty, Self::Files, Self::Immediates, Self::Infinity]
+            .into_iter()
+            .find(|depth| depth.raw_value() == raw)
     }
 }
 

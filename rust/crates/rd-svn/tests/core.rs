@@ -237,7 +237,7 @@ fn info_xml_parsing() {
 <root>https://plugins.svn.wordpress.org</root>
 <uuid>b8457f37-d9ea-0310-8a92-e5e31aec5664</uuid>
 </repository>
-<wc-info><wcroot-abspath>/Users/me/svn/tlp-team</wcroot-abspath></wc-info>
+<wc-info><wcroot-abspath>/Users/me/svn/tlp-team</wcroot-abspath><depth>immediates</depth></wc-info>
 <commit revision="3816100">
 <author>techlabpro1</author>
 <date>2026-11-20T10:11:12.345678Z</date>
@@ -258,6 +258,7 @@ fn info_xml_parsing() {
             last_changed_author: Some("techlabpro1".into()),
             last_changed_date: Some("2026-11-20T10:11:12.345678Z".into()),
             working_copy_root: Some("/Users/me/svn/tlp-team".into()),
+            working_copy_depth: Some(SvnDepth::Immediates),
         }
     );
     let bare = XmlElement::parse(br#"<info><entry kind="weird" revision="x"/></info>"#).unwrap();
@@ -266,6 +267,7 @@ fn info_xml_parsing() {
         (info.revision, info.kind, info.url.as_str()),
         (0, SvnNodeKind::Unknown, "")
     );
+    assert_eq!(info.working_copy_depth, None);
 }
 
 #[test]

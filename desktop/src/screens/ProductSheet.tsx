@@ -2,6 +2,8 @@
 // AddProductView and ProductEditorView. Messages are copied from Swift.
 import { KeyboardEvent, ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
+import { checkSvnUsername } from "../components/svnUsername";
+import { useSvnUsername } from "../components/useSvnUsername";
 import {
   AddSource, EditableProduct, ProductDraft, ProductIssue, productsApi, ProductType, ReleaseMode, Repository, WorkingCopyInfo,
 } from "../api";
@@ -54,12 +56,15 @@ export function ProductSheet({ request, platform, onClose, onSaved }: {
   const primary = (() => {
     switch (screen) {
       case "checkout":
-        return { label: "Check Out & Add", disabled: !add.found || !add.destination };
+        return { label: "Check Out & Add", disabled: !add.found || !add.destination || !!checkSvnUsername(add.username).error };
       case "existing":
-        return { label: "Add Product", disabled: !add.existing };
+        return { label: "Add Product", disabled: !add.existing || !!checkSvnUsername(add.username).error };
       case "manual":
       case "edit":
-        return { label: screen === "edit" ? "Save" : "Add Product", disabled: !editor.draft?.product.name || !editor.draft?.product.slug };
+        return {
+          label: screen === "edit" ? "Save" : "Add Product",
+          disabled: !editor.draft?.product.name || !editor.draft?.product.slug || !!checkSvnUsername(editor.draft?.product.svnUsername ?? "").error,
+        };
       default:
         return undefined;
     }
@@ -398,11 +403,13 @@ function Detected({ repository: r, type, revision }: { repository: Repository; t
 }
 
 function Credentials({ add, mac }: { add: AddFlow; mac: boolean }) {
+  const user = useSvnUsername(add.username, add.setUsername);
   return (
     <>
       <SecTitle icon={<><circle cx="5.5" cy="8" r="3" /><path d="M8.5 8H14M12 8v2.5" /></>}>SVN credentials (optional)</SecTitle>
       <div className="group">
-        <Row label="WordPress.org username"><input className="field" placeholder="Case-sensitive" spellCheck={false} value={add.username} onChange={(e) => add.setUsername(e.target.value)} /></Row>
+        <Row label="WordPress.org username"><input {...user.inputProps} placeholder="Case-sensitive" /></Row>
+        {user.message && <div className={`note${user.error ? " error" : ""}`}>{user.message}</div>}
         <Row label="SVN password"><input className="field" type="password" value={add.password} onChange={(e) => add.setPassword(e.target.value)} /></Row>
         <div className="note">From your WordPress.org profile → Account &amp; Security → SVN credentials. Stored only in the {mac ? "macOS Keychain" : "system credential store"}; you can also add it later or rely on svn's cached login.</div>
       </div>
@@ -418,6 +425,7 @@ function Editor({ editor, mac }: { editor: EditorState; mac: boolean }) {
   const setGh = (change: Partial<NonNullable<typeof gh>>) => editor.setProduct({ githubRelease: { enabled: false, tagPrefix: "v", draft: false, ...gh, ...change } });
   const setValidation = (change: Partial<typeof p.validation>) => editor.setProduct({ validation: { ...p.validation, ...change } });
   const text = (value: string | undefined) => value ?? "";
+  const user = useSvnUsername(text(p.svnUsername), (svnUsername) => editor.setProduct({ svnUsername }));
   return (
     <>
       <SecTitle>Identity</SecTitle>
@@ -443,9 +451,14 @@ function Editor({ editor, mac }: { editor: EditorState; mac: boolean }) {
           <input className="field" spellCheck={false} value={p.workingCopyPath} onChange={(e) => editor.setProduct({ workingCopyPath: e.target.value })} />
           <button className="btn" onClick={() => editor.chooseFolder((path) => editor.setProduct({ workingCopyPath: path }))}>Choose…</button>
         </Row>
-        <Row label="WordPress.org username"><input className="field" placeholder="Case-sensitive" spellCheck={false} value={text(p.svnUsername)} onChange={(e) => editor.setProduct({ svnUsername: e.target.value })} /></Row>
+        <Row label="WordPress.org username"><input {...user.inputProps} placeholder="Case-sensitive" /></Row>
+        {user.message && <div className={`note${user.error ? " error" : ""}`}>{user.message}</div>}
         <Row label="SVN password"><input className="field" type="password" placeholder={d.isNew ? "Optional" : "Leave empty to keep the stored password"} value={editor.password} onChange={(e) => editor.setPassword(e.target.value)} /></Row>
         <div className="note">Use the SVN password from your WordPress.org profile (Account &amp; Security → SVN credentials). It is stored only in the {mac ? "macOS Keychain" : "system credential store"}. Leave both empty if svn already has cached credentials.</div>
+        <Row label={plugin ? "Download older tags" : "Download older versions"}><Switch on={!!p.downloadAllTags} onChange={(on) => editor.setProduct({ downloadAllTags: on })} /></Row>
+        <div className="note">{plugin
+          ? "Off: older tags stay as empty folders in the working copy. Releases never need their files. On: every tag is downloaded at the next Update (one copy of the plugin per tag)."
+          : "Off: older versions stay as empty folders in the working copy. Releases never need their files. On: every version is downloaded at the next Update (one copy of the theme per version)."}</div>
         {plugin && (
           <Row label="Assets folder">
             <input className="field" placeholder="Optional — mirrored to /assets" value={text(p.assetsPath)} onChange={(e) => editor.setProduct({ assetsPath: e.target.value })} />

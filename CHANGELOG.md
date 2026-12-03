@@ -4,6 +4,19 @@ All notable changes to ReleaseDock are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-03
+
+Catches a wrong SVN username before WordPress.org does, shows every product's icon and banner, and lets you download older tags.
+
+### Added
+- **SVN username check** in the SVN credentials sheet, Add Product and Edit Product. An email address or a character WordPress.org usernames never have shows a message under the field and keeps Save disabled; WordPress.org SVN only accepts the username. A pasted profile link (profiles.wordpress.org/username) becomes the username, and spaces at the ends are removed.
+- **Download older tags** in Edit Product → SVN, off by default. When on, the next Update downloads every tag (every version for a theme). Turning it off keeps tag files already downloaded.
+- **Contents** on the product's Repository card: whether the working copy holds every tag or only trunk and assets.
+
+### Fixed
+- A product added through ReleaseDock's own checkout showed no icon or banner: its `assets/` folder was left empty unless an assets folder was set. `assets/` is now always downloaded in full; existing working copies fill in at their next Update.
+- The package drop zone on New Release and Overview has its border, padding and spacing between buttons.
+
 ## [0.6.1] - 2026-12-03
 
 Shows why WordPress.org rejected a release.
