@@ -480,3 +480,39 @@ fn commit_progress_counts_paths_and_file_data() {
     progress.feed(b"Addingfoo\n");
     assert_eq!(progress.paths, 5);
 }
+
+#[test]
+fn blame_xml_parsing() {
+    let xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<blame>
+<target path="/wc/trunk/readme.txt">
+<entry line-number="1">
+<commit revision="3278651">
+<author>devofwp</author>
+<date>2025-04-22T05:06:09.123456Z</date>
+</commit>
+</entry>
+<entry line-number="2">
+</entry>
+</target>
+</blame>"#;
+    let root = XmlElement::parse(xml.as_bytes()).unwrap();
+    let lines = SvnService::parse_blame(&root);
+    assert_eq!(
+        lines,
+        vec![
+            SvnBlameLine {
+                line: 1,
+                revision: Some(3278651),
+                author: Some("devofwp".into()),
+                date: Some("2025-04-22T05:06:09.123456Z".into()),
+            },
+            SvnBlameLine {
+                line: 2,
+                revision: None,
+                author: None,
+                date: None
+            },
+        ]
+    );
+}

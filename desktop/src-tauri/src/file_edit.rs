@@ -204,6 +204,65 @@ pub async fn edit_checks(state: State<'_, AppState>, product_id: String, path: S
     Ok(checks)
 }
 
+/// One line of a file with who last changed it (`svn blame`).
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BlameLine {
+    text: String,
+    revision: Option<i64>,
+    author: Option<String>,
+    /// ISO 8601, as svn reports it.
+    date: Option<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Blame {
+    lines: Vec<BlameLine>,
+    /// The first line of each commit's message, by revision (from the file's log; may miss very old ones).
+    messages: std::collections::BTreeMap<i64, String>,
+}
+
+/// Show Authors (research feature #22): every line of a working-copy file with its last commit.
+#[tauri::command]
+pub async fn file_blame(state: State<'_, AppState>, product_id: String, path: String) -> Result<Blame> {
+    let product = product(&state, &product_id)?;
+    let file = target(&product, &path)?;
+    let bytes = std::fs::read(&file).map_err(|e| e.to_string())?;
+    let (text, _) = decode(&bytes)?;
+    let blame = state
+        .svn
+        .blame(&file)
+        .await
+        .map_err(|e| CommandError::from(rd_pipeline::ReleaseError::Svn(e)))?;
+    let messages = state
+        .svn
+        .log(&file.display().to_string(), 200)
+        .await
+        .map(|entries| {
+            entries
+                .into_iter()
+                .map(|e| (e.revision, e.message.lines().next().unwrap_or_default().to_owned()))
+                .collect()
+        })
+        .unwrap_or_default();
+    let by_line: std::collections::HashMap<usize, &rd_svn::SvnBlameLine> = blame.iter().map(|b| (b.line, b)).collect();
+    let lines = text
+        .lines()
+        .enumerate()
+        .map(|(i, line)| {
+            let who = by_line.get(&(i + 1));
+            BlameLine {
+                text: line.to_owned(),
+                revision: who.and_then(|b| b.revision),
+                author: who.and_then(|b| b.author.clone()),
+                date: who.and_then(|b| b.date.clone()),
+            }
+        })
+        .collect();
+    Ok(Blame { lines, messages })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,6 +1,7 @@
 // Compare with Server (design-preview/menu-action-progress.html §2): the working copy's revision next to
 // WordPress.org's, the commits you don't have and the files Update would change. Every failure is named.
 import { useEffect, useState } from "react";
+import { Linkify } from "../components/Linkify";
 import { ActivityEntry, errorText, IncomingChange, Product, productTabs, ServerComparison } from "../api";
 import { ago } from "./format";
 
@@ -89,7 +90,7 @@ export function CompareSheet({ product, onClose, onChecked, onUpdate, onEdit }: 
             {!commits ? <div className="waiting-rows"><div className="r"><span className="sk" style={{ width: 64 }} /><span className="sk" style={{ width: "50%" }} /></div></div>
               : commits.length === 0 ? <p className="muted" style={{ fontSize: 12 }}>The server's newer revision didn't change files you have.</p>
               : commits.map((c) => (
-                <div key={c.revision} className="cmt"><span className="cmt-r">r{c.revision}</span><span className="ell">{c.message.split("\n")[0] || "No message"}</span>
+                <div key={c.revision} className="cmt"><span className="cmt-r">r{c.revision}</span><span className="ell">{c.message ? <Linkify text={c.message.split("\n")[0]} github={product.githubRepositoryURL} /> : "No message"}</span>
                   <span className="cmt-m">{c.author ?? "unknown"}{c.date ? ` · ${ago(c.date)}` : ""}</span></div>
               ))}
             <h4 style={{ marginTop: 10 }}>{Array.isArray(files) ? `Update would change ${files.length} file${files.length === 1 ? "" : "s"}` : "Files Update would change"}</h4>

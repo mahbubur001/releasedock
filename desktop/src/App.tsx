@@ -336,7 +336,16 @@ export default function App() {
   }
 
   const product = selection.kind === "product" ? products.find((p) => p.id === selection.id) : undefined;
-  const fresh = refreshedAt ? `Refreshed ${ago(refreshedAt)}` : "Loading…";
+  // On a product (or a release of one), the line says how fresh the WordPress.org check is, and asks for a
+  // refresh when it's old or failed (research feature #2): decisions made on stale SVN state are risky.
+  const freshFor = product?.id ?? (selection.kind === "newRelease" ? selection.productId : undefined);
+  const check = freshFor ? server[freshFor] : undefined;
+  const STALE_MS = 35 * 60_000;
+  const stale = !!check && !(checking[freshFor!] > 0) && (!!check.problem || Date.now() - check.checkedAt > STALE_MS);
+  const fresh = checking[freshFor ?? ""] > 0 ? "Checking WordPress.org…"
+    : stale ? (check!.problem ? "Can't check WordPress.org · Refresh to try again" : `Refresh required · checked ${ago(check!.checkedAt)}`)
+    : check ? `Checked WordPress.org ${ago(check.checkedAt)}`
+    : refreshedAt ? `Refreshed ${ago(refreshedAt)}` : "Loading…";
   const title = product ? shortName(product.name) : selection.kind === "history" ? "History" : selection.kind === "newRelease" ? releaseTitle ?? "New Release" : "Overview";
 
   return (
@@ -350,12 +359,12 @@ export default function App() {
             releasing: active ? { version: active.version, state: active.state } : undefined };
         }} />
       <section className="main">
-        <Toolbar title={title} subtitle={fresh}>
+        <Toolbar title={title} subtitle={fresh} stale={stale}>
           {product && <ProductTabs tab={tab} onChange={setTab} />}
           <span className="spacer" data-tauri-drag-region />
           <UpdateToolbarButton status={updateStatus} />
           <div className="tb-group">
-            <button className={`tb-btn ${reloading || (product && checking[product.id]) ? "spinning" : ""}`} title="Refresh" onClick={() => { reload(); if (product) checkProduct(product.id, true); }}><RefreshIcon /></button>
+            <button className={`tb-btn ${reloading || (freshFor && checking[freshFor]) ? "spinning" : ""}`} title="Refresh" onClick={() => { reload(); if (freshFor) checkProduct(freshFor, true); }}><RefreshIcon /></button>
             {product && <button className="tb-btn" title="Working copy" onClick={() => setTab("files")}><UpdateIcon />Files</button>}
             {product && <button className={`tb-btn ${transcriptOpen ? "on" : ""}`} title="Transcript" onClick={() => setTranscriptOpen((o) => !o)}><TerminalIcon /></button>}
             {product && <button className="tb-btn" title="Product actions" onClick={(e) => {

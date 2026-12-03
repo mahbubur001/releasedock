@@ -359,7 +359,15 @@ export interface EditableFile {
   stableTag?: string | null;
 }
 
+export interface Blame {
+  lines: { text: string; revision?: number | null; author?: string | null; date?: string | null }[];
+  /** First line of each commit's message, by revision. */
+  messages: Record<string, string>;
+}
+
 export const editApi = {
+  /** Show Authors: each line's last commit (`svn blame`). */
+  blame: (productId: string, path: string) => invoke<Blame>("file_blame", { productId, path }),
   read: (productId: string, path: string) => invoke<EditableFile>("read_editable_file", { productId, path }),
   /** Saves to the working copy only. */
   write: (productId: string, path: string, text: string) => invoke<void>("write_editable_file", { productId, path, text }),

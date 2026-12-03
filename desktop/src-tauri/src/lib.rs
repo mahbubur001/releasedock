@@ -88,6 +88,7 @@ pub fn run() {
             file_edit::read_editable_file,
             file_edit::write_editable_file,
             file_edit::edit_checks,
+            file_edit::file_blame,
             product_tabs::update_working_copy,
             product_tabs::revert_working_copy,
             product_tabs::clean_up_working_copy,

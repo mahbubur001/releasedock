@@ -195,6 +195,16 @@ const handlers: Record<string, Handler> = {
       : stable === "trunk" ? { kind: "stableTrunk", message: "The Stable tag is trunk (or not set): a commit here would release it. Use New Release." } : null;
     return { text, base: path === "trunk/app/Init.php" ? text.replace("1.0.6", "1.0.5") : text, crlf: false, readOnly, stableTag: stable };
   },
+  file_blame: async (a) => {
+    await wait(700);
+    const text = files[String(a.path)] ?? "";
+    const who = [[3278649, "devofwp", 400], [3278651, "devofwp", 380], [3841498, "habibjh", 1]] as const;
+    const lines = text.split("\n").slice(0, -1).map((t, i) => {
+      const [revision, author, days] = i < 4 ? who[0] : i < 9 ? who[1] : i === 9 ? [null, null, 0] as const : who[2];
+      return { text: t, revision, author, date: revision ? new Date(Date.now() - days * 86_400_000).toISOString() : null };
+    });
+    return { lines, messages: { "3278649": "1.0.3 version release", "3278651": "1.0.4 version release, see https://github.com/radiustheme/news-ticker/issues/12", "3841498": "Release News Ticker for Elementor 1.0.5" } };
+  },
   write_editable_file: (a) => { files[String(a.path)] = String(a.text); },
   edit_checks: async (a) => { await wait(400); return [
     ...(String(a.path).endsWith(".php") ? [{ state: "ok", text: "PHP syntax is valid (php -l)" }] : []),

@@ -1,6 +1,7 @@
 // The product's Activity tab (design-preview/product-screen-v3.html): commits grouped by day with search and filters,
 // where the working copy and the live version are, WordPress.org reviews and support threads, and a detail pane.
 import { useEffect, useMemo, useState } from "react";
+import { Linkify } from "../../components/Linkify";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { ActivityEntry, FeedItem, Product, productTabs, screenApi, ServerComparison } from "../../api";
 import { DiffView, parseDiff } from "./DiffView";
@@ -174,7 +175,7 @@ export function ActivityTabV3({ product, server, onRead, onNewRelease }: {
                             {links && <button className="icon-act web" title="Open in Trac" onClick={(ev) => { ev.stopPropagation(); openUrl(`${links.trac}/changeset/${r.c.revision}`); }}><Ic name="ext" className="" /></button>}
                           </span>
                         </div>
-                        <div className="msg selectable">{r.c.message || <span className="faint">No message</span>}</div>
+                        <div className="msg selectable">{r.c.message ? <Linkify text={r.c.message} github={product.githubRepositoryURL} /> : <span className="faint">No message</span>}</div>
                         <div className="chips">
                           {r.c.paths.slice(0, 5).map((p) => <span key={p.path} className={`fchip ${p.action}`}><i>{p.action}</i>{p.path}</span>)}
                           {r.c.paths.length > 5 && <span className="fchip more">+ {r.c.paths.length - 5} files</span>}
@@ -212,7 +213,7 @@ function CommitDetail({ product, c, serverOnly, trac }: { product: Product; c: A
         <div className="muted" style={{ fontSize: 12, marginTop: 3 }}>{c.author ?? "unknown"}{c.date ? <> · <Ago at={c.date} /></> : ""}</div>
       </div>
       <div className="d-body">
-        <div className="d-msg selectable">{c.message || "No message"}</div>
+        <div className="d-msg selectable">{c.message ? <Linkify text={c.message} github={product.githubRepositoryURL} /> : "No message"}</div>
         <div className="files-list">
           {c.paths.slice(0, 200).map((p) => {
             const f = lines(p.path);

@@ -104,6 +104,15 @@ pub struct SvnInfo {
 
 pub use rd_model::SvnItemStatus;
 
+/// One line of `svn blame --xml`: who last changed it and when; None for a line changed locally.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SvnBlameLine {
+    pub line: usize,
+    pub revision: Option<i64>,
+    pub author: Option<String>,
+    pub date: Option<String>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct SvnStatusEntry {
     /// Path as reported by svn (absolute when an absolute target was given).

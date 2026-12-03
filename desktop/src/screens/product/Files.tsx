@@ -8,6 +8,7 @@ import { useWorkingCopy } from "../ProductTabs";
 import { WaitingRows } from "../../components/OperationCard";
 import { ContextMenu, ContextMenuRequest } from "../../components/ContextMenu";
 import { ReviewSheet } from "./EditReview";
+import { BlameView } from "./BlameView";
 
 // The editor (CodeMirror and its languages) loads when a file is first opened for editing.
 const FileEditor = lazy(() => import("./FileEditor"));
@@ -33,6 +34,8 @@ export function FilesTabV3({ product, onChanged, onEdit, onNewRelease, onReadmeU
 }) {
   /** The file open in the editor (design-preview/edit-file.html), and the one under review. */
   const [editing, setEditing] = useState<string>();
+  /** The file shown with Show Authors (svn blame). */
+  const [blaming, setBlaming] = useState<string>();
   const [reviewing, setReviewing] = useState<string>();
   const [rowMenu, setRowMenu] = useState<ContextMenuRequest>();
   const [incoming, setIncoming] = useState<{ loading?: boolean; changes?: IncomingChange[]; error?: string }>();
@@ -163,6 +166,14 @@ export function FilesTabV3({ product, onChanged, onEdit, onNewRelease, onReadmeU
     );
   }
 
+  if (blaming) {
+    return (
+      <div className="pv3" style={{ height: "100%", overflow: "auto" }}>
+        <div className="pad"><BlameView product={product} path={blaming} onClose={() => setBlaming(undefined)} /></div>
+      </div>
+    );
+  }
+
   if (editing) {
     return (
       <div className="pv3" style={{ height: "100%", overflow: "auto" }}>
@@ -219,6 +230,7 @@ export function FilesTabV3({ product, onChanged, onEdit, onNewRelease, onReadmeU
                         ev.preventDefault(); setSelected(e.path);
                         setRowMenu({ x: ev.clientX, y: ev.clientY, items: [
                           { text: "Edit", icon: "edit", shortcut: IS_MAC ? "⌘E" : "Ctrl+E", off: !canEdit(e) && "Images open in Finder", run: () => setEditing(e.path) },
+                          { text: "Show Authors", icon: "authors", off: (!canEdit(e) && "Images have no lines to show") || (statusOf.get(e.path)?.status === "unversioned" && "Not in SVN yet"), run: () => setBlaming(e.path) },
                           "-",
                           { text: IS_MAC ? "Show in Finder" : "Show in Folder", icon: "folder", run: () => reveal(e.path) },
                           { text: "Copy Path", icon: "copy", run: () => { writeText(e.path).catch(() => {}); } },
@@ -265,7 +277,8 @@ export function FilesTabV3({ product, onChanged, onEdit, onNewRelease, onReadmeU
       </div>
       <div className="detail" style={{ padding: "16px 18px" }}>
         {current && !current.dir
-          ? <FileDetail product={product} entry={current} status={statusOf.get(current.path)?.status} onReveal={() => reveal(current.path)} onEditFile={canEdit(current) ? () => setEditing(current.path) : undefined} />
+          ? <FileDetail product={product} entry={current} status={statusOf.get(current.path)?.status} onReveal={() => reveal(current.path)} onEditFile={canEdit(current) ? () => setEditing(current.path) : undefined}
+            onBlame={canEdit(current) && statusOf.get(current.path)?.status !== "unversioned" ? () => setBlaming(current.path) : undefined} />
           : <div className="blank"><p className="muted">Select a file to see its changes.</p></div>}
       </div>
       {wc.sheets}
@@ -334,7 +347,7 @@ function CommitToTrunkSheet({ product, stable, files, onClose, onDone, onEdit, d
   );
 }
 
-function FileDetail({ product, entry, status, onReveal, onEditFile }: { product: Product; entry: TreeEntry; status?: string; onReveal: () => void; onEditFile?: () => void }) {
+function FileDetail({ product, entry, status, onReveal, onEditFile, onBlame }: { product: Product; entry: TreeEntry; status?: string; onReveal: () => void; onEditFile?: () => void; onBlame?: () => void }) {
   const isImage = IMAGE.test(entry.name);
   const [split, setSplit] = useState(false);
   const diff = useAsync(() => (status && !isImage && status !== "unversioned" ? screenApi.fileDiff(product.id, entry.path) : Promise.resolve("")), `${product.id}:${entry.path}:${status ?? ""}`);
@@ -355,6 +368,7 @@ function FileDetail({ product, entry, status, onReveal, onEditFile }: { product:
         : diff.error ? <p className="selectable" style={{ color: "var(--red)", marginTop: 12 }}>{diff.error}</p>
         : file ? <DiffView file={file} split={split} title={entry.path} /> : <p className="muted" style={{ marginTop: 12 }}>No text changes to show.</p>}
       <div className="d-acts"><button className="btn sm" onClick={onReveal}>{IS_MAC ? "Show in Finder" : "Show in Folder"}</button>
+        {onBlame && <button className="btn sm" title="Who changed each line, and in which commit (svn blame)" onClick={onBlame}>Show Authors</button>}
         {onEditFile && <button className="btn sm blue" title={`Edit this file (${IS_MAC ? "⌘E" : "Ctrl+E"})`} onClick={onEditFile}>Edit</button>}</div>
     </>
   );

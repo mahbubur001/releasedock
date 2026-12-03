@@ -436,3 +436,29 @@ async fn shows_the_changes_of_one_revision() {
     assert!(diff.contains("readme.txt"), "{diff}");
     assert!(diff.contains("+a new line"), "{diff}");
 }
+
+/// Blame names the commit of each line; a line changed in the working copy has none yet.
+#[tokio::test]
+async fn blame_names_each_lines_commit() {
+    let Some(repo) = LocalSvnRepository::new_or_skip() else {
+        return;
+    };
+    repo.create_plugin("sample-plugin", Some("1.0.0"), "Sample Plugin")
+        .unwrap();
+    let work = TempDir::new();
+    let svn = service();
+    let wc = work.path("wc");
+    svn.checkout(&format!("{}/sample-plugin", repo.url()), &wc, SvnDepth::Infinity)
+        .await
+        .unwrap();
+    let readme = wc.join("trunk/readme.txt");
+    let committed = std::fs::read_to_string(&readme).unwrap();
+    std::fs::write(&readme, format!("{}\nA line not committed yet\n", committed.trim_end())).unwrap();
+
+    let lines = svn.blame(&readme).await.unwrap();
+    assert_eq!(lines.len(), committed.lines().count() + 1);
+    assert_eq!(lines[0].line, 1);
+    assert_eq!(lines[0].revision, Some(2));
+    assert!(lines[0].author.is_some() && lines[0].date.is_some());
+    assert_eq!(lines.last().unwrap().revision, None, "the local line has no commit");
+}

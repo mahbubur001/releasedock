@@ -49,6 +49,8 @@ pub trait SvnServicing: Send + Sync {
     async fn info_recursive(&self, path: &Path) -> Result<Vec<(String, SvnInfo)>, SvnError>;
     /// `svn cat -r BASE`: a file as it was last updated or committed, before local edits. Local only.
     async fn cat_base(&self, path: &Path) -> Result<Vec<u8>, SvnError>;
+    /// `svn blame --xml`: the last revision, author and date of every line of a working-copy file.
+    async fn blame(&self, path: &Path) -> Result<Vec<SvnBlameLine>, SvnError>;
     /// `svn diff -c <revision>` under `url`: what one commit changed there (text files only).
     async fn diff_revision(&self, url: &str, revision: i64) -> Result<String, SvnError>;
     /// `svn relocate`: points the working copy at the same repository under a new URL.
@@ -414,6 +416,25 @@ impl SvnService {
             .collect()
     }
 
+    pub fn parse_blame(root: &XmlElement) -> Vec<SvnBlameLine> {
+        root.descendants("entry")
+            .into_iter()
+            .map(|entry| {
+                let commit = entry.child("commit");
+                SvnBlameLine {
+                    line: entry.attribute("line-number").and_then(|n| n.parse().ok()).unwrap_or(0),
+                    revision: commit.and_then(|c| int_attribute(c, "revision")),
+                    author: commit
+                        .and_then(|c| c.child("author"))
+                        .map(|a| a.trimmed_text().to_owned()),
+                    date: commit
+                        .and_then(|c| c.child("date"))
+                        .map(|d| d.trimmed_text().to_owned()),
+                }
+            })
+            .collect()
+    }
+
     pub fn parse_log(root: &XmlElement) -> Vec<SvnLogEntry> {
         root.descendants("logentry")
             .into_iter()
@@ -726,6 +747,13 @@ impl SvnServicing for SvnService {
             .svn(vec!["cat".into(), "-r".into(), "BASE".into(), Self::path_target(path)])
             .await?
             .standard_output)
+    }
+
+    async fn blame(&self, path: &Path) -> Result<Vec<SvnBlameLine>, SvnError> {
+        let result = self
+            .svn(vec!["blame".into(), "--xml".into(), Self::path_target(path)])
+            .await?;
+        Ok(Self::parse_blame(&Self::xml(&result)?))
     }
 
     async fn diff_revision(&self, url: &str, revision: i64) -> Result<String, SvnError> {

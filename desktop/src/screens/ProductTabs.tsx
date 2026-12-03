@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { api, errorText, Product, productMenuApi, productTabs, svnKind, WorkingCopyChange, WorkingCopyProgress, WorkingCopyState } from "../api";
 import { Operation, OperationCard, OperationStep } from "../components/OperationCard";
+import { shortName } from "../components/Sidebar";
 import { takeWorkingCopyAction, trashName } from "./workingCopyRequests";
 
 /** `/Users/me/x` → `~/x`, as Swift's `abbreviatingWithTildeInPath`. */
@@ -206,13 +207,23 @@ export function useWorkingCopy(product: Product, onChanged: () => void, onEdit?:
     </div>
   );
 
+  // What Revert and Fresh Checkout would touch, named in their dialogs (research feature #17).
+  const localChanges = state?.changes ?? [];
+  const localCount = localChanges.length;
+  const changeList = localCount > 0 && (
+    <div className="mono faint selectable change-list">
+      {localChanges.slice(0, 5).map((c) => <div key={c.path}>{c.status} · {c.path}</div>)}
+      {localCount > 5 && <div>… and {localCount - 5} more</div>}
+    </div>
+  );
   const sheets = (
     <>
       {confirmFresh && (
         <div className="scrim" onClick={() => setConfirmFresh(false)}>
           <div className="card sheet" onClick={(e) => e.stopPropagation()}>
-            <h3>Replace the working copy with a fresh checkout?</h3>
-            <p className="muted">Use this when the working copy is damaged or far behind. Every changed, added, unversioned and ignored file plus the svn diff is copied into the Backups folder first, the old working copy goes to the {trashName()}, and trunk and the tag list are checked out again from WordPress.org. Nothing on the server changes.</p>
+            <h3>Check out {shortName(product.name)} again?</h3>
+            <p className="muted">Use this when the working copy is damaged or far behind. {localCount > 0 ? <><b>{plural(localCount, "local change")}</b> and the svn diff are copied into the Backups folder first.</> : "There are no local changes to back up."} The old working copy goes to the {trashName()}, and trunk and the tag list are checked out again from WordPress.org. Nothing on the server changes.</p>
+            {changeList}
             <div className="actions"><button className="btn" onClick={() => setConfirmFresh(false)}>Cancel</button>
               <button className="btn danger" onClick={() => { setConfirmFresh(false); freshCheckout(); }}>Back Up and Check Out Again</button></div>
           </div>
@@ -221,10 +232,11 @@ export function useWorkingCopy(product: Product, onChanged: () => void, onEdit?:
       {confirmRevert && (
         <div className="scrim" onClick={() => setConfirmRevert(false)}>
           <div className="card sheet" onClick={(e) => e.stopPropagation()}>
-            <h3>Revert all local changes in the working copy?</h3>
-            <p className="muted">Every changed, added, unversioned and ignored file plus the svn diff is copied into the Backups folder first. If any backup step fails, nothing is reverted.</p>
+            <h3>Revert {plural(localCount, "local change")} in {shortName(product.name)}?</h3>
+            {changeList}
+            <p className="muted">Every changed, added, unversioned and ignored file plus the svn diff is copied into the Backups folder first; if any backup step fails, nothing is reverted. <b>The revert itself can't be undone</b>: the backup is how you get these changes back.</p>
             <div className="actions"><button className="btn" onClick={() => setConfirmRevert(false)}>Cancel</button>
-              <button className="btn danger" onClick={() => { setConfirmRevert(false); revert(); }}>Back Up and Revert</button></div>
+              <button className="btn danger" onClick={() => { setConfirmRevert(false); revert(); }}>Back Up and Revert {plural(localCount, "File")}</button></div>
           </div>
         </div>
       )}

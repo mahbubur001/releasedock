@@ -1,6 +1,7 @@
 // The product's Releases tab (design-preview/product-screen-v3.html): the live release as a card with its path to
 // sites, downloads with releases marked, install share, release checks, every version, and Compare.
 import { useMemo, useState } from "react";
+import { Linkify } from "../../components/Linkify";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { Product, productTabs, ReleaseRow, releases as releasesApi, screenApi, swiftDate, TagRow, ValidationResult } from "../../api";
 import { downloadVersion, Notice } from "../ProductActions";
@@ -74,7 +75,7 @@ export function ReleasesTabV3({ product, releases, onRestore, onReadmeUpdate, on
             <div className={`p ${github?.tag && !github.error ? "done" : github?.error ? "wait" : ""}`}><b><Ic name="release" />GitHub release</b>
               <span>{github?.error ? "Failed — see History" : github?.tag ? github.tag : product.githubRelease?.enabled ? "Not published" : "Off for this product"}</span></div>
           </div>
-          {changelog.length > 0 && <div className="notes-md"><h5>What's new in {live.version}</h5><ul>{changelog.map((line, i) => <li key={i}>{line}</li>)}</ul></div>}
+          {changelog.length > 0 && <div className="notes-md"><h5>What's new in {live.version}</h5><ul>{changelog.map((line, i) => <li key={i}><Linkify text={line} github={product.githubRepositoryURL} /></li>)}</ul></div>}
           <div className="mini-stats">
             <div><b>{shareOf(live) != null ? `${Math.round(shareOf(live)!)}%` : "—"}</b>of active installs{shareOf(live) != null ? ` (${branch(live.version)}.x)` : ""}</div>
             <div><b>{days.length ? count(downloadsSince) : "—"}</b>downloads since release</div>
