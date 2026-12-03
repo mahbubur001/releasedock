@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.7.1",
+    "channel": "",
+    "notes": "See the ReleaseDock changelog for details.",
+    "date": "Thu, 03 Dec 2026 07:53:35 GMT",
+    "html": "<p>Always clear which product is being released.</p><h3>Changed</h3><ul><li>Every step of New Release shows a release card at the top: the product's icon and name, and the version change, such as <b>3.0.3 \u2192 3.0.4</b>. The new version says where it is: checking, ready to approve, going out, live (with its revision), or crossed out as not released, with the old version marked as staying live.</li><li>The window title names the release: \u201cReleasing Testimonial Slider 3.0.4\u201d, then \u201cReleased \u2026\u201d or \u201cRelease stopped: \u2026\u201d.</li><li>While a release runs, the product's sidebar row is tinted and reads \u201cReleasing 3.0.4\u201d instead of showing the release's own staged files as local changes. The New Release badge's tooltip names the products waiting for approval.</li><li>Publishing counts files one way everywhere: \u201c12 of 16 files sent\u201d, and says what is in the commit (\u201c16 changed files and the new tag 3.0.4, in one commit\u201d).</li><li>The Package step says Folder or ZIP; the full path is in its tooltip.</li></ul>"
+  },
+  {
     "version": "0.7.0",
     "channel": "",
     "notes": "See the ReleaseDock changelog for details.",
