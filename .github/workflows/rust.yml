@@ -41,13 +41,14 @@ jobs:
         with:
           workspaces: rust -> target
 
-      - name: Subversion (integration tests skip without it) and D-Bus headers (Linux keychain)
+      - name: Subversion and D-Bus headers (Linux keychain)
         shell: bash
         run: |
           case "$RUNNER_OS" in
             macOS) brew install subversion ;;
             Linux) sudo apt-get update -q && sudo apt-get install -y -q subversion libdbus-1-dev pkg-config ;;
-            Windows) echo "No svn on Windows runners; SVN integration tests are skipped." ;;
+            # SlikSVN: the svn and svnadmin command-line tools, so the integration tests run on Windows too.
+            Windows) choco install sliksvn -y --no-progress && echo "C:\\Program Files\\SlikSvn\\bin" >> "$GITHUB_PATH" ;;
           esac
 
       - name: Format

@@ -31,7 +31,7 @@ pub async fn mirror(candidate: &StagedCandidate, target: &Path, svn: &dyn SvnSer
 }
 
 pub async fn schedule_adds_and_deletes(target: &Path, svn: &dyn SvnServicing) -> Result<(), ReleaseError> {
-    let status = svn.status(target, false).await?;
+    let mut status = svn.status(target, false).await?;
     let obstructed: Vec<String> = status
         .iter()
         .filter(|e| e.item == SvnItemStatus::Obstructed)
@@ -39,6 +39,9 @@ pub async fn schedule_adds_and_deletes(target: &Path, svn: &dyn SvnServicing) ->
         .collect();
     if !obstructed.is_empty() {
         return Err(ReleaseError::WorkingCopyObstructed(obstructed));
+    }
+    if record_renames(&status, svn).await? > 0 {
+        status = svn.status(target, false).await?;
     }
     let unversioned: Vec<PathBuf> = status
         .iter()
@@ -53,6 +56,102 @@ pub async fn schedule_adds_and_deletes(target: &Path, svn: &dyn SvnServicing) ->
     svn.add(&unversioned).await?;
     svn.delete(&missing).await?;
     Ok(())
+}
+
+/// Research feature #15: a file that went missing and a new file with exactly the same content are a rename.
+/// Each such pair is scheduled as `svn move` (history follows the file on Trac) instead of a delete and an add.
+/// Only unambiguous pairs count: the content must be non-empty and appear once among the missing files and once
+/// among the new ones. The new file's bytes are put back after the move, so the commit is unchanged otherwise.
+/// Returns how many moves were scheduled.
+pub async fn record_renames(status: &[rd_svn::SvnStatusEntry], svn: &dyn SvnServicing) -> Result<usize, ReleaseError> {
+    let missing: Vec<&str> = status
+        .iter()
+        .filter(|e| e.item == SvnItemStatus::Missing)
+        .map(|e| e.path.as_str())
+        .collect();
+    if missing.is_empty() {
+        return Ok(0);
+    }
+    let unversioned_roots: Vec<PathBuf> = status
+        .iter()
+        .filter(|e| e.item == SvnItemStatus::Unversioned)
+        .map(|e| PathBuf::from(&e.path))
+        .collect();
+    let mut new_files = Vec::new();
+    for root in &unversioned_roots {
+        collect_files(root, &mut new_files);
+    }
+    if new_files.is_empty() {
+        return Ok(0);
+    }
+    // Content → paths, for the missing files (their last committed content) and the new ones.
+    let mut gone: BTreeMap<String, Vec<PathBuf>> = BTreeMap::new();
+    for path in &missing {
+        // Directories and unreadable files are left to the delete step.
+        let Ok(bytes) = svn.cat_base(Path::new(path)).await else {
+            continue;
+        };
+        if !bytes.is_empty() {
+            gone.entry(hashing::sha256(&bytes))
+                .or_default()
+                .push(PathBuf::from(path));
+        }
+    }
+    let mut added: BTreeMap<String, Vec<PathBuf>> = BTreeMap::new();
+    for path in new_files {
+        if fs::metadata(&path).is_ok_and(|m| m.len() > 0) {
+            if let Ok(sha) = hashing::sha256_file(&path) {
+                added.entry(sha).or_default().push(path);
+            }
+        }
+    }
+    let pairs: Vec<(PathBuf, PathBuf)> = gone
+        .iter()
+        .filter_map(
+            |(sha, from)| match (from.as_slice(), added.get(sha).map(Vec::as_slice)) {
+                ([from], Some([to])) => Some((from.clone(), to.clone())),
+                _ => None,
+            },
+        )
+        .collect();
+    let aside = std::env::temp_dir().join(format!("releasedock-moves-{}", rd_model::Id::new()));
+    fs::create_dir_all(&aside).map_err(io_error(&aside))?;
+    let mut added_roots: HashSet<PathBuf> = HashSet::new();
+    let result = async {
+        for (index, (from, to)) in pairs.iter().enumerate() {
+            let kept = aside.join(index.to_string());
+            fs::copy(to, &kept).map_err(io_error(to))?;
+            fs::remove_file(to).map_err(io_error(to))?;
+            // A new folder the file sits in must be versioned before something can move into it.
+            if let Some(root) = unversioned_roots
+                .iter()
+                .find(|r| r.is_dir() && to.starts_with(r) && to != *r)
+            {
+                if added_roots.insert(root.clone()) {
+                    svn.add(std::slice::from_ref(root)).await?;
+                }
+            }
+            svn.revert(from).await?;
+            svn.move_item(from, to).await?;
+            fs::copy(&kept, to).map_err(io_error(to))?;
+        }
+        Ok::<usize, ReleaseError>(pairs.len())
+    }
+    .await;
+    let _ = fs::remove_dir_all(&aside);
+    result
+}
+
+fn collect_files(path: &Path, into: &mut Vec<PathBuf>) {
+    match fs::symlink_metadata(path) {
+        Ok(meta) if meta.is_file() => into.push(path.to_path_buf()),
+        Ok(meta) if meta.is_dir() => {
+            for entry in fs::read_dir(path).into_iter().flatten().flatten() {
+                collect_files(&entry.path(), into);
+            }
+        }
+        _ => {}
+    }
 }
 
 /// Files missing from, unexpected on, and differing (SHA-256) on the server.

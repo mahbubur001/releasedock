@@ -595,6 +595,9 @@ impl SvnServicing for FaultInjectingSvn {
     async fn info_recursive(&self, path: &Path) -> Result<Vec<(String, rd_svn::SvnInfo)>, SvnError> {
         self.base.info_recursive(path).await
     }
+    async fn move_item(&self, from: &Path, to: &Path) -> Result<(), SvnError> {
+        self.base.move_item(from, to).await
+    }
     async fn blame(&self, path: &Path) -> Result<Vec<rd_svn::SvnBlameLine>, SvnError> {
         self.base.blame(path).await
     }

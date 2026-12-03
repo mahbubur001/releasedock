@@ -51,6 +51,8 @@ pub trait SvnServicing: Send + Sync {
     async fn cat_base(&self, path: &Path) -> Result<Vec<u8>, SvnError>;
     /// `svn blame --xml`: the last revision, author and date of every line of a working-copy file.
     async fn blame(&self, path: &Path) -> Result<Vec<SvnBlameLine>, SvnError>;
+    /// `svn move --parents`: schedules a versioned file to move, so its history follows it.
+    async fn move_item(&self, from: &Path, to: &Path) -> Result<(), SvnError>;
     /// `svn diff -c <revision>` under `url`: what one commit changed there (text files only).
     async fn diff_revision(&self, url: &str, revision: i64) -> Result<String, SvnError>;
     /// `svn relocate`: points the working copy at the same repository under a new URL.
@@ -747,6 +749,17 @@ impl SvnServicing for SvnService {
             .svn(vec!["cat".into(), "-r".into(), "BASE".into(), Self::path_target(path)])
             .await?
             .standard_output)
+    }
+
+    async fn move_item(&self, from: &Path, to: &Path) -> Result<(), SvnError> {
+        self.svn(vec![
+            "move".into(),
+            "--parents".into(),
+            Self::path_target(from),
+            Self::path_target(to),
+        ])
+        .await?;
+        Ok(())
     }
 
     async fn blame(&self, path: &Path) -> Result<Vec<SvnBlameLine>, SvnError> {

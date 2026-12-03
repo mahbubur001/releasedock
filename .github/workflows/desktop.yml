@@ -1,0 +1,69 @@
+# Tests the desktop app (desktop/: TypeScript UI and the Tauri crate) on macOS, Windows and Linux, so code that only
+# the app uses (file editing, progress parsing, commands) is checked on every system, not only on a Mac.
+name: Desktop app
+
+on:
+  push:
+    branches: [main]
+    paths: ["desktop/**", "rust/**", ".github/workflows/desktop.yml"]
+  pull_request:
+    paths: ["desktop/**", "rust/**", ".github/workflows/desktop.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Rust toolchain
+        run: rustup toolchain install stable --profile minimal --component clippy && rustup default stable
+
+      - name: Cache Rust builds
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri -> target
+
+      - name: Linux libraries for the webview and keychain
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libwebkit2gtk-4.1-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev libdbus-1-dev pkg-config
+
+      - name: Install
+        working-directory: desktop
+        run: npm ci
+
+      - name: Type-check and test the UI
+        working-directory: desktop
+        run: npx tsc --noEmit -p . && npm test
+
+      # The Tauri crate embeds the built UI at compile time.
+      - name: Build the UI
+        working-directory: desktop
+        run: npx vite build
+
+      - name: Clippy (Tauri crate)
+        working-directory: desktop/src-tauri
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Test (Tauri crate)
+        working-directory: desktop/src-tauri
+        run: cargo test

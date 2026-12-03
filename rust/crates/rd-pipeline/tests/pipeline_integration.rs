@@ -1456,3 +1456,83 @@ async fn commit_summary_must_be_one_line_and_is_only_editable_on_review() {
         "approved"
     );
 }
+
+/// Research feature #15: a file renamed between releases is committed as a move, so its history follows it on
+/// Trac. Only exact, unambiguous matches are paired; identical duplicates stay separate adds and deletes.
+#[tokio::test]
+async fn renamed_files_are_committed_as_moves() {
+    let h = harness!();
+    let product = h.register_plugin(ReleaseMode::Assisted, false, Some("1.0.0"), false);
+    let class = "<?php\n// The ticker's settings screen, unique content.\nclass Ticker_Settings {}\n";
+    let dup = "same text in two files\n";
+    for (version, files) in [
+        (
+            "1.1.0",
+            vec![("includes/old-name.php", class), ("dup-a.txt", dup), ("dup-b.txt", dup)],
+        ),
+        ("1.2.0", vec![("includes/new-name.php", class), ("dup-c.txt", dup)]),
+    ] {
+        let mut record = h.create(&product, h.zip_source(version, None, &files));
+        record = h.pipeline.prepare(record.id).await.unwrap();
+        assert_eq!(record.state, ReleaseState::Previewed, "{}", describe(&record));
+        h.pipeline.approve(record.id, ApprovalKind::User).await.unwrap();
+        record = h.pipeline.publish(record.id).await.unwrap();
+        assert_eq!(record.state, ReleaseState::Completed, "{version}: {:?}", record.errors);
+        assert_eq!(
+            record.verification.as_ref().map(|v| v.is_clean()),
+            Some(true),
+            "{:?}",
+            record.verification
+        );
+    }
+    let log = h
+        .repo
+        .run(&["log", "-v", "-l", "1", &format!("{}/sample-plugin", h.repo.url())])
+        .unwrap();
+    assert!(
+        log.contains("A /sample-plugin/trunk/includes/new-name.php (from /sample-plugin/trunk/includes/old-name.php:"),
+        "{log}"
+    );
+    assert!(log.contains("D /sample-plugin/trunk/includes/old-name.php"), "{log}");
+    assert!(
+        log.contains("A /sample-plugin/trunk/dup-c.txt\n"),
+        "ambiguous: a plain add\n{log}"
+    );
+}
+
+#[tokio::test]
+async fn a_file_moved_into_a_new_folder_keeps_its_history() {
+    let h = harness!();
+    let product = h.register_plugin(ReleaseMode::Assisted, false, Some("1.0.0"), false);
+    let class = "<?php\n// Settings screen, moved into src/Admin.\nclass Ticker_Settings {}\n";
+    let sibling = "<?php\n// A brand-new file next to it.\n";
+    for (version, files) in [
+        ("1.1.0", vec![("includes/settings.php", class)]),
+        (
+            "1.2.0",
+            vec![("src/Admin/Settings.php", class), ("src/Admin/Menu.php", sibling)],
+        ),
+    ] {
+        let mut record = h.create(&product, h.zip_source(version, None, &files));
+        record = h.pipeline.prepare(record.id).await.unwrap();
+        h.pipeline.approve(record.id, ApprovalKind::User).await.unwrap();
+        record = h.pipeline.publish(record.id).await.unwrap();
+        assert_eq!(record.state, ReleaseState::Completed, "{version}: {:?}", record.errors);
+        assert_eq!(
+            record.verification.as_ref().map(|v| v.is_clean()),
+            Some(true),
+            "{:?}",
+            record.verification
+        );
+    }
+    let log = h
+        .repo
+        .run(&["log", "-v", "-l", "1", &format!("{}/sample-plugin", h.repo.url())])
+        .unwrap();
+    assert!(
+        log.contains("A /sample-plugin/trunk/src/Admin/Settings.php (from /sample-plugin/trunk/includes/settings.php:"),
+        "{log}"
+    );
+    assert!(log.contains("A /sample-plugin/trunk/src/Admin/Menu.php\n"), "{log}");
+    assert_eq!(h.local_change_count(&product).await, 0);
+}
