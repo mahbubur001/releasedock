@@ -74,6 +74,7 @@ pub fn run() {
             release::cancel_running_release,
             release::recover_release,
             release::abandon_release,
+            release::set_commit_summary,
             release::refresh_directory_status,
             release::publish_github_release,
             release::release_review,

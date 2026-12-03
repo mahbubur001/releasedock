@@ -1073,6 +1073,9 @@ impl ReleasePipelineService {
     /// The commit message: the template's summary (with the restored version), a blank line,
     /// and the release's commit marker.
     pub fn commit_message(&self, record: &ReleaseRecord) -> String {
+        if let Some(summary) = &record.commit_summary {
+            return format!("{summary}\n\n{}\n", record.commit_marker());
+        }
         let template = record.commit_template.as_deref().unwrap_or(match record.kind() {
             ReleaseKind::ReadmeUpdate => commit_template::DEFAULT_README_UPDATE,
             ReleaseKind::Version => commit_template::DEFAULT_VERSION,
@@ -1160,6 +1163,45 @@ impl ReleasePipelineService {
             working_copy_revision: revision,
             created_at: SwiftDate::now(),
         })
+    }
+
+    // MARK: Commit summary
+
+    /// Replaces the commit message's summary line on Review (design-preview/commit-message-review.html) and
+    /// rebuilds the preview, so the fingerprint — and any approval — covers the new message. The release-ID
+    /// line is always added after it and can't be edited or hidden.
+    async fn set_commit_summary_unscoped(&self, id: Id, summary: &str) -> Result<ReleaseRecord> {
+        let product = self.product(self.load(id)?.product_id)?;
+        let _lock = self.lock_product(product.id)?;
+        let mut record = self.load(id)?;
+        let refuse = |text: &str| Err(ReleaseError::InvalidState(text.into()));
+        if record.mode == ReleaseMode::DryRun {
+            return refuse("A dry run never commits, so it has no commit message to edit.");
+        }
+        if record.state != ReleaseState::Previewed || record.approval.is_some() {
+            return refuse("The commit message can only be edited on Review, before the release is approved.");
+        }
+        let summary = summary.trim();
+        if summary.is_empty() {
+            return refuse("Enter a summary. The commit message can't be empty.");
+        }
+        if summary.contains(['\n', '\r']) {
+            return refuse("The summary must be one line.");
+        }
+        if summary.chars().count() > rd_support::commit_template::MAXIMUM_LENGTH {
+            return refuse(&format!(
+                "Keep the summary under {} characters.",
+                rd_support::commit_template::MAXIMUM_LENGTH
+            ));
+        }
+        if summary.contains("ReleaseDock-Release-ID") {
+            return refuse("The summary can't contain ReleaseDock-Release-ID; ReleaseDock adds that line itself.");
+        }
+        record.commit_summary = Some(summary.to_owned());
+        let strategy = self.strategy(product.product_type);
+        record.preview = Some(self.build_preview(&record, &product, strategy).await?);
+        self.deps.releases.save_release(&record)?;
+        Ok(record)
     }
 
     // MARK: Approve
@@ -2214,6 +2256,17 @@ impl ReleasePipelineService {
         let product_id = self.load(id)?.product_id;
         self.transcribed("Prepare", product_id, Some(id), self.prepare_unscoped(id))
             .await
+    }
+
+    pub async fn set_commit_summary(&self, id: Id, summary: &str) -> Result<ReleaseRecord> {
+        let product_id = self.load(id)?.product_id;
+        self.transcribed(
+            "Edit commit message",
+            product_id,
+            Some(id),
+            self.set_commit_summary_unscoped(id, summary),
+        )
+        .await
     }
 
     pub async fn approve(&self, id: Id, kind: ApprovalKind) -> Result<ReleaseRecord> {

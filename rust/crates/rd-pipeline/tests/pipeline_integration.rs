@@ -1385,3 +1385,74 @@ async fn a_started_commit_cannot_be_cancelled_and_reports_progress() {
         "paths are relative to the working copy: {path}"
     );
 }
+
+/// The summary line can be edited on Review (design-preview/commit-message-review.html): the preview is rebuilt,
+/// so approval covers the new message, and the release-ID line stays.
+#[tokio::test]
+async fn edited_commit_summary_is_committed_with_the_marker() {
+    let h = harness!();
+    let product = h.register_plugin(ReleaseMode::Assisted, false, Some("1.0.0"), false);
+    let mut record = h.create(&product, h.zip("1.1.0"));
+    record = h.pipeline.prepare(record.id).await.unwrap();
+    let before = record.preview.clone().unwrap();
+
+    record = h
+        .pipeline
+        .set_commit_summary(record.id, "  Sample Plugin 1.1.0: faster ticker  ")
+        .await
+        .unwrap();
+    let preview = record.preview.clone().unwrap();
+    assert_eq!(record.state, ReleaseState::Previewed);
+    assert_eq!(
+        preview.commit_message,
+        format!("Sample Plugin 1.1.0: faster ticker\n\n{}\n", record.commit_marker())
+    );
+    assert_ne!(
+        preview.fingerprint, before.fingerprint,
+        "approval must cover the new message"
+    );
+    assert_eq!(
+        h.stored(&record).preview.unwrap().commit_message,
+        preview.commit_message
+    );
+
+    h.pipeline.approve(record.id, ApprovalKind::User).await.unwrap();
+    record = h.pipeline.publish(record.id).await.unwrap();
+    assert_eq!(record.state, ReleaseState::Completed, "{:?}", record.errors);
+    let log = h
+        .repo
+        .run(&["log", "-l", "1", &format!("{}/sample-plugin", h.repo.url())])
+        .unwrap();
+    assert!(log.contains("Sample Plugin 1.1.0: faster ticker"));
+    assert!(log.contains(&format!("ReleaseDock-Release-ID: {}", record.id)));
+}
+
+#[tokio::test]
+async fn commit_summary_must_be_one_line_and_is_only_editable_on_review() {
+    let h = harness!();
+    let product = h.register_plugin(ReleaseMode::Assisted, false, Some("1.0.0"), false);
+    let mut record = h.create(&product, h.zip("1.1.0"));
+    assert!(
+        h.pipeline.set_commit_summary(record.id, "Too early").await.is_err(),
+        "not previewed yet"
+    );
+    record = h.pipeline.prepare(record.id).await.unwrap();
+    for bad in ["", "   ", "two\nlines", "Hiding ReleaseDock-Release-ID: 123"] {
+        assert!(h.pipeline.set_commit_summary(record.id, bad).await.is_err(), "{bad:?}");
+    }
+    assert!(
+        h.pipeline
+            .set_commit_summary(record.id, &"x".repeat(301))
+            .await
+            .is_err(),
+        "too long"
+    );
+    h.pipeline.approve(record.id, ApprovalKind::User).await.unwrap();
+    assert!(
+        h.pipeline
+            .set_commit_summary(record.id, "After approval")
+            .await
+            .is_err(),
+        "approved"
+    );
+}

@@ -437,6 +437,10 @@ pub struct ReleaseRecord {
     /// Commit summary chosen for this release, with commit-template tokens; None = default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub commit_template: Option<String>,
+    /// The summary line as edited on Review, used verbatim instead of the template. Desktop only:
+    /// omitted when unset, so the Swift app's records stay the same.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub commit_summary: Option<String>,
     pub created_at: SwiftDate,
     pub updated_at: SwiftDate,
 }
@@ -500,6 +504,7 @@ impl ReleaseRecord {
             directory_status: None,
             restores_version: None,
             commit_template: None,
+            commit_summary: None,
             created_at,
             updated_at: created_at,
         }

@@ -467,7 +467,7 @@ export function NewRelease(props: Props) {
       {stage === "review" && record && (
         <Review record={record} product={product} canGoBack={canGoBack}
           onBack={backToPackage} onCheckAgain={checkAgain} onCancel={cancel}
-          onPublish={() => setConfirmPublish(true)} onPublishAutomatically={() => publish(record, true)} />
+          onPublish={() => setConfirmPublish(true)} onPublishAutomatically={() => publish(record, true)} onRecord={show} />
       )}
 
       {stage === "done" && record && record.state === "recoveryRequired" && <Recovery record={record} onInspect={recover} />}
@@ -882,10 +882,13 @@ interface ReviewProps {
   onCancel: () => void;
   onPublish: () => void;
   onPublishAutomatically: () => void;
+  /** The release after its commit summary was edited (the preview is rebuilt). */
+  onRecord: (record: ReleaseRecord) => void;
 }
 
 /** Everything Swift shows before approval (design-preview/new-release-safety.html, A). */
-function Review({ record, product, canGoBack, onBack, onCheckAgain, onCancel, onPublish, onPublishAutomatically }: ReviewProps) {
+function Review({ record, product, canGoBack, onBack, onCheckAgain, onCancel, onPublish, onPublishAutomatically, onRecord }: ReviewProps) {
+  const [editingMessage, setEditingMessage] = useState(false);
   const [details, setDetails] = useState<ReviewDetails>();
   useEffect(() => { releases.review(record.id).then(setDetails, () => setDetails(undefined)); }, [record.id, record.state]);
 
@@ -903,19 +906,80 @@ function Review({ record, product, canGoBack, onBack, onCheckAgain, onCancel, on
       <ReleaseSections record={record} details={details} approval />
 
       <div className="h-sec">Commit message</div>
-      <div className="card"><pre className="mono selectable commit-msg">{record.preview?.commitMessage}</pre></div>
+      <CommitMessage record={record} editable={!dryRun} onEditing={setEditingMessage} onSaved={onRecord} />
 
-      <ActionBar note={dryRun ? "Dry run: nothing will be committed." : "Approving publishes exactly this preview. If the working copy changes, you'll approve again."} symbol="✓">
+      <ActionBar note={dryRun ? "Dry run: nothing will be committed." : editingMessage ? "Finish editing the commit message to publish." : "Approving publishes exactly this preview. If the working copy changes, you'll approve again."} symbol="✓">
         {canGoBack && <button className="btn" onClick={onBack}>‹ Back</button>}
         {canGoBack && <button className="btn" onClick={onCheckAgain}>↻ Check Again</button>}
         {!canGoBack && <button className="btn danger" onClick={onCancel}>Cancel Release</button>}
         {canGoBack && !dryRun && <button className="btn danger" onClick={onCancel}>Cancel Release</button>}
         {!dryRun && (automatic
-          ? <button className="btn blue" disabled={blocking.length > 0} onClick={onPublishAutomatically}>Publish Automatically</button>
-          : <button className="btn blue" disabled={blocking.length > 0} title={details?.automationReasons.join("\n")} onClick={onPublish}>
+          ? <button className="btn blue" disabled={blocking.length > 0 || editingMessage} onClick={onPublishAutomatically}>Publish Automatically</button>
+          : <button className="btn blue" disabled={blocking.length > 0 || editingMessage} title={details?.automationReasons.join("\n")} onClick={onPublish}>
               {readme ? "Update Readme…" : `Publish ${record.version ?? ""}…`}<kbd>⌘↩</kbd></button>)}
       </ActionBar>
-      {!dryRun && <PublishShortcut enabled={!automatic && blocking.length === 0} onPublish={onPublish} />}
+      {!dryRun && <PublishShortcut enabled={!automatic && blocking.length === 0 && !editingMessage} onPublish={onPublish} />}
+    </>
+  );
+}
+
+/** The commit message on Review (design-preview/commit-message-review.html): the summary line can be edited; the
+ *  release-ID line is locked, because ReleaseDock finds an interrupted commit by it. */
+function CommitMessage({ record, editable, onEditing, onSaved }: {
+  record: ReleaseRecord; editable: boolean; onEditing: (editing: boolean) => void; onSaved: (record: ReleaseRecord) => void;
+}) {
+  const lines = (record.preview?.commitMessage ?? "").split("\n");
+  const summary = lines[0] ?? "";
+  const marker = lines.find((l) => l.startsWith("ReleaseDock-Release-ID:")) ?? "";
+  const [draft, setDraft] = useState<string>();
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string>();
+  const [saved, setSaved] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const editing = draft !== undefined;
+  useEffect(() => { onEditing(editing); }, [editing]);
+  useEffect(() => { if (editing) input.current?.select(); }, [editing]);
+  const problem = editing && !draft.trim() ? "Enter a summary. The commit message can't be empty." : undefined;
+  const cancel = () => { setDraft(undefined); setError(undefined); };
+  async function save() {
+    if (draft === undefined || problem || saving) return;
+    if (draft.trim() === summary) { cancel(); return; }
+    setSaving(true); setError(undefined);
+    try { onSaved(await releases.setCommitSummary(record.id, draft)); setDraft(undefined); setSaved(true); }
+    catch (e) { setError(errorText(e)); }
+    finally { setSaving(false); }
+  }
+  return (
+    <>
+      <div className="card cmsg">
+        <div className="line">
+          {editing ? (
+            <>
+              <div className="editor">
+                <input ref={input} className={problem || error ? "bad" : ""} value={draft} disabled={saving} aria-label="Commit summary"
+                  onChange={(e) => { setDraft(e.target.value.replace(/[\r\n]/g, " ")); setError(undefined); }}
+                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); save(); } else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cancel(); } }} />
+                <span className={`hint ${problem || error ? "problem" : ""}`}>{problem ?? error ?? "Return saves · Esc cancels. Saving rebuilds the preview, so Publish covers the new message."}</span>
+              </div>
+              <div className="btns">
+                <button className="btn sm" disabled={saving} onClick={cancel}>Cancel</button>
+                <button className="btn sm blue" disabled={!!problem || saving} onClick={save}>{saving ? <><span className="spinner" />Saving…</> : "Save"}</button>
+              </div>
+            </>
+          ) : (
+            <>
+              <span className="summary selectable">{summary}</span>
+              {record.commitSummary && <span className="edited">Edited</span>}
+              {editable && <button className="btn sm" onClick={() => { setSaved(false); setDraft(summary); }}>Edit…</button>}
+            </>
+          )}
+        </div>
+        {marker && (
+          <div className="line"><span className="marker selectable">{marker}</span>
+            <span className="lock" title="ReleaseDock finds an interrupted commit by this line"><LockGlyph />Finds an interrupted commit</span></div>
+        )}
+      </div>
+      {saved && <div className="cmsg-saved"><span className="sym">✓</span>Commit message updated. The preview was rebuilt.</div>}
     </>
   );
 }

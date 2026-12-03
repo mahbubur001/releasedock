@@ -148,6 +148,8 @@ export interface ReleaseRecord {
   /** Seconds since 2001 (Swift `Date`); see `swiftDate`. */
   createdAt: number;
   transitions: { from?: string; to: string; at: number; note?: string }[];
+  /** The summary line as edited on Review (used instead of the template). */
+  commitSummary?: string;
   manifestPath?: string;
   directoryStatus?: { state: "pending" | "live" | "superseded" | "notListed"; listedVersion?: string; checkedAt: number; liveSince?: number };
   githubRelease?: { tag: string; url?: string; assetName?: string; alreadyExisted: boolean; notes: string[]; error?: string };
@@ -215,6 +217,8 @@ export const releases = {
   cancelRunning: (releaseId: string) => invoke<boolean>("cancel_running_release", { releaseId }),
   /** Swift “Inspect Repository”: asks the server whether an interrupted commit landed. */
   recover: (releaseId: string) => invoke<ReleaseRecord>("recover_release", { releaseId }),
+  /** Review: a new summary line for the commit message; the preview is rebuilt. */
+  setCommitSummary: (releaseId: string, summary: string) => invoke<ReleaseRecord>("set_commit_summary", { releaseId, summary }),
   /** Only for a release verified as not committed. */
   abandon: (releaseId: string) => invoke<ReleaseRecord>("abandon_release", { releaseId }),
   storeCredentials: (productId: string, username: string, password: string) =>

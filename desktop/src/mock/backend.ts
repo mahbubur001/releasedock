@@ -243,6 +243,15 @@ const handlers: Record<string, Handler> = {
     emit("pipeline-event", { releaseId: id, state: "completed", message: `Verified; revision ${REV + 120}`, at: Date.now() });
     return r;
   },
+  set_commit_summary: async (a) => {
+    await wait(900);
+    const r = releases.find((x) => x.id === a.releaseId)!;
+    const summary = String(a.summary).trim();
+    if (!summary) throw { message: "Enter a summary. The commit message can't be empty.", needsCredentials: false };
+    const preview = r.preview as Record<string, unknown>;
+    Object.assign(r, { commitSummary: summary, preview: { ...preview, commitMessage: `${summary}\n\nReleaseDock-Release-ID: ${r.id}` } });
+    return { ...r };
+  },
   cancel_release: (a) => { const r = releases.find((x) => x.id === a.releaseId)!; Object.assign(r, { state: "cancelled" }); return r; },
   cancel_running_release: () => true,
   refresh_directory_status: (a) => releases.find((x) => x.id === a.releaseId),

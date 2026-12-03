@@ -397,6 +397,12 @@ pub async fn recover_release(state: State<'_, AppState>, release_id: String) -> 
     Ok(pipeline(&state)?.recover(id(&release_id)?).await?)
 }
 
+/// Replaces the commit summary on Review and rebuilds the preview (design-preview/commit-message-review.html).
+#[tauri::command]
+pub async fn set_commit_summary(state: State<'_, AppState>, release_id: String, summary: String) -> Result<ReleaseRecord> {
+    Ok(pipeline(&state)?.set_commit_summary(id(&release_id)?, &summary).await?)
+}
+
 /// Swift History “Abandon”: only for a release whose repository inspection proved the commit
 /// did not land (`verified_not_committed`); the pipeline enforces that.
 #[tauri::command]
