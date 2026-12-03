@@ -1,0 +1,640 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReleaseDock — Edit a File</title>
+<link rel="stylesheet" href="../desktop/src/styles/app.css">
+<link rel="stylesheet" href="../desktop/src/styles/extra.css">
+<link rel="stylesheet" href="../desktop/src/styles/product-v3.css">
+<style>
+  body { background: var(--content); color: var(--label); padding: 28px 24px 80px; overflow: auto; user-select: text; -webkit-user-select: text; }
+  .pv { max-width: 980px; margin: 0 auto 52px; }
+  .pv > h1 { font-size: 13px; font-weight: 600; color: var(--label-2); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; }
+  .pv > p.lead { color: var(--label-2); font-size: 12.5px; margin-bottom: 16px; max-width: 760px; line-height: 1.55; }
+  .pv h2 { font-size: 12px; font-weight: 600; color: var(--label-2); margin: 22px 2px 8px; }
+  .cap { font-size: 11px; color: var(--label-2); margin: 8px 2px 0; line-height: 1.45; }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .mono { font-family: "SF Mono", ui-monospace, Menlo, monospace; }
+
+  /* ---------- Edit a file (proposed) ---------- */
+  .qe { border-radius: 12px; background: var(--card); box-shadow: var(--card-ring); overflow: hidden; display: flex; flex-direction: column; }
+  .qe-bar { display: flex; align-items: center; gap: 10px; padding: 9px 12px 9px 14px; border-bottom: .5px solid var(--separator); background: var(--group); }
+  .qe-path { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 12px; color: var(--label-2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .qe-path b { color: var(--label); font-weight: 600; }
+  .qe-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--blue); flex: none; }
+  .qe-bar .acts { margin-left: auto; display: flex; gap: 6px; flex: none; }
+
+  /* Signature: the reach line — says, before you type, where a commit of this file lands. */
+  .reach { display: flex; align-items: center; gap: 8px; padding: 7px 14px; font-size: 11.5px; color: var(--label-2); border-bottom: .5px solid var(--separator); }
+  .reach .lane { display: inline-flex; align-items: center; gap: 6px; }
+  .reach .node { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--fill); color: var(--label); }
+  .reach .node.live { background: color-mix(in srgb, var(--green) 16%, transparent); color: var(--green); }
+  .reach .node.risk { background: color-mix(in srgb, var(--red) 14%, transparent); color: var(--red); }
+  .reach .to { color: var(--label-3); }
+  .reach .sep { width: 1px; height: 12px; background: var(--separator); margin: 0 4px; }
+
+  /* Editor: highlighted text under a transparent textarea; the gutter marks changed lines as you type. */
+  .ed { position: relative; display: grid; grid-template-columns: 46px 1fr; font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 12px; line-height: 19px; background: var(--card); max-height: 360px; overflow: auto; }
+  .ed .gut { padding: 10px 0; text-align: right; color: var(--label-3); user-select: none; -webkit-user-select: none; background: var(--group); border-right: .5px solid var(--separator); }
+  .ed .gut div { position: relative; padding-right: 9px; height: 19px; }
+  .ed .gut div.mod::after, .ed .gut div.add::after { content: ""; position: absolute; right: -1px; top: 2px; bottom: 2px; width: 3px; border-radius: 2px; background: var(--blue); }
+  .ed .gut div.add::after { background: var(--green); }
+  .ed .gut div.del::before { content: ""; position: absolute; right: -4px; bottom: -4px; border: 4px solid transparent; border-left-color: var(--red); }
+  .ed .gut div.cur { color: var(--label); }
+  .ed .code { position: relative; }
+  .ed pre, .ed textarea { margin: 0; padding: 10px 14px; font: inherit; line-height: inherit; white-space: pre; tab-size: 4; }
+  .ed pre { pointer-events: none; color: var(--label); }
+  .ed textarea { position: absolute; inset: 0; width: 100%; height: 100%; resize: none; border: 0; outline: none; background: transparent; color: transparent; caret-color: var(--blue); overflow: hidden; }
+  .ed textarea::selection { background: color-mix(in srgb, var(--blue) 30%, transparent); color: transparent; }
+  .ed .ln-mod { background: color-mix(in srgb, var(--blue) 7%, transparent); display: inline-block; min-width: 100%; }
+  .qe .hl-c { color: var(--label-2); font-style: italic; } .qe .hl-s { color: #c4422b; } .qe .hl-n { color: #1c62c9; } .qe .hl-k { color: #9b2393; font-weight: 600; } .qe .hl-v { color: #3e7d8c; } .qe .hl-h { font-weight: 700; }
+  @media (prefers-color-scheme: dark) { .qe .hl-s { color: #fc6a5d; } .qe .hl-n { color: #d0bf69; } .qe .hl-k { color: #fc5fa3; } .qe .hl-v { color: #67b7a4; } }
+
+  .qe-status { display: flex; align-items: center; gap: 14px; padding: 6px 14px; border-top: .5px solid var(--separator); background: var(--group); font-size: 11px; color: var(--label-2); font-variant-numeric: tabular-nums; }
+  .qe-status .chg { color: var(--blue); font-weight: 600; }
+  .qe-status .right { margin-left: auto; display: flex; gap: 14px; }
+
+
+  /* CodeMirror host, in the app's colours */
+  .cm-host .cm-editor { font-size: 12px; max-height: 380px; background: var(--card); color: var(--label); }
+  .cm-host .cm-editor.cm-focused { outline: none; }
+  .cm-host .cm-scroller { font-family: "SF Mono", ui-monospace, Menlo, monospace; line-height: 19px; }
+  .cm-host .cm-gutters { background: var(--group); border-right: .5px solid var(--separator); color: var(--label-3); }
+  .cm-host .cm-activeLine { background: color-mix(in srgb, var(--blue) 6%, transparent); }
+  .cm-host .cm-activeLineGutter { background: transparent; color: var(--label); }
+  .cm-host .cm-cursor { border-left-color: var(--blue); border-left-width: 2px; }
+  .cm-host .cm-selectionBackground, .cm-host .cm-focused .cm-selectionBackground { background: color-mix(in srgb, var(--blue) 28%, transparent) !important; }
+  .cm-host .cm-matchingBracket { background: color-mix(in srgb, var(--green) 22%, transparent); outline: none; }
+  .cm-host .cm-searchMatch { background: color-mix(in srgb, var(--yellow) 40%, transparent); }
+  .cm-host .cm-panels { background: var(--group); color: var(--label); border-color: var(--separator); }
+  .cm-host .cm-panel.cm-search input, .cm-host .cm-panel.cm-search button { font: 12px -apple-system, system-ui; }
+  .cm-host .cm-foldGutter span { color: var(--label-3); }
+  .cm-host .chg-gutter { width: 5px; }
+  .cm-host .chg-gutter .cm-gutterElement { position: relative; }
+  .cm-host .chg-mod, .cm-host .chg-add { position: absolute; left: 1px; top: 2px; bottom: 2px; width: 3px; border-radius: 2px; background: var(--blue); }
+  .cm-host .chg-add { background: var(--green); }
+  .cm-host .chg-del { position: absolute; left: 0; bottom: -4px; border: 4px solid transparent; border-left-color: var(--red); }
+  .cm-host .cm-lintRange-error { background-image: none; text-decoration: underline wavy var(--red); text-underline-offset: 3px; }
+  .cm-host .cm-lintRange-warning { background-image: none; text-decoration: underline wavy var(--orange); text-underline-offset: 3px; }
+  .cm-tooltip { background: var(--card) !important; color: var(--label); border: 0 !important; box-shadow: var(--card-ring), 0 6px 20px rgba(0,0,0,.2); border-radius: 7px; font: 12px -apple-system, system-ui; }
+  .qe .hl-t { color: #703daa; } .qe .hl-f { color: #326d74; } .qe .hl-l { color: var(--blue); text-decoration: underline; }
+  @media (prefers-color-scheme: dark) { .qe .hl-t { color: #d0a8ff; } .qe .hl-f { color: #67b7a4; } }
+  .lint { border-top: .5px solid var(--separator); padding: 6px 14px; font-size: 11.5px; display: grid; gap: 3px; background: var(--card); }
+  .lint .error span { color: var(--red); } .lint .warning span { color: var(--orange); }
+  .ftabs { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; }
+  .ftab { border: 0; padding: 3px 9px; border-radius: 999px; background: var(--fill); box-shadow: inset 0 0 0 .5px var(--separator); font: 11.5px "SF Mono", ui-monospace, Menlo, monospace; color: var(--label-2); }
+  .ftab:hover { background: var(--fill-2); color: var(--label); }
+  .ftab[aria-selected="true"] { background: var(--blue); color: #fff; box-shadow: none; }
+  .ftab:focus-visible, .btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .btn.on { background: color-mix(in srgb, var(--blue) 18%, var(--control)); }
+  .feat { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .feat div { background: var(--card); box-shadow: var(--card-ring); border-radius: 10px; padding: 11px 13px; font-size: 12px; line-height: 1.5; }
+  .feat b { display: block; font-size: 12.5px; margin-bottom: 2px; }
+  .feat span { color: var(--label-2); }
+  @media (max-width: 760px) { .feat { grid-template-columns: 1fr; } }
+
+  /* Review & Commit sheet */
+  .rv { width: 620px; max-width: 100%; margin: 0 auto; background: var(--card); border-radius: 14px; box-shadow: var(--window-shadow); overflow: hidden; }
+  .rv-head { padding: 16px 18px 10px; }
+  .rv-head h3 { font-size: 15px; }
+  .rv-head p { font-size: 12px; color: var(--label-2); margin-top: 2px; }
+  .rv-body { padding: 0 18px 14px; }
+  .rv .diff { margin-top: 0; max-height: 220px; overflow: auto; white-space: normal; }
+  .rv label.f { display: block; font-size: 11.5px; font-weight: 600; color: var(--label-2); margin: 14px 2px 6px; }
+  .rv .field { width: 100%; }
+  .checks { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; font-size: 12px; color: var(--label-2); }
+  .checks span::before { content: "✓"; color: var(--green); font-weight: 700; margin-right: 5px; }
+  .checks span.no::before { content: "!"; color: var(--orange); }
+  .rv-foot { display: flex; align-items: center; gap: 8px; padding: 12px 18px; border-top: .5px solid var(--separator); }
+  .rv-foot .note { font-size: 11.5px; color: var(--label-2); margin-right: auto; line-height: 1.4; }
+  .rv-foot .btn { flex: none; white-space: nowrap; }
+
+  /* The operation card from design-preview/menu-action-progress.html */
+  .op { position: relative; display: grid; grid-template-columns: 28px 1fr auto; gap: 2px 12px; align-items: center; padding: 13px 14px 12px; border-radius: 10px; background: var(--card); box-shadow: var(--card-ring); overflow: hidden; }
+  .op::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 2px; background: var(--fill-2); }
+  .op.running::after { content: ""; position: absolute; top: 0; left: 0; height: 2px; width: 34%; background: linear-gradient(90deg, transparent, var(--blue) 40%, var(--blue) 60%, transparent); animation: op-sweep 1.4s var(--ease-out) infinite; }
+  .op.done::before { background: var(--green); }
+  @keyframes op-sweep { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+  .op .glyph { grid-row: span 2; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: var(--fill); color: var(--label-2); }
+  .op.done .glyph { background: color-mix(in srgb, var(--green) 16%, transparent); color: var(--green); font-weight: 700; }
+  .op .t { font-weight: 600; font-size: 13px; }
+  .op .cmd { grid-column: 2; font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 11px; color: var(--label-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .op .cmd b { color: var(--label); font-weight: 500; }
+  .op .side { grid-row: 1 / span 2; grid-column: 3; display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--label-2); font-variant-numeric: tabular-nums; }
+  .op .detail { grid-column: 2 / span 2; font-size: 12px; color: var(--label-2); margin-top: 6px; line-height: 1.45; }
+  .spinner.fixed { display: inline-block; vertical-align: -2px; flex: none; }
+
+  /* Entry points */
+  .detail-mock { background: var(--group); border-radius: 12px; padding: 14px 16px; box-shadow: inset 0 0 0 .5px var(--separator); }
+  .detail-mock .row { display: flex; align-items: center; gap: 8px; }
+  .detail-mock .row .acts { margin-left: auto; display: flex; gap: 6px; }
+  .menu-mock { width: 230px; padding: 5px; border-radius: 9px; background: var(--card); box-shadow: var(--card-ring), 0 10px 30px rgba(0,0,0,.25); font-size: 13px; }
+  .menu-mock div { padding: 4px 10px; border-radius: 5px; display: flex; }
+  .menu-mock div.sel { background: var(--blue); color: #fff; }
+  .menu-mock div span { margin-left: auto; opacity: .6; font-size: 12px; }
+  .menu-mock hr { border: 0; border-top: .5px solid var(--separator); margin: 4px 6px; }
+
+  @media (prefers-reduced-motion: reduce) { .op.running::after { animation: none; width: 100%; opacity: .35; } }
+  @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<section class="pv">
+  <h1>Edit a file</h1>
+  <p class="lead">Fix a file in trunk and commit it to WordPress.org in one short flow: <b>Edit</b> → <b>Review &amp; Commit</b> → done. It is for small fixes — a typo in readme.txt, a “Tested up to” bump, one wrong line of PHP — when a full release would be too much. It uses the same rules as Commit to Trunk: only files in trunk, never while the Stable tag is trunk (a commit would release it), and only the file you edited is committed, even when trunk has other local changes.</p>
+  <p class="lead">The line under the file name is the one new idea: before you type, it says where a commit of this file lands and what sites get, so a small fix can't become an accidental release.</p>
+</section>
+
+<!-- ============================================================ 1 Entry points -->
+<section class="pv">
+  <h1>1 · Where it starts</h1>
+  <div class="grid2">
+    <div>
+      <div class="detail-mock pv3">
+        <div class="row"><span class="mono" style="font-size:12px"><b>trunk/readme.txt</b></span><span class="acts"><button class="btn sm">Show in Finder</button><button class="btn sm blue">Edit</button></span></div>
+        <p class="muted" style="margin-top:10px;font-size:12px">No local changes.</p>
+      </div>
+      <p class="cap">Files tab, the selected file's detail pane: an <b>Edit</b> button beside Show in Finder. Shown for text files in trunk.</p>
+    </div>
+    <div>
+      <div class="menu-mock">
+        <div class="sel">Edit<span>⌘E</span></div>
+        <div>Show Changes</div>
+        <hr>
+        <div>Show in Finder</div>
+        <div>Copy Path</div>
+      </div>
+      <p class="cap">Right-click a file in the Files list, or press ⌘E with it selected.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 2 Editor -->
+<section class="pv">
+  <h1>2 · Editing — every file type, try it</h1>
+  <p class="lead">The editor is CodeMirror 6, the engine behind many code editors. It picks the language from the file name and colours it in the app's own palette, in light and dark. Pick a file below and type: the margin marks changed lines (blue), added lines (green) and removed lines (red notch) against the working copy's last committed version. ⌘S saves to the working copy; nothing reaches WordPress.org until you commit.</p>
+  <div class="ftabs" id="ftabs" role="tablist" aria-label="Sample files"></div>
+  <div class="qe">
+    <div class="qe-bar">
+      <span class="qe-dot" id="dirty" hidden></span>
+      <span class="qe-path" id="path">advanced-news-ticker / <b>trunk/readme.txt</b></span>
+      <span class="acts"><button class="btn sm" id="wrap" title="Wrap long lines (⌥Z)">Wrap</button><button class="btn sm" id="discard" disabled>Discard Changes</button><button class="btn sm">Close</button><button class="btn sm blue" id="review" disabled>Review &amp; Commit…</button></span>
+    </div>
+    <div class="reach" id="reach"></div>
+    <div class="cm-host" id="host"></div>
+    <div class="lint" id="lint" hidden></div>
+    <div class="qe-status"><span id="chg">No changes</span><span class="right"><span id="lang">readme.txt</span><span id="indent">Tabs</span><span>UTF-8 · LF</span><span id="pos">Ln 1, Col 1</span></span></div>
+  </div>
+  <p class="cap" id="loading">Loading the editor from esm.sh… (the preview needs an internet connection; the app bundles it.)</p>
+
+  <h2>What the editor does</h2>
+  <div class="feat">
+    <div><b>Colours for every file in a plugin</b><span>PHP, JavaScript and TypeScript (and JSX), CSS, SCSS, Less, HTML, JSON, Markdown, XML and SVG, YAML, SQL, shell scripts, .htaccess and ini files, plus two made for WordPress: <span class="mono">readme.txt</span> (headers, sections, changelog) and translation templates <span class="mono">.pot</span>/<span class="mono">.po</span>. Anything else opens as plain text.</span></div>
+    <div><b>Changes in the margin</b><span>Blue, green and red marks against the last committed version, counted in the status bar, as you type.</span></div>
+    <div><b>Find and replace</b><span>⌘F, ⌥⌘F, with match case, whole word and regular expressions. ⌘G next, ⌘L go to line.</span></div>
+    <div><b>Writing help</b><span>Brackets and quotes close themselves and matching brackets light up; Return keeps the indentation; ⌘/ comments lines; ⌥-click adds cursors; code blocks fold.</span></div>
+    <div><b>Keeps the file's style</b><span>Tabs or spaces as the file already uses (WordPress code uses tabs), its line endings (LF or CRLF), its encoding and whether it ends with a newline.</span></div>
+    <div><b>Problems while you type</b><span>JSON that doesn't parse, a readme.txt without “Stable tag”, a translation string with a missing <span class="mono">msgstr</span> — underlined in place and listed under the editor. PHP is syntax-checked with <span class="mono">php -l</span> before the commit, when PHP is installed.</span></div>
+    <div><b>Read-only when editing would be wrong</b><span>Minified files (<span class="mono">.min.js</span>, <span class="mono">.min.css</span>) and Composer's <span class="mono">vendor/</span> point you to the source; images and files over 1 MB open in Finder instead.</span></div>
+    <div><b>Wrap for prose</b><span>readme.txt and Markdown wrap long lines by default; code doesn't. Wrap toggles it.</span></div>
+  </div>
+</section>
+
+<!-- ============================================================ 3 Review -->
+<section class="pv">
+  <h1>3 · Review &amp; Commit</h1>
+  <p class="lead">The sheet shows exactly what will be committed — the diff of this one file — and runs the checks that fit it: PHP files are syntax-checked (<span class="mono">php -l</span>), readme.txt is parsed for its Stable tag and headers. The message is filled in from the file name and can be changed.</p>
+  <div class="rv">
+    <div class="rv-head"><h3>Commit trunk/readme.txt</h3><p>News Ticker for Elementor · plugins.svn.wordpress.org</p></div>
+    <div class="rv-body">
+      <div class="pv3"><div class="diff">
+        <div class="fh"><b>trunk/readme.txt</b><span class="muted" style="margin-left:auto">1 changed, 1 added</span></div>
+        <div class="hk">@@ -4,7 +4,7 @@</div>
+        <div class="l"><span>4</span><span>4</span><code>Tags: elementor, news ticker, breaking news</code></div>
+        <div class="l"><span>5</span><span>5</span><code>Requires at least: 5.9</code></div>
+        <div class="l del"><span>6</span><span></span><code>Tested up to: 7.0</code></div>
+        <div class="l add"><span></span><span>6</span><code>Tested up to: 7.1</code></div>
+        <div class="l"><span>7</span><span>7</span><code>Stable tag: 1.0.5</code></div>
+        <div class="hk">@@ -58,6 +58,7 @@</div>
+        <div class="l"><span>58</span><span>58</span><code>= 1.0.5 =</code></div>
+        <div class="l add"><span></span><span>59</span><code>* Fixed: Typo in the settings label.</code></div>
+      </div></div>
+      <div class="checks"><span>readme.txt parses</span><span>Stable tag stays 1.0.5</span><span>Only this file is committed (trunk has 2 other local changes)</span></div>
+      <label class="f" for="msg">Commit message</label>
+      <input id="msg" class="field" value="Update readme.txt: Tested up to 7.1">
+    </div>
+    <div class="rv-foot"><span class="note">Sites keep getting 1.0.5. To ship this to sites, release a new version.</span><button class="btn">Back to Editing</button><button class="btn blue">Commit to Trunk</button></div>
+  </div>
+</section>
+
+<!-- ============================================================ 4 Commit -->
+<section class="pv">
+  <h1>4 · Committing and done</h1>
+  <p class="lead">The commit runs in the operation card at the top of the Files tab. When it lands, the card says the revision and offers the next step when there is one.</p>
+  <div class="grid2">
+    <div>
+      <div class="op running">
+        <span class="glyph"><span class="spinner fixed"></span></span>
+        <span class="t">Committing trunk/readme.txt</span>
+        <span class="side">0:02</span>
+        <span class="cmd"><b>svn commit</b> trunk/readme.txt</span>
+      </div>
+      <p class="cap">Committing. Cancel is locked once svn sends the commit, as in New Release.</p>
+    </div>
+    <div>
+      <div class="op done">
+        <span class="glyph">✓</span>
+        <span class="t">Committed r3841702 to trunk</span>
+        <span class="side"><button class="btn sm">Release as New Version…</button><button class="btn sm">Done</button></span>
+        <span class="cmd">Update readme.txt: Tested up to 7.1</span>
+        <span class="detail">Sites keep getting 1.0.5 until you release a new version.</span>
+      </div>
+      <p class="cap">Done. Release as New Version opens New Release with the development folder or trunk.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 5 When it can't -->
+<section class="pv">
+  <h1>5 · When editing is off</h1>
+  <p class="lead">The editor still opens, read-only, with the reason in the reach line — so you see the file and know why you can't change it here.</p>
+  <div class="grid2">
+    <div>
+      <div class="qe">
+        <div class="qe-bar"><span class="qe-path">advanced-news-ticker / <b>trunk/app/Init.php</b></span><span class="acts"><button class="btn sm">Close</button><button class="btn sm blue">New Release…</button></span></div>
+        <div class="reach"><span class="lane"><span class="node">trunk</span><span class="to">→</span><span class="node risk">sites</span></span><span class="sep"></span><span>The Stable tag is trunk: a commit here would release it.</span></div>
+        <div class="ed" style="max-height:110px"><div class="gut"><div>1</div><div>2</div><div>3</div><div>4</div></div><div class="code"><pre><span class="hl-k">&lt;?php</span>
+<span class="hl-k">namespace</span> RT\NewsTicker;
+
+<span class="hl-k">final class</span> Init {</pre></div></div>
+      </div>
+      <p class="cap">Stable tag is trunk. New Release is the way to change it.</p>
+    </div>
+    <div>
+      <div class="qe">
+        <div class="qe-bar"><span class="qe-path">advanced-news-ticker / <b>tags/1.0.5/readme.txt</b></span><span class="acts"><button class="btn sm">Close</button><button class="btn sm blue">Update Readme &amp; Assets…</button></span></div>
+        <div class="reach"><span class="lane"><span class="node live">1.0.5</span></span><span class="sep"></span><span>Released versions don't change. To fix the live readme, use Update Readme &amp; Assets.</span></div>
+        <div class="ed" style="max-height:110px"><div class="gut"><div>1</div><div>2</div><div>3</div><div>4</div></div><div class="code"><pre><span class="hl-h">=== News Ticker for Elementor ===</span>
+<span class="hl-k">Contributors:</span> devofwp, habibjh
+<span class="hl-k">Tags:</span> elementor, news ticker
+<span class="hl-k">Stable tag:</span> 1.0.5</pre></div></div>
+      </div>
+      <p class="cap">A file in a tag: read-only, pointing to the flow made for it.</p>
+    </div>
+    <div>
+      <div class="detail-mock pv3"><div class="banner orange"><span><b>trunk/app/Init.php has a conflict.</b> Resolve it before editing.</span><button class="btn sm">Resolve…</button></div></div>
+      <p class="cap">Conflicted file.</p>
+    </div>
+    <div>
+      <div class="detail-mock pv3"><div class="banner blue"><span><b>assets/banner-1544x500.png</b> isn't a text file, so it can't be edited here. Show in Finder opens it.</span></div></div>
+      <p class="cap">Images, archives and files over 1 MB.</p>
+    </div>
+  </div>
+  <h2>Leaving with unsaved changes</h2>
+  <div class="card sheet" style="width:420px;margin:0 auto">
+    <h3>Save changes to trunk/readme.txt?</h3>
+    <p class="muted">They are saved to the working copy only. Nothing is committed.</p>
+    <div class="actions"><button class="btn">Discard</button><button class="btn">Cancel</button><button class="btn blue">Save</button></div>
+  </div>
+</section>
+
+<script type="module">
+import { EditorView, basicSetup } from "https://esm.sh/codemirror@6";
+import { EditorState, Compartment, StateField, RangeSet } from "https://esm.sh/@codemirror/state@6";
+import { keymap, gutter, GutterMarker, Decoration } from "https://esm.sh/@codemirror/view@6";
+import { LanguageDescription, StreamLanguage, HighlightStyle, syntaxHighlighting, LanguageSupport, indentUnit } from "https://esm.sh/@codemirror/language@6";
+import { languages } from "https://esm.sh/@codemirror/language-data@6";
+import { indentWithTab } from "https://esm.sh/@codemirror/commands@6";
+import { linter, lintGutter, forEachDiagnostic } from "https://esm.sh/@codemirror/lint@6";
+import { tags as t } from "https://esm.sh/@lezer/highlight@1";
+
+// ---- Sample files from a WordPress plugin ----
+const FILES = [
+  { name: "trunk/readme.txt", text: `=== News Ticker for Elementor ===
+Contributors: devofwp, habibjh
+Tags: elementor, news ticker, breaking news
+Requires at least: 5.9
+Tested up to: 7.0
+Stable tag: 1.0.5
+Requires PHP: 7.4
+License: GPLv2 or later
+
+A news ticker widget for Elementor: show headlines, breaking news and posts in a scrolling bar.
+
+== Installation ==
+
+1. Upload the plugin and activate it.
+2. Add the **News Ticker** widget in Elementor.
+
+== Changelog ==
+
+= 1.0.5 =
+* Fixed: Improved search security.
+* Added: Keyboard and screen reader support.
+` },
+  { name: "trunk/app/Init.php", text: `<?php
+/**
+ * Boots the plugin.
+ */
+namespace RT\\NewsTicker;
+
+defined( 'ABSPATH' ) || exit;
+
+final class Init {
+	const VERSION = '1.0.5';
+
+	public static function boot(): void {
+		add_action( 'elementor/widgets/register', [ __CLASS__, 'widgets' ] );
+		load_plugin_textdomain( 'advanced-news-ticker', false, dirname( plugin_basename( __FILE__ ) ) . '/languages' );
+	}
+
+	public static function widgets( $manager ) {
+		$manager->register( new Elementor\\Addons\\NewsTicker() );
+	}
+}
+` },
+  { name: "trunk/assets/js/scripts.js", text: `(function ($) {
+	'use strict';
+
+	const SPEED = 40; // pixels per second
+
+	$(window).on('elementor/frontend/init', () => {
+		elementorFrontend.hooks.addAction('frontend/element_ready/rt-news-ticker.default', ($scope) => {
+			const track = $scope.find('.rt-ticker__track');
+			const width = track[0].scrollWidth;
+			track.css('animation-duration', \`\${width / SPEED}s\`);
+		});
+	});
+})(jQuery);
+` },
+  { name: "trunk/assets/css/style.css", text: `/* News Ticker */
+.rt-ticker {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	overflow: hidden;
+	--rt-ticker-speed: 40s;
+}
+
+.rt-ticker__track {
+	animation: rt-scroll var(--rt-ticker-speed) linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.rt-ticker__track { animation: none; }
+}
+` },
+  { name: "trunk/composer.json", text: `{
+	"name": "radiustheme/advanced-news-ticker",
+	"type": "wordpress-plugin",
+	"require": {
+		"php": ">=7.4"
+	},
+	"autoload": {
+		"psr-4": { "RT\\\\NewsTicker\\\\": "app/" }
+	}
+}
+` },
+  { name: "trunk/languages/advanced-news-ticker.pot", text: `# Copyright (C) 2026 RadiusTheme
+msgid ""
+msgstr ""
+"Project-Id-Version: News Ticker for Elementor 1.0.5\\n"
+"Content-Type: text/plain; charset=UTF-8\\n"
+
+#: app/Elementor/Addons/NewsTicker.php:42
+msgid "Breaking News"
+msgstr ""
+
+#: app/Elementor/Addons/NewsTicker.php:57
+#, php-format
+msgid "%d posts"
+msgstr ""
+` },
+  { name: "trunk/templates/ticker.html", text: `<div class="rt-ticker" role="marquee" aria-live="off">
+	<span class="rt-ticker__label">Breaking News</span>
+	<ul class="rt-ticker__track">
+		<li><a href="#">Headline one</a></li>
+	</ul>
+</div>
+` },
+  { name: "trunk/CHANGELOG.md", text: `# Changelog
+
+## 1.0.5
+- **Fixed:** Improved search security.
+- Added keyboard support. See \`scripts.js\`.
+` },
+  { name: "trunk/.github/workflows/build.yml", text: `name: Build
+on: [push]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci && npm run build
+` },
+  { name: "trunk/assets/images/icon.svg", text: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+	<path d="M4 6h16M4 12h10" stroke="currentColor" stroke-width="2"/>
+</svg>
+` },
+  { name: "trunk/bin/build.sh", text: `#!/usr/bin/env bash
+set -euo pipefail
+# Build a clean copy for WordPress.org
+rsync -a --exclude-from=.distignore ./ "build/\${SLUG:-advanced-news-ticker}/"
+` },
+  { name: "trunk/install.sql", text: `-- Demo data
+CREATE TABLE IF NOT EXISTS wp_rt_ticker (
+	id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+	title VARCHAR(190) NOT NULL
+);
+` },
+  { name: "trunk/.htaccess", text: `# Deny direct access to PHP files in this folder
+<Files *.php>
+	Require all denied
+</Files>
+` },
+  { name: "trunk/assets/js/scripts.min.js", readonly: "Minified file: edit trunk/assets/js/scripts.js and rebuild.", text: `!function(t){"use strict";t(window).on("elementor/frontend/init",()=>{elementorFrontend.hooks.addAction("frontend/element_ready/rt-news-ticker.default",e=>{const n=e.find(".rt-ticker__track");n.css("animation-duration",n[0].scrollWidth/40+"s")})})}(jQuery);
+` },
+  { name: "trunk/vendor/autoload.php", readonly: "Managed by Composer: run composer install instead of editing vendor/.", text: `<?php
+// autoload.php @generated by Composer
+require_once __DIR__ . '/composer/autoload_real.php';
+return ComposerAutoloaderInit::getLoader();
+` },
+  { name: "trunk/license.txt", text: `GNU GENERAL PUBLIC LICENSE
+Version 2, June 1991
+` },
+];
+
+// ---- WordPress readme.txt and gettext (.pot/.po) grammars ----
+const readmeParser = {
+  name: "readme",
+  startState: () => ({ header: true }),
+  token(stream, state) {
+    if (stream.sol()) {
+      if (stream.match(/^\s*$/)) { state.header = false; return null; }
+      if (stream.match(/^===.*===\s*$/)) return "heading1";
+      if (stream.match(/^==.*==\s*$/)) { state.header = false; return "heading2"; }
+      if (stream.match(/^=.*=\s*$/)) return "heading3";
+      if (state.header && stream.match(/^[A-Z][A-Za-z ]+:/)) return "propertyName";
+      if (stream.match(/^\s*(\*|\d+\.)\s/)) return "list";
+    }
+    if (stream.match(/\*\*[^*]+\*\*/)) return "strong";
+    if (stream.match(/`[^`]+`/)) return "monospace";
+    if (stream.match(/https?:\/\/\S+/)) return "link";
+    if (stream.match(/\d+(\.\d+)+/)) return "number";
+    stream.next(); return null;
+  },
+  tokenTable: { heading1: t.heading1, heading2: t.heading2, heading3: t.heading3, list: t.list, strong: t.strong, monospace: t.monospace, link: t.link },
+};
+const gettextParser = {
+  name: "gettext",
+  token(stream) {
+    if (stream.sol() && stream.match(/^#.*/)) return "comment";
+    if (stream.match(/^(msgid_plural|msgid|msgstr|msgctxt)(\[\d+\])?/)) return "keyword";
+    if (stream.match(/"(?:[^"\\]|\\.)*"/)) return "string";
+    stream.next(); return null;
+  },
+};
+const custom = (name) => {
+  const base = name.split("/").pop().toLowerCase();
+  if (base === "readme.txt") return { label: "readme.txt", support: new LanguageSupport(StreamLanguage.define(readmeParser)) };
+  if (/\.(pot|po)$/.test(base)) return { label: "Gettext (.pot)", support: new LanguageSupport(StreamLanguage.define(gettextParser)) };
+  if (base === ".htaccess") return { alias: "x.properties", label: ".htaccess" };
+  return null;
+};
+
+// ---- The app's palette (same colours as the review diff) ----
+const style = HighlightStyle.define([
+  { tag: [t.keyword, t.modifier, t.operatorKeyword, t.controlKeyword, t.definitionKeyword], class: "hl-k" },
+  { tag: [t.string, t.special(t.string), t.regexp, t.attributeValue], class: "hl-s" },
+  { tag: [t.number, t.bool, t.null, t.atom], class: "hl-n" },
+  { tag: [t.comment, t.lineComment, t.blockComment, t.docComment, t.meta], class: "hl-c" },
+  { tag: [t.variableName, t.propertyName, t.attributeName, t.labelName], class: "hl-v" },
+  { tag: [t.typeName, t.className, t.namespace, t.tagName], class: "hl-t" },
+  { tag: [t.function(t.variableName), t.function(t.propertyName)], class: "hl-f" },
+  { tag: [t.heading, t.heading1, t.heading2, t.heading3, t.strong], class: "hl-h" },
+  { tag: [t.link, t.url], class: "hl-l" },
+  { tag: [t.list, t.monospace], class: "hl-v" },
+]);
+
+// ---- Changed-line margin against the original text ----
+class Mark extends GutterMarker { constructor(kind) { super(); this.kind = kind; } toDOM() { const d = document.createElement("div"); d.className = "chg-" + this.kind; return d; } }
+const marks = { mod: new Mark("mod"), add: new Mark("add"), del: new Mark("del") };
+function diffLines(a, b) {
+  const n = a.length, m = b.length, dp = Array.from({ length: n + 1 }, () => new Int32Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  const out = new Array(m).fill(""); let i = 0, j = 0, c = 0, ad = 0, rm = 0;
+  while (i < n || j < m) {
+    if (i < n && j < m && a[i] === b[j]) { i++; j++; continue; }
+    let dels = 0; const adds = [];
+    while (i < n && (j >= m || dp[i + 1][j] >= dp[i][j + 1]) && !(j < m && a[i] === b[j])) { i++; dels++; }
+    while (j < m && (i >= n || dp[i][j + 1] > dp[i + 1][j])) { adds.push(j); j++; }
+    const pair = Math.min(dels, adds.length);
+    adds.forEach((k, x) => (out[k] = x < pair ? "mod" : "add"));
+    c += pair; ad += adds.length - pair; rm += dels - pair;
+    if (dels > pair) { const at = Math.max(0, j - 1); out[at] = out[at] || "del"; }
+    if (!dels && !adds.length) { i++; j++; }
+  }
+  return { out, c, ad, rm };
+}
+let original = "";
+const changes = StateField.define({
+  create: (s) => diffLines(original.split("\n"), s.doc.toString().split("\n")),
+  update: (v, tr) => (tr.docChanged ? diffLines(original.split("\n"), tr.state.doc.toString().split("\n")) : v),
+});
+const changeGutter = gutter({
+  class: "chg-gutter",
+  markers: (view) => {
+    const { out } = view.state.field(changes), ranges = [];
+    out.forEach((k, idx) => { if (k && idx < view.state.doc.lines) ranges.push(marks[k].range(view.state.doc.line(idx + 1).from)); });
+    return RangeSet.of(ranges, true);
+  },
+});
+
+// ---- Problems while typing ----
+const lintFor = (name) => linter((view) => {
+  const text = view.state.doc.toString(), found = [];
+  if (name.endsWith(".json")) {
+    try { JSON.parse(text); } catch (e) {
+      const at = Number((String(e.message).match(/position (\d+)/) || [])[1] ?? 0);
+      found.push({ from: Math.min(at, text.length), to: Math.min(at + 1, text.length), severity: "error", message: "This isn't valid JSON: " + String(e.message).replace(/^JSON\.parse: /, "").replace(/ in JSON at position.*$/, "") + "." });
+    }
+  }
+  if (name.endsWith("readme.txt")) {
+    if (!/^Stable tag:/m.test(text)) found.push({ from: 0, to: Math.min(text.indexOf("\n"), text.length), severity: "error", message: "readme.txt has no “Stable tag:” line. WordPress.org needs it to know which version sites get." });
+    const m = text.match(/^Tested up to:\s*(.*)$/m);
+    if (m && !/^\d+\.\d+(\.\d+)?$/.test(m[1].trim())) { const from = text.indexOf(m[0]); found.push({ from, to: from + m[0].length, severity: "warning", message: "“Tested up to” should be a WordPress version, like 7.1." }); }
+  }
+  if (/\.(pot|po)$/.test(name)) {
+    const re = /^msgid ".+"\n(?!msgid_plural|msgstr)/gm; let x;
+    while ((x = re.exec(text))) found.push({ from: x.index, to: x.index + x[0].length - 1, severity: "warning", message: "This msgid has no msgstr." });
+  }
+  return found;
+});
+
+// ---- Editor ----
+const lang = new Compartment(), ro = new Compartment(), wrap = new Compartment(), lintC = new Compartment();
+const $ = (id) => document.getElementById(id);
+let current = FILES[0], view;
+function status(state) {
+  const { c, ad, rm } = state.field(changes);
+  const parts = [c && `${c} changed`, ad && `${ad} added`, rm && `${rm} removed`].filter(Boolean);
+  const any = parts.length > 0;
+  $("chg").textContent = any ? parts.join(", ") : "No changes"; $("chg").className = any ? "chg" : "";
+  $("dirty").hidden = !any; $("review").disabled = !any || !!current.readonly; $("discard").disabled = !any;
+  const head = state.selection.main.head, line = state.doc.lineAt(head);
+  $("pos").textContent = `Ln ${line.number}, Col ${head - line.from + 1}`;
+  const issues = []; forEachDiagnostic(state, (d) => issues.push(d));
+  $("lint").hidden = issues.length === 0;
+  $("lint").innerHTML = issues.map((d) => `<div class="${d.severity}"><span>${d.severity === "error" ? "●" : "▲"}</span> Line ${state.doc.lineAt(d.from).number}: ${d.message}</div>`).join("");
+}
+async function languageFor(name) {
+  const c = custom(name);
+  if (c?.support) return c;
+  const desc = LanguageDescription.matchFilename(languages, c?.alias ?? name.split("/").pop());
+  if (!desc) return { label: "Plain text", support: [] };
+  return { label: c?.label ?? desc.name, support: await desc.load() };
+}
+let opening = 0;
+async function open(file) {
+  const ticket = ++opening;
+  const { label, support } = await languageFor(file.name);
+  if (ticket !== opening) return; // a later click won
+  current = file; original = file.text;
+  const indentTabs = /^\t/m.test(file.text) || !/^ {2}/m.test(file.text);
+  const prose = /(readme\.txt|\.md|\.txt)$/.test(file.name);
+  const state = EditorState.create({
+    doc: file.text,
+    extensions: [
+      basicSetup, keymap.of([indentWithTab]), changes, changeGutter, lintGutter(),
+      lang.of(support), syntaxHighlighting(style), indentUnit.of(indentTabs ? "\t" : "  "), EditorState.tabSize.of(4),
+      ro.of(EditorState.readOnly.of(!!file.readonly)), wrap.of(prose ? EditorView.lineWrapping : []), lintC.of(lintFor(file.name)),
+      EditorView.updateListener.of((u) => { if (u.docChanged || u.selectionSet || u.transactions.some((tr) => tr.effects.length)) status(u.state); }),
+    ],
+  });
+  if (view) view.setState(state); else view = new EditorView({ state, parent: $("host") });
+  $("path").innerHTML = `advanced-news-ticker / <b>${file.name}</b>`;
+  $("lang").textContent = label; $("indent").textContent = indentTabs ? "Tabs" : "2 spaces";
+  $("wrap").classList.toggle("on", prose);
+  $("reach").innerHTML = file.readonly
+    ? `<span class="lane"><span class="node">read-only</span></span><span class="sep"></span><span>${file.readonly}</span>`
+    : `<span class="lane"><span class="node">trunk</span><span class="to">→ commit</span></span><span class="sep"></span><span class="lane">Sites keep getting <span class="node live">1.0.5</span> (the Stable tag)</span>`;
+  document.querySelectorAll("#ftabs button").forEach((b) => b.setAttribute("aria-selected", b.dataset.name === file.name));
+  status(view.state);
+}
+FILES.forEach((f) => {
+  const b = document.createElement("button");
+  b.className = "ftab"; b.dataset.name = f.name; b.setAttribute("role", "tab");
+  b.textContent = f.name.split("/").pop();
+  b.onclick = () => open(f);
+  $("ftabs").appendChild(b);
+});
+$("discard").onclick = () => view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: original } });
+$("wrap").onclick = () => { const on = !$("wrap").classList.contains("on"); $("wrap").classList.toggle("on", on); view.dispatch({ effects: wrap.reconfigure(on ? EditorView.lineWrapping : []) }); };
+window.previewEditor = () => view; // for scripted checks of this preview
+await open(FILES[0]);
+$("loading").hidden = true;
+</script>
+</body>
+</html>

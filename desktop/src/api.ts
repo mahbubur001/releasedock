@@ -346,6 +346,22 @@ export interface TranscriptEntry {
   failure?: string;
 }
 
+/** A working-copy file in the editor (file_edit.rs). */
+export interface EditableFile {
+  text: string;
+  base?: string | null;
+  crlf: boolean;
+  readOnly?: { kind: "theme" | "tag" | "notTrunk" | "minified" | "vendor" | "stableTrunk" | "conflict"; message: string } | null;
+  stableTag?: string | null;
+}
+
+export const editApi = {
+  read: (productId: string, path: string) => invoke<EditableFile>("read_editable_file", { productId, path }),
+  /** Saves to the working copy only. */
+  write: (productId: string, path: string, text: string) => invoke<void>("write_editable_file", { productId, path, text }),
+  checks: (productId: string, path: string) => invoke<{ state: "ok" | "warning" | "error"; text: string }[]>("edit_checks", { productId, path }),
+};
+
 export const productTabs = {
   activity: (productId: string, limit = 50) => invoke<ActivityEntry[]>("activity", { productId, limit }),
   releasedVersions: (productId: string) => invoke<{ tags: TagRow[]; stableTag?: string }>("released_versions", { productId }),

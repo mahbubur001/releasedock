@@ -1,10 +1,16 @@
 // The product's Files tab (design-preview/product-screen-v3.html): the working copy as a tree or as its changes, with
 // filters, what's new on the server, a diff or image compare for the selected file, readme and asset checks, and the
 // working-copy actions. Actions run through `useWorkingCopy`, so confirmations, backups and conflicts work as before.
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { api, errorText, IncomingChange, needsCredentials, Product, productTabs, screenApi, svnKind, TreeEntry, ValidationResult } from "../../api";
 import { useWorkingCopy } from "../ProductTabs";
 import { WaitingRows } from "../../components/OperationCard";
+import { ContextMenu, ContextMenuRequest } from "../../components/ContextMenu";
+import { ReviewSheet } from "./EditReview";
+
+// The editor (CodeMirror and its languages) loads when a file is first opened for editing.
+const FileEditor = lazy(() => import("./FileEditor"));
 import { DiffView, parseDiff } from "./DiffView";
 import { Blank, Ic, Skel, useAsync } from "./shared";
 
@@ -22,7 +28,13 @@ function kb(bytes?: number | null) {
   return bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-export function FilesTabV3({ product, onChanged, onEdit }: { product: Product; onChanged: () => void; onEdit?: () => void }) {
+export function FilesTabV3({ product, onChanged, onEdit, onNewRelease, onReadmeUpdate }: {
+  product: Product; onChanged: () => void; onEdit?: () => void; onNewRelease?: () => void; onReadmeUpdate?: () => void;
+}) {
+  /** The file open in the editor (design-preview/edit-file.html), and the one under review. */
+  const [editing, setEditing] = useState<string>();
+  const [reviewing, setReviewing] = useState<string>();
+  const [rowMenu, setRowMenu] = useState<ContextMenuRequest>();
   const [incoming, setIncoming] = useState<{ loading?: boolean; changes?: IncomingChange[]; error?: string }>();
   const [chip, setChip] = useState<Chip>("");
   // The product menu's "Show Incoming Changes…" lands here: ask the server and show what it would bring.
@@ -102,6 +114,34 @@ export function FilesTabV3({ product, onChanged, onEdit }: { product: Product; o
   const reveal = (path: string) => api.reveal(`${product.workingCopyPath}/${path}`).catch(() => {});
   const busy = wc.busy;
 
+  /** Commits the edited file to trunk; the operation card shows it running and the revision it got. */
+  async function commitEdited(path: string, message: string) {
+    setReviewing(undefined); setEditing(undefined);
+    const startedAt = Date.now();
+    const stable = health.data?.readmeFacts.stableTag ?? undefined;
+    wc.setOp({ state: "running", title: `Committing ${path}`, command: <><b>svn commit</b> {path}</>, startedAt });
+    try {
+      const revision = await screenApi.commitToTrunk(product.id, [path], message);
+      wc.setOp({ state: "done", title: `Committed r${revision} to trunk`, command: message, startedAt, endedAt: Date.now(),
+        detail: `Sites keep getting ${stable ?? "the Stable tag"} until you release a new version.`,
+        actions: onNewRelease ? <button className="btn sm" onClick={onNewRelease}>Release as New Version…</button> : undefined });
+    } catch (e) {
+      wc.setOp({ state: "failed", title: `Couldn't commit ${path}`, detail: errorText(e), startedAt, endedAt: Date.now(),
+        actions: needsCredentials(e) && onEdit ? <button className="btn sm" onClick={onEdit}>Save the SVN password…</button> : <button className="btn sm" onClick={() => setEditing(path)}>Open Again</button> });
+    }
+    wc.load(); onChanged();
+  }
+  const canEdit = (e?: TreeEntry) => !!e && !e.dir && !IMAGE.test(e.name);
+  // ⌘E edits the selected file.
+  useEffect(() => {
+    const onKey = (ev: KeyboardEvent) => {
+      if (!(ev.metaKey || ev.ctrlKey) || ev.key.toLowerCase() !== "e" || editing) return;
+      if (canEdit(current)) { ev.preventDefault(); setEditing(current!.path); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   if (!wc.state && !wc.loadError) return <div className="pv3"><div className="pad">{[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <Skel key={i} w="100%" h={14} mt={12} />)}</div></div>;
   if (wc.state && !wc.state.exists) {
     return (
@@ -110,6 +150,21 @@ export function FilesTabV3({ product, onChanged, onEdit }: { product: Product; o
         {wc.problem && <div className="pad">{wc.problem}</div>}
         <Blank icon="folder" title="Not checked out yet" text="ReleaseDock keeps a working copy with trunk in full and the tag list only. It's needed before the first release."
           action={<button className="btn blue" disabled={!!busy} onClick={wc.update}>{busy ? `${busy}…` : "Check Out"}</button>} />
+        {wc.sheets}
+      </div>
+    );
+  }
+
+  if (editing) {
+    return (
+      <div className="pv3" style={{ height: "100%", overflow: "auto" }}>
+        <div className="pad">
+          <Suspense fallback={<div className="qe"><div className="qe-msg"><span className="spinner" /> Opening the editor…</div></div>}>
+            <FileEditor product={product} path={editing} onClose={() => { setEditing(undefined); wc.load(); }} onReview={setReviewing}
+              onNewRelease={onNewRelease} onReadmeUpdate={onReadmeUpdate} onResolve={() => { setEditing(undefined); wc.resolve(); }} onReveal={() => reveal(editing)} />
+          </Suspense>
+        </div>
+        {reviewing && <ReviewSheet product={product} path={reviewing} stableTag={health.data?.readmeFacts.stableTag} onBack={() => setReviewing(undefined)} onCommit={(m) => commitEdited(reviewing, m)} />}
         {wc.sheets}
       </div>
     );
@@ -150,6 +205,16 @@ export function FilesTabV3({ product, onChanged, onEdit }: { product: Product; o
                   const letter = status ? LETTER[status] ?? "M" : undefined;
                   return (
                     <tr key={e.path} className={current?.path === e.path ? "sel" : ""}
+                      onContextMenu={(ev) => {
+                        if (e.dir) return;
+                        ev.preventDefault(); setSelected(e.path);
+                        setRowMenu({ x: ev.clientX, y: ev.clientY, items: [
+                          { text: "Edit", icon: "edit", shortcut: IS_MAC ? "⌘E" : "Ctrl+E", off: !canEdit(e) && "Images open in Finder", run: () => setEditing(e.path) },
+                          "-",
+                          { text: IS_MAC ? "Show in Finder" : "Show in Folder", icon: "folder", run: () => reveal(e.path) },
+                          { text: "Copy Path", icon: "copy", run: () => { writeText(e.path).catch(() => {}); } },
+                        ] });
+                      }}
                       onClick={() => (e.dir && !flat ? toggle(e.path) : setSelected(e.path))}
                       onDoubleClick={() => { if (status === "conflicted") wc.resolve(); else if (!e.dir) reveal(e.path); }}>
                       <td className="name" style={{ paddingLeft: 10 + (flat ? 0 : e.depth * 18) }}>
@@ -191,10 +256,11 @@ export function FilesTabV3({ product, onChanged, onEdit }: { product: Product; o
       </div>
       <div className="detail" style={{ padding: "16px 18px" }}>
         {current && !current.dir
-          ? <FileDetail product={product} entry={current} status={statusOf.get(current.path)?.status} onReveal={() => reveal(current.path)} />
+          ? <FileDetail product={product} entry={current} status={statusOf.get(current.path)?.status} onReveal={() => reveal(current.path)} onEditFile={canEdit(current) ? () => setEditing(current.path) : undefined} />
           : <div className="blank"><p className="muted">Select a file to see its changes.</p></div>}
       </div>
       {wc.sheets}
+      {rowMenu && <ContextMenu key={`${rowMenu.x},${rowMenu.y}`} request={rowMenu} onClose={() => setRowMenu(undefined)} />}
       {committing && (
         <CommitToTrunkSheet product={product} stable={health.data?.readmeFacts.stableTag ?? undefined}
           files={changes.filter((c) => c.path.startsWith("trunk/") && !c.isConflict && !c.isTreeConflict).map((c) => ({ path: c.path, status: c.status }))}
@@ -255,7 +321,7 @@ function CommitToTrunkSheet({ product, stable, files, onClose, onDone, onEdit }:
   );
 }
 
-function FileDetail({ product, entry, status, onReveal }: { product: Product; entry: TreeEntry; status?: string; onReveal: () => void }) {
+function FileDetail({ product, entry, status, onReveal, onEditFile }: { product: Product; entry: TreeEntry; status?: string; onReveal: () => void; onEditFile?: () => void }) {
   const isImage = IMAGE.test(entry.name);
   const [split, setSplit] = useState(false);
   const diff = useAsync(() => (status && !isImage && status !== "unversioned" ? screenApi.fileDiff(product.id, entry.path) : Promise.resolve("")), `${product.id}:${entry.path}:${status ?? ""}`);
@@ -275,7 +341,8 @@ function FileDetail({ product, entry, status, onReveal }: { product: Product; en
         : diff.loading && !diff.data ? <p className="muted" style={{ marginTop: 12 }}><span className="spinner" /> Reading the change…</p>
         : diff.error ? <p className="selectable" style={{ color: "var(--red)", marginTop: 12 }}>{diff.error}</p>
         : file ? <DiffView file={file} split={split} title={entry.path} /> : <p className="muted" style={{ marginTop: 12 }}>No text changes to show.</p>}
-      <div className="d-acts"><button className="btn sm" onClick={onReveal}>{IS_MAC ? "Show in Finder" : "Show in Folder"}</button></div>
+      <div className="d-acts"><button className="btn sm" onClick={onReveal}>{IS_MAC ? "Show in Finder" : "Show in Folder"}</button>
+        {onEditFile && <button className="btn sm blue" title={`Edit this file (${IS_MAC ? "⌘E" : "Ctrl+E"})`} onClick={onEditFile}>Edit</button>}</div>
     </>
   );
 }

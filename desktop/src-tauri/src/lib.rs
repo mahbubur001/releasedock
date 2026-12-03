@@ -4,6 +4,7 @@
 
 mod add_product;
 mod commands;
+mod file_edit;
 mod notifications;
 mod product_menu;
 mod product_screen;
@@ -83,6 +84,9 @@ pub fn run() {
             product_tabs::released_versions,
             product_tabs::working_copy,
             product_tabs::older_tags_downloaded,
+            file_edit::read_editable_file,
+            file_edit::write_editable_file,
+            file_edit::edit_checks,
             product_tabs::update_working_copy,
             product_tabs::revert_working_copy,
             product_tabs::clean_up_working_copy,

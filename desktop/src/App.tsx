@@ -381,7 +381,8 @@ export default function App() {
           {!error && product && tab === "activity" && <ActivityTabV3 key={product.id} product={product} server={server[product.id]} onRead={() => checkActivity(product.id)} onNewRelease={() => setSelection({ kind: "newRelease", productId: product.id })} />}
           {!error && product && tab === "releases" && <ReleasesTabV3 key={product.id} product={product} releases={releases.filter((r) => r.productId === product.id)} onRestore={() => setRestoreFor(product)}
             onReadmeUpdate={() => overviewAction(product, "readmeUpdate")} onOpenRelease={openRelease} notify={setNotice} />}
-          {!error && product && tab === "files" && <FilesTabV3 key={product.id} product={product} onChanged={() => { reload(); checkLocal(product.id); }} onEdit={() => setSheet({ kind: "edit", productId: product.id })} />}
+          {!error && product && tab === "files" && <FilesTabV3 key={product.id} product={product} onChanged={() => { reload(); checkLocal(product.id); }} onEdit={() => setSheet({ kind: "edit", productId: product.id })}
+            onNewRelease={() => overviewAction(product, "newRelease")} onReadmeUpdate={() => overviewAction(product, "readmeUpdate")} />}
         </div>
         <TranscriptDrawer productId={product?.id} open={transcriptOpen && !!product} onClose={() => setTranscriptOpen(false)} />
       </section>

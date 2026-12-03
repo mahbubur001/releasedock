@@ -4,6 +4,28 @@ All notable changes to ReleaseDock are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-03
+
+Edit a file and commit it to trunk without leaving ReleaseDock, and see what every product menu action is doing.
+
+### Added
+- **Edit** a file in trunk: in the Files tab, choose Edit beside a file, right-click it, or press ⌘E. The editor colours PHP, JavaScript, TypeScript, CSS, SCSS, Less, HTML, JSON, Markdown, XML and SVG, YAML, SQL, shell scripts, .htaccess, readme.txt and translation files (.pot/.po), and opens anything else as plain text. Changed lines are marked in the margin against the last committed version; find and replace, bracket matching, multiple cursors and code folding work as in a code editor; tabs or spaces and line endings stay as the file had them.
+- Problems show while you type: JSON that doesn't parse, a readme.txt without “Stable tag”, a translation string without `msgstr`.
+- **Review & Commit** shows the diff of the one file, checks it (PHP with `php -l` when PHP is installed, readme.txt's Stable tag, JSON) and commits only that file to trunk. The line under the file name says what sites keep getting. Files in released tags, minified files, `vendor/`, conflicted files, and every file while the Stable tag is trunk open read-only with the reason and the right next step.
+- **Compare with Server** opens a sheet with your revision and WordPress.org's, the commits you don't have and the files Update would change, with Update Working Copy as the next step.
+- **Progress for working-copy actions**: Update, Check Out, Clean Up, Free Up Disk Space, Revert and Fresh Checkout show what they run, the time, and the files svn has received, then the result in the same place — “Updated to r…” with what changed, “Freed 18.4 MB”, or conflicts to resolve.
+
+### Fixed
+- Compare with Server showed nothing, and a login or repository error read as “Up to date with WordPress.org”. Every error is now named, on Overview too.
+- Show Incoming Changes said “Nothing matches.” while it was still asking WordPress.org, and its spinner was invisible.
+- Clean Up from the product menu did nothing when the working copy was locked — the case it is for.
+- Spinners shrank to a sliver inside text.
+- Refresh, Check Now and Mark Activity as Read showed nothing while they worked; an open Activity tab now updates after Mark Activity as Read.
+- Remove from ReleaseDock could be clicked twice while it ran, and its errors were grey.
+- Download Version shows its step (export, then zip) and the time.
+- Copy said “svn url”; it says “SVN URL”.
+- Edit Product shows placeholder rows instead of a blank sheet while it loads.
+
 ## [0.6.2] - 2026-12-03
 
 Catches a wrong SVN username before WordPress.org does, shows every product's icon and banner, and lets you download older tags.
