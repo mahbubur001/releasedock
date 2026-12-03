@@ -48,9 +48,9 @@ export function FilesTabV3({ product, onChanged, onEdit, onNewRelease, onReadmeU
       setIncoming({ changes });
       const n = changes.length;
       wc.setOp(n > 0
-        ? { state: "done", title: `${n} ${n === 1 ? "file is" : "files are"} new on WordPress.org`, command: "Update brings them into the working copy.", startedAt, endedAt: Date.now(),
+        ? { state: "done", title: `${n} ${n === 1 ? "file is" : "files are"} new on WordPress.org`, detail: "Update brings them into the working copy.", startedAt, endedAt: Date.now(),
           actions: <button className="btn sm blue" onClick={() => wc.update()}>Update Working Copy</button> }
-        : { state: "done", title: "Nothing new on WordPress.org", command: wc.state?.revision ? `Your working copy is at the latest revision, r${wc.state.revision}.` : "Your working copy is up to date.", startedAt, endedAt: Date.now() });
+        : { state: "done", title: "Nothing new on WordPress.org", detail: wc.state?.revision ? `Your working copy is at the latest revision, r${wc.state.revision}.` : "Your working copy is up to date.", startedAt, endedAt: Date.now() });
     }, (e) => {
       setIncoming({ error: errorText(e) });
       wc.setOp({ state: "failed", title: "Couldn't ask WordPress.org", detail: errorText(e), startedAt, endedAt: Date.now(),
@@ -100,9 +100,13 @@ export function FilesTabV3({ product, onChanged, onEdit, onNewRelease, onReadmeU
   const rows: TreeEntry[] = useMemo(() => {
     if (flat) {
       const changedPaths = new Set([...statusOf.keys(), ...serverOf.keys()]);
+      const stub = (path: string): TreeEntry => ({ path, name: path.split("/").pop() ?? path, depth: 0, dir: false, status: statusOf.get(path)?.status ?? null, changesInside: false });
+      const files = entries.filter((e) => !e.dir);
+      // Files added on the server aren't in the working copy yet; list them too.
+      const serverOnly = [...serverOf.keys()].filter((path) => !files.some((e) => e.path === path)).map(stub);
       const base: TreeEntry[] = scope === "changes" && !chip
-        ? [...changedPaths].map((path) => entries.find((e) => e.path === path) ?? { path, name: path.split("/").pop() ?? path, depth: 0, dir: false, status: statusOf.get(path)?.status ?? null, changesInside: false })
-        : entries.filter((e) => !e.dir);
+        ? [...changedPaths].map((path) => entries.find((e) => e.path === path) ?? stub(path))
+        : [...files, ...serverOnly];
       return base.filter((e) => chipMatches(e.path) && (!q || e.path.toLowerCase().includes(q))).sort((a, b) => a.path.localeCompare(b.path));
     }
     const hidden = (path: string) => [...collapsed].some((c) => path.startsWith(c + "/"));
@@ -178,7 +182,7 @@ export function FilesTabV3({ product, onChanged, onEdit, onNewRelease, onReadmeU
             <div className="toggle2">{([["changes", "Changes"], ["all", "All Files"]] as [Scope, string][]).map(([k, l]) => <button key={k} className={scope === k ? "on" : ""} onClick={() => setScope(k)}>{l}</button>)}</div>
             <label className="search" style={{ width: 220 }}><Ic name="search" className="" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Filter by name" /></label>
             <span className="spacer" />
-            <span className="muted" style={{ fontSize: 11.5 }}>{tree.data?.truncated ? "Showing the first 5,000 items" : flat ? `${rows.length} file${rows.length === 1 ? "" : "s"}` : "trunk, assets and the tag list"}</span>
+            <span className="muted" style={{ fontSize: 11.5 }}>{chip === "server" && incoming?.loading ? "Asking WordPress.org…" : tree.data?.truncated ? "Showing the first 5,000 items" : flat ? `${rows.length} file${rows.length === 1 ? "" : "s"}` : "trunk, assets and the tag list"}</span>
           </div>
           <div className="row-flex">
             {([["changed", "Changed", counts.changed], ["unversioned", "Unversioned", counts.unversioned], ["conflicted", "Conflicted", counts.conflicted], ["missing", "Missing", counts.missing]] as [Chip, string, number][]).map(([k, l, n]) => (
@@ -189,7 +193,7 @@ export function FilesTabV3({ product, onChanged, onEdit, onNewRelease, onReadmeU
               New on server {incoming?.loading ? <span className="spinner" aria-label="Asking WordPress.org" /> : counts.server != null ? <span className="n">{counts.server}</span> : <span className="n">?</span>}</button>
           </div>
         </div>
-        {wc.card && <div ref={wc.anchor} style={{ padding: "10px 18px 0" }}>{wc.card}</div>}
+        {wc.card && <div ref={wc.anchor} style={{ padding: "10px 18px" }}>{wc.card}</div>}
         {wc.problem && <div style={{ padding: "10px 18px 0" }}>{wc.problem}</div>}
         {wc.conflictCard && <div style={{ padding: "10px 18px 0" }}>{wc.conflictCard}</div>}
         <div style={{ flex: 1, overflow: "auto" }}>

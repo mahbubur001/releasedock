@@ -348,10 +348,11 @@ export function NewRelease(props: Props) {
   const shownVersion = record?.version ?? inspectedVersion;
   const readmeRun = (record?.releaseKind ?? kind) === "readmeUpdate";
   const ticketPhase: TicketPhase | undefined = stage === "running" ? "checking" : stage === "review" ? "review" : stage === "publishing" ? "going"
-    : stage === "done" && record ? (record.state === "completed" ? (record.mode === "dryRun" ? "review" : "live") : record.state === "recoveryRequired" ? "recovery" : "not") : undefined;
+    : stage === "done" && record ? (record.state === "completed" ? (record.mode === "dryRun" ? "review" : record.directoryStatus?.state === "live" || record.directoryStatus?.state === "superseded" ? "live" : "released")
+      : record.state === "recoveryRequired" ? "recovery" : "not") : undefined;
   const ticketName = record?.productName ?? product?.name;
   const releaseTitle = ticketPhase && ticketName
-    ? `${ticketPhase === "live" ? "Released" : ticketPhase === "not" ? "Release stopped:" : ticketPhase === "review" ? "Review" : ticketPhase === "recovery" ? "Needs recovery:" : "Releasing"} ${shortName(ticketName)}${shownVersion ? ` ${shownVersion}` : ""}`
+    ? `${ticketPhase === "live" || ticketPhase === "released" ? "Released" : ticketPhase === "not" ? "Release stopped:" : ticketPhase === "review" ? "Review" : ticketPhase === "recovery" ? "Needs recovery:" : "Releasing"} ${shortName(ticketName)}${shownVersion ? ` ${shownVersion}` : ""}`
     : undefined;
   useEffect(() => { props.onTitle?.(visible ? releaseTitle : undefined); }, [releaseTitle, visible]);
   const changeCount = record?.preview?.changes.length;
@@ -360,7 +361,8 @@ export function NewRelease(props: Props) {
     <span>{record?.mode === "dryRun" || mode === "dryRun" ? "Dry Run" : MODE_LABEL[record?.mode ?? mode]}</span>
     {stage === "review" && changeCount != null && <span>{changeCount} SVN change{changeCount === 1 ? "" : "s"}</span>}
     {stage === "publishing" && product && <span className="mono">{product.svnRepositoryURL.replace(/^\w+:\/\//, "").replace(/\/$/, "")}</span>}
-    {ticketPhase === "live" && <span>WordPress.org can take a few minutes to update its page</span>}
+    {ticketPhase === "released" && <span>Committed · WordPress.org makes it live after its review</span>}
+    {ticketPhase === "live" && <span>Live on WordPress.org</span>}
     {ticketPhase === "not" && <span style={{ color: "var(--red)" }}>{record?.state === "cancelled" ? "Release cancelled" : "Release stopped"} · nothing was committed</span>}
   </>;
 
@@ -518,23 +520,24 @@ function filesSent(p: CommitProgress) {
 
 /** The release ticket (design-preview/release-identity.html): which product, which version change, and whether
  *  the new version is out yet — the same card in every step. */
-type TicketPhase = "checking" | "review" | "going" | "live" | "not" | "recovery";
-const PHASE_NOTE: Record<TicketPhase, string> = { checking: "checking", review: "ready to approve", going: "going out", live: "live", not: "not released", recovery: "needs recovery" };
+type TicketPhase = "checking" | "review" | "going" | "released" | "live" | "not" | "recovery";
+const PHASE_NOTE: Record<TicketPhase, string> = { checking: "checking", review: "ready to approve", going: "going out", released: "released", live: "live", not: "not released", recovery: "needs recovery" };
 
 function ReleaseTicket({ productId, type, name, from, to, readme, phase, revision, meta }: {
   productId: string; type: "plugin" | "theme"; name: string; from?: string; to?: string; readme: boolean;
   phase: TicketPhase; revision?: number; meta: React.ReactNode;
 }) {
-  const toNote = phase === "live" && revision ? `live · r${revision}` : readme && phase !== "not" ? `readme update · ${PHASE_NOTE[phase]}` : PHASE_NOTE[phase];
-  const fromNote = phase === "live" ? "before" : phase === "not" ? "stays live" : "live now";
-  const arrow = phase === "going" ? "going" : phase === "live" ? "live" : phase === "not" ? "not" : phase === "recovery" ? "warn" : "";
+  // Committed is "released"; "live" waits until WordPress.org serves it (after its security review).
+  const toNote = (phase === "live" || phase === "released") && revision ? `${PHASE_NOTE[phase]} · r${revision}` : readme && phase !== "not" ? `readme update · ${PHASE_NOTE[phase]}` : PHASE_NOTE[phase];
+  const fromNote = phase === "live" ? "before" : phase === "not" || phase === "released" ? "still live" : "live now";
+  const arrow = phase === "going" ? "going" : phase === "live" || phase === "released" ? "live" : phase === "not" ? "not" : phase === "recovery" ? "warn" : "";
   return (
     <div className="ticket">
       <span className="icon"><ProductIcon id={productId} type={type} size={52} /></span>
       <span className="name" title={name}>{name}</span>
       <span className="ver">
-        {from && !readme && <><span className={`vp from ${phase === "not" ? "live" : ""}`}>{from}<small>{fromNote}</small></span><span className={`arw ${arrow}`} /></>}
-        {to && <span className={`vp to ${phase}`}><span className="num">{to}</span><small>{toNote}</small></span>}
+        {from && !readme && <><span className={`vp from ${phase === "not" ? "ph-live" : ""}`}>{from}<small>{fromNote}</small></span><span className={`arw ${arrow}`} /></>}
+        {to && <span className={`vp to ph-${phase === "released" ? "live" : phase}`}><span className="num">{to}</span><small>{toNote}</small></span>}
       </span>
       <span className="meta">{meta}</span>
     </div>
@@ -568,7 +571,8 @@ function Steps({ stage, record, source, runLog, progress, checking }: {
   return (
     <div className="rail">
       {order.map(([, label], i) => {
-        const state = isDone(i) ? "done" : i === current ? "cur" : "";
+        const stopped = i === current && stage === "done" && !!record && ["failed", "cancelled", "recoveryRequired"].includes(record.state);
+        const state = isDone(i) ? "done" : stopped ? "cur stop" : i === current ? "cur" : "";
         const text = sub(i);
         return (
           <Fragment key={label}>

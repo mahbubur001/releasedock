@@ -73,6 +73,22 @@ Notes for `npm run tauri dev`:
 - The development CSP is off (`devCsp: null` in `tauri.conf.json`) because Vite injects inline scripts. Production builds keep the strict CSP.
 - Dev mode can't show native sheets: the app runs as a bare binary and macOS never puts its alert sheets on screen. To test native dialogs, build a bundle (`npx tauri build --debug --bundles app`) and run `src-tauri/target/debug/bundle/macos/ReleaseDock.app/Contents/MacOS/releasedock-desktop`.
 
+### Check screens in a browser (mock backend)
+`npm run mock` (in `desktop/`) serves the UI on http://127.0.0.1:1440 with a mock backend instead of the Tauri app
+(`vite.mock.config.ts`, `src/mock/backend.ts`). Nothing touches real data, svn or your screen, so every screen can be
+opened, clicked and screenshotted with Playwright. The URL sets up the run:
+
+| Query | Effect |
+|---|---|
+| `view=<productId>\|<tab>\|<0/1>\|<action>` | Open a product tab (`p-news`, `p-testi`, `p-theme`), optionally starting a working-copy action (`update`, `incoming`, `vacuum`, `revert`, `freshCheckout`, `cleanUp`) |
+| `release=<productId>\|<source>\|<mode>\|<1 to publish>` | Run New Release; `publish=hold\|done\|fail` decides how publishing ends |
+| `sheet=edit\|<productId>` | Open Edit Product |
+| `behind=1`, `stable=trunk`, `changes=0` | WordPress.org has newer commits; trunk's Stable tag is trunk; no local changes |
+| `hold=cmd,…`, `fail=cmd:kind:message;…` | Commands that never answer (loading states) or fail with an svn error kind |
+
+At run time, `window.__rdMock.handle(command, fn)` replaces an answer and `window.__rdMock.emit(event, payload)` sends an
+event. Keep the mock's data shaped like the real commands (the types in `src/api.ts`).
+
 ### End-to-end check without touching real data
 ```sh
 desktop/scripts/make-e2e.sh /tmp/rd-e2e        # prints the product id; needs svn, svnadmin, cargo

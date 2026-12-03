@@ -303,10 +303,10 @@ function RepositoryCard({ product, onEdit, onBump, busy }: { product: Product; o
               {onBump && <button className="btn sm" style={{ marginLeft: "auto", flex: "none" }} disabled={!!busy} title={busy} onClick={() => onBump(product.localDevelopmentPath!)}>Bump Version…</button>}</>
             : <span className="faint">Not set</span>}</dd>
           <dt>Credentials</dt>
-          <dd>{product.svnUsername ?? "No username"}{stored === true
-            ? <span style={{ color: "var(--green)", marginLeft: 6 }}>⚿ Saved in {IS_MAC ? "Keychain" : "credential store"}</span>
-            : stored === false ? <span className="muted" style={{ marginLeft: 6 }}>· password not stored</span> : null}
-            <span style={{ marginLeft: "auto", display: "flex", gap: 6, flex: "none" }}>
+          <dd style={{ flexWrap: "wrap", rowGap: 6 }}>{product.svnUsername ?? "No username"}{stored === true
+            ? <span style={{ color: "var(--green)", marginLeft: 6, whiteSpace: "nowrap" }}>⚿ Saved in {IS_MAC ? "Keychain" : "credential store"}</span>
+            : stored === false ? <span className="muted" style={{ marginLeft: 6, whiteSpace: "nowrap" }}>· password not stored</span> : null}
+            <span style={{ marginLeft: "auto", display: "flex", gap: 6, flex: "none", flexWrap: "wrap", justifyContent: "flex-end" }}>
               <button className="btn sm" title="Change the WordPress.org username or SVN password" onClick={onEdit}>Change…</button>
               {stored === true && <button className="btn sm danger" onClick={askRemove}>Remove Saved Password…</button>}
             </span></dd>

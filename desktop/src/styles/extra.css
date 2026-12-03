@@ -38,6 +38,9 @@
 .rail .s.cur .dot { background: var(--blue); color: #fff; box-shadow: 0 0 0 4px color-mix(in srgb, var(--blue) 22%, transparent); }
 .rail .s.cur .lbl { color: var(--label); }
 .rail .s.cur .sub { color: var(--blue); }
+/* The step a release stopped at. */
+.rail .s.stop .dot { background: var(--red); box-shadow: 0 0 0 4px color-mix(in srgb, var(--red) 22%, transparent); }
+.rail .s.stop .sub { color: var(--red); }
 .picker { display: flex; align-items: center; gap: 12px; }
 .picker select { flex: 1; font: inherit; font-size: 14px; font-weight: 600; background: transparent; color: var(--label); border: 0; outline: none; }
 .picker .path { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -517,8 +520,11 @@ button.guidance { border: 0; background: transparent; color: var(--blue); paddin
 .op .cmd b { color: var(--label); font-weight: 500; }
 .op .side { grid-row: 1 / span 2; grid-column: 3; display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--label-2); font-variant-numeric: tabular-nums; }
 .op .side .btn { flex: none; white-space: nowrap; }
-.op .detail { grid-column: 2 / span 2; font-size: 12px; color: var(--label-2); margin-top: 6px; line-height: 1.45; overflow-wrap: anywhere; }
-.op .detail b { color: var(--label); font-weight: 600; }
+.op .op-detail { grid-column: 2 / span 2; font-size: 12px; color: var(--label-2); margin-top: 6px; line-height: 1.45; overflow-wrap: anywhere; }
+/* Without a command line, the text sits right under the title. */
+.op.no-cmd .side { grid-row: 1; }
+.op.no-cmd .op-detail { margin-top: 1px; }
+.op .op-detail b { color: var(--label); font-weight: 600; }
 .op .op-steps { grid-column: 2 / span 2; display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 9px; font-size: 11.5px; color: var(--label-3); }
 .op .op-steps span { display: inline-flex; align-items: center; gap: 5px; }
 .op .op-steps .s-done { color: var(--label-2); }
@@ -622,10 +628,10 @@ button.guidance { border: 0; background: transparent; color: var(--blue); paddin
 .rv-body label.f { display: block; font-size: 11.5px; font-weight: 600; color: var(--label-2); margin: 14px 2px 6px; }
 .rv-body .field { width: 100%; }
 .rv-checks { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; font-size: 12px; color: var(--label-2); }
-.rv-checks .ok::before { content: "✓"; color: var(--green); font-weight: 700; margin-right: 5px; }
-.rv-checks .warning::before { content: "!"; color: var(--orange); font-weight: 700; margin-right: 5px; }
-.rv-checks .error { color: var(--red); }
-.rv-checks .error::before { content: "●"; margin-right: 5px; }
+.rv-checks .chk-ok::before { content: "✓"; color: var(--green); font-weight: 700; margin-right: 5px; }
+.rv-checks .chk-warning::before { content: "!"; color: var(--orange); font-weight: 700; margin-right: 5px; }
+.rv-checks .chk-error { color: var(--red); }
+.rv-checks .chk-error::before { content: "●"; margin-right: 5px; }
 .rv-foot { display: flex; align-items: center; gap: 8px; padding: 12px 18px; border-top: .5px solid var(--separator); }
 .rv-foot .note { font-size: 11.5px; color: var(--label-2); margin-right: auto; line-height: 1.4; }
 .rv-foot .btn { flex: none; white-space: nowrap; }
@@ -639,14 +645,14 @@ button.guidance { border: 0; background: transparent; color: var(--blue); paddin
 .ticket .vp { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 15px; font-weight: 600; padding: 4px 10px; border-radius: 8px; background: var(--fill); font-variant-numeric: tabular-nums; text-align: left; }
 .ticket .vp small { display: block; font: 500 10px -apple-system, system-ui, sans-serif; color: var(--label-2); margin-top: 1px; }
 .ticket .vp.from { color: var(--label-2); }
-.ticket .vp.from.live, .ticket .vp.to.live { background: color-mix(in srgb, var(--green) 16%, transparent); color: var(--green); }
-.ticket .vp.from.live small, .ticket .vp.to.live small { color: var(--green); }
-.ticket .vp.to.going { background: color-mix(in srgb, var(--blue) 16%, transparent); color: var(--blue); }
-.ticket .vp.to.going small { color: var(--blue); }
-.ticket .vp.to.not { color: var(--label-3); }
-.ticket .vp.to.not .num { text-decoration: line-through; text-decoration-thickness: 1.5px; }
-.ticket .vp.to.recovery { background: color-mix(in srgb, var(--orange) 16%, transparent); color: var(--orange); }
-.ticket .vp.to.recovery small { color: var(--orange); }
+.ticket .vp.from.ph-live, .ticket .vp.to.ph-live { background: color-mix(in srgb, var(--green) 16%, transparent); color: var(--green); }
+.ticket .vp.from.ph-live small, .ticket .vp.to.ph-live small { color: var(--green); }
+.ticket .vp.to.ph-going { background: color-mix(in srgb, var(--blue) 16%, transparent); color: var(--blue); }
+.ticket .vp.to.ph-going small { color: var(--blue); }
+.ticket .vp.to.ph-not { color: var(--label-3); }
+.ticket .vp.to.ph-not .num { text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.ticket .vp.to.ph-recovery { background: color-mix(in srgb, var(--orange) 16%, transparent); color: var(--orange); }
+.ticket .vp.to.ph-recovery small { color: var(--orange); }
 .ticket .arw { width: 34px; height: 2px; background: var(--fill-2); border-radius: 2px; position: relative; overflow: hidden; }
 .ticket .arw.going::after { content: ""; position: absolute; inset: 0; width: 45%; background: var(--blue); animation: op-sweep 1.3s var(--ease-out) infinite; }
 .ticket .arw.live { background: var(--green); }

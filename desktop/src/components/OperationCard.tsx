@@ -43,14 +43,14 @@ export function OperationCard({ op, onDismiss }: { op: Operation; onDismiss?: ()
   const running = op.state === "running";
   useTick(running);
   return (
-    <div className={`op ${op.state}`} role="status" aria-live="polite">
+    <div className={`op ${op.state}${op.command ? "" : " no-cmd"}`} role="status" aria-live="polite">
       <span className="glyph">{op.state === "running" ? <span className="spinner" /> : GLYPH[op.state]}</span>
       <span className="t">{op.title}</span>
       <span className="side">
         {running ? elapsed(op.startedAt) : <>{op.actions}{onDismiss && <button className="btn sm" onClick={onDismiss}>Done</button>}</>}
       </span>
-      {op.command && <span className="cmd selectable">{op.command}</span>}
-      {op.detail && <span className="detail selectable">{op.detail}</span>}
+      {op.command && <span className="cmd selectable" title={typeof op.command === "string" ? op.command : undefined}>{op.command}</span>}
+      {op.detail && <span className="op-detail selectable">{op.detail}</span>}
       {op.steps && (
         <span className="op-steps">
           {op.steps.map((s) => <span key={s.label} className={`s-${s.state}`}>{s.state === "now" && <span className="spinner" />}{s.label}</span>)}

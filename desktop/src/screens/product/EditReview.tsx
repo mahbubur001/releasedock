@@ -29,7 +29,7 @@ export function ReviewSheet({ product, path, stableTag, onBack, onCommit }: {
             : file ? <DiffView file={file} split={false} title={path} /> : <p className="muted">No text changes to commit.</p>}
           <div className="rv-checks">
             {!checks ? <span className="muted"><span className="spinner" /> Checking the file…</span>
-              : checks.map((c, i) => <span key={i} className={c.state}>{c.text}</span>)}
+              : checks.map((c, i) => <span key={i} className={`chk-${c.state}`}>{c.text}</span>)}
           </div>
           <label className="f" htmlFor="rd-commit-message">Commit message</label>
           <input id="rd-commit-message" className="field" value={message} onChange={(e) => setMessage(e.target.value)} />

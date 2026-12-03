@@ -14,7 +14,8 @@ export type ProductAction =
 export interface ProductMenuState {
   /** undefined while unknown. */
   workingCopyExists?: boolean;
-  localChanges: number;
+  /** undefined while unknown: Revert stays available and checks for itself. */
+  localChanges?: number;
   unread: number;
   /** The server has changes the working copy doesn't have. */
   behind: boolean;

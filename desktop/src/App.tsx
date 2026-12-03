@@ -96,9 +96,12 @@ export default function App() {
     return work.finally(() => setChecking((old) => ({ ...old, [id]: Math.max(0, (old[id] ?? 1) - 1) })));
   }, []);
   const setChecked = useCallback((id: string, c: ServerComparison) => setServer((old) => ({ ...old, [id]: { ...c, checkedAt: Date.now() } })), []);
-  const checkServer = useCallback((id: string) => track(id, productTabs.compareWithServer(id).then(
-    (c) => setChecked(id, c),
-    (e) => setChecked(id, { behind: false, problem: errorText(e) }))), [track, setChecked]);
+  // `shown`: a check you asked for shows a spinner on the product's row; background checks (launch, every 30
+  // minutes, after a release step) stay quiet.
+  const checkServer = useCallback((id: string, shown = false) => {
+    const work = productTabs.compareWithServer(id).then((c) => setChecked(id, c), (e) => setChecked(id, { behind: false, problem: errorText(e) }));
+    return shown ? track(id, work) : work;
+  }, [track, setChecked]);
   // Sidebar marks: local changes (local `svn status`) and unread commits (scoped `svn log`, which also notifies).
   const [localChanges, setLocalChanges] = useState<Record<string, number>>({});
   const [workingCopyExists, setWorkingCopyExists] = useState<Record<string, boolean>>({});
@@ -109,9 +112,11 @@ export default function App() {
       setWorkingCopyExists((old) => ({ ...old, [id]: s.exists }));
     }, () => {});
   }, []);
-  const checkActivity = useCallback((id: string) => track(id,
-    productTabs.activityStatus(id).then((s) => setUnread((old) => ({ ...old, [id]: s.unread.length })), () => {})), [track]);
-  const checkProduct = useCallback((id: string) => { checkServer(id); checkLocal(id); checkActivity(id); }, [checkServer, checkLocal, checkActivity]);
+  const checkActivity = useCallback((id: string, shown = false) => {
+    const work = productTabs.activityStatus(id).then((s) => setUnread((old) => ({ ...old, [id]: s.unread.length })), () => {});
+    return shown ? track(id, work) : work;
+  }, [track]);
+  const checkProduct = useCallback((id: string, shown = false) => { checkServer(id, shown); checkLocal(id); checkActivity(id, shown); }, [checkServer, checkLocal, checkActivity]);
   const [reloading, setReloading] = useState(false);
   /** “Releasing Testimonial Slider 3.0.4”: the release on screen names itself in the window title. */
   const [releaseTitle, setReleaseTitle] = useState<string>();
@@ -126,13 +131,16 @@ export default function App() {
   const productIds = products.map((p) => p.id).join(",");
   useEffect(() => {
     const ids = productIds.split(",").filter(Boolean);
-    ids.forEach(checkProduct);
+    ids.forEach((id) => checkProduct(id));
     // Preparing updates the working copy and publishing commits, so the marks change at these steps.
     const settled = ["previewed", "completed", "failed", "cancelled", "recoveryRequired"];
-    const offPipeline = listen<{ state: string }>("pipeline-event", (e) => { if (settled.includes(e.payload.state)) ids.forEach(checkProduct); });
+    const offPipeline = listen<{ state: string }>("pipeline-event", (e) => { if (settled.includes(e.payload.state)) ids.forEach((id) => checkProduct(id)); });
     // Every 30 minutes, like the research's polled activity feed; each check is one read-only svn call.
-    const timer = setInterval(() => ids.forEach(checkProduct), 30 * 60_000);
-    return () => { clearInterval(timer); offPipeline.then((f) => f()); };
+    const timer = setInterval(() => ids.forEach((id) => checkProduct(id)), 30 * 60_000);
+    // The release list follows each step as it happens, so the sidebar row says publishing while it publishes.
+    const offStates = listen<{ releaseId: string; state: string }>("pipeline-event", (e) =>
+      setReleases((rows) => rows.map((r) => (r.id === e.payload.releaseId && r.state !== e.payload.state ? { ...r, state: e.payload.state } : r))));
+    return () => { clearInterval(timer); offPipeline.then((f) => f()); offStates.then((f) => f()); };
   }, [productIds, checkProduct]);
 
   const reload = useCallback(async () => {
@@ -250,13 +258,13 @@ export default function App() {
   // The product menu (components/productMenu.ts) and what each item does.
   const releaseActive = (id: string) => releases.some((r) => r.productId === id && !TERMINAL.includes(r.state));
   const menuState = (p: Product): ProductMenuState => ({
-    workingCopyExists: workingCopyExists[p.id], localChanges: localChanges[p.id] ?? 0, unread: unread[p.id] ?? 0,
+    workingCopyExists: workingCopyExists[p.id], localChanges: localChanges[p.id], unread: unread[p.id] ?? 0,
     behind: !!server[p.id]?.behind, releaseActive: releaseActive(p.id), platform: info?.platform,
   });
   const failed = (what: string) => (e: unknown) => setNotice({ text: `${what}: ${errorText(e)}`, error: true });
   function runAction(p: Product, action: ProductAction) {
     switch (action.kind) {
-      case "refresh": reload(); checkProduct(p.id); window.dispatchEvent(new Event("rd-refresh")); break;
+      case "refresh": reload(); checkProduct(p.id, true); window.dispatchEvent(new Event("rd-refresh")); break;
       case "newRelease": setSelection({ kind: "newRelease", productId: p.id }); break;
       case "readmeUpdate": setSelection({ kind: "newRelease", productId: p.id, releaseKind: "readmeUpdate" }); break;
       case "restore": setRestoreFor(p); break;
@@ -314,7 +322,7 @@ export default function App() {
     if (multi.size > 1 && multi.has(p.id)) {
       const ids = [...multi];
       setContextMenu({ x: event.clientX, y: event.clientY, items: bulkMenuItems(ids.length, (action) => {
-        if (action === "refreshAll") { reload(); ids.forEach(checkProduct); }
+        if (action === "refreshAll") { reload(); ids.forEach((id) => checkProduct(id, true)); }
         else if (action === "updateAll") updateAll(ids);
         else setMulti(new Set());
       }) });
@@ -347,7 +355,7 @@ export default function App() {
           <span className="spacer" data-tauri-drag-region />
           <UpdateToolbarButton status={updateStatus} />
           <div className="tb-group">
-            <button className={`tb-btn ${reloading || (product && checking[product.id]) ? "spinning" : ""}`} title="Refresh" onClick={() => { reload(); if (product) checkProduct(product.id); }}><RefreshIcon /></button>
+            <button className={`tb-btn ${reloading || (product && checking[product.id]) ? "spinning" : ""}`} title="Refresh" onClick={() => { reload(); if (product) checkProduct(product.id, true); }}><RefreshIcon /></button>
             {product && <button className="tb-btn" title="Working copy" onClick={() => setTab("files")}><UpdateIcon />Files</button>}
             {product && <button className={`tb-btn ${transcriptOpen ? "on" : ""}`} title="Transcript" onClick={() => setTranscriptOpen((o) => !o)}><TerminalIcon /></button>}
             {product && <button className="tb-btn" title="Product actions" onClick={(e) => {
@@ -383,12 +391,12 @@ export default function App() {
           {!error && product && tab === "overview" && <ProductOverview key={product.id} product={product} releases={releases.filter((r) => r.productId === product.id)}
             status={{ localChanges: localChanges[product.id] ?? 0, unread: unread[product.id] ?? 0, workingCopyExists: workingCopyExists[product.id], server: server[product.id] }}
             checking={(checking[product.id] ?? 0) > 0}
-            onCheckServer={() => { checkServer(product.id); checkLocal(product.id); }}
+            onCheckServer={() => { checkServer(product.id, true); checkLocal(product.id); }}
             onAction={(action) => overviewAction(product, action)} onOpenRelease={openRelease} onBump={(folder) => setBump({ product, folder })} />}
           {!error && product && tab === "activity" && <ActivityTabV3 key={product.id} product={product} server={server[product.id]} onRead={() => checkActivity(product.id)} onNewRelease={() => setSelection({ kind: "newRelease", productId: product.id })} />}
           {!error && product && tab === "releases" && <ReleasesTabV3 key={product.id} product={product} releases={releases.filter((r) => r.productId === product.id)} onRestore={() => setRestoreFor(product)}
             onReadmeUpdate={() => overviewAction(product, "readmeUpdate")} onOpenRelease={openRelease} notify={setNotice} />}
-          {!error && product && tab === "files" && <FilesTabV3 key={product.id} product={product} onChanged={() => { reload(); checkLocal(product.id); }} onEdit={() => setSheet({ kind: "edit", productId: product.id })}
+          {!error && product && tab === "files" && <FilesTabV3 key={product.id} product={product} onChanged={() => { reload(); checkLocal(product.id); checkServer(product.id); }} onEdit={() => setSheet({ kind: "edit", productId: product.id })}
             onNewRelease={() => overviewAction(product, "newRelease")} onReadmeUpdate={() => overviewAction(product, "readmeUpdate")} />}
         </div>
         <TranscriptDrawer productId={product?.id} open={transcriptOpen && !!product} onClose={() => setTranscriptOpen(false)} />
@@ -399,7 +407,7 @@ export default function App() {
             <h3>Delete {confirmDelete.name}?</h3>
             <p className="muted">The product, its release history and its stored SVN password are removed. The SVN working copy and release manifests on disk are kept.</p>
             <label className="check" style={{ display: "flex", gap: 8, alignItems: "flex-start", margin: "10px 0" }}>
-              <input type="checkbox" checked={trashWorkingCopy} onChange={(e) => setTrashWorkingCopy(e.target.checked)} />
+              <input type="checkbox" checked={trashWorkingCopy} disabled={deleting} onChange={(e) => setTrashWorkingCopy(e.target.checked)} />
               <span>Also move the working copy to the {trashName()}<br /><span className="muted">Off: the folder stays on disk and can be added again later.</span></span>
             </label>
             {deleteError && <p className="selectable" style={{ color: "var(--red)" }}>{deleteError}</p>}
