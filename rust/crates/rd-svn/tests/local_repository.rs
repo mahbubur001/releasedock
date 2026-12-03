@@ -7,7 +7,7 @@ mod support;
 
 use rd_model::Id;
 use rd_svn::*;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 use support::{LocalSvnRepository, TempDir};
@@ -204,7 +204,10 @@ async fn out_of_date_commit_and_conflict_resolution() {
 
     std::fs::write(second.join("trunk/readme.txt"), "second\n").unwrap();
     let status = svn.status(&second, true).await.unwrap();
-    let readme = status.iter().find(|e| e.path.ends_with("trunk/readme.txt")).unwrap();
+    let readme = status
+        .iter()
+        .find(|e| Path::new(&e.path).ends_with("trunk/readme.txt"))
+        .unwrap();
     assert!(readme.is_out_of_date());
     assert!(readme.is_local_change());
     match svn.commit(std::slice::from_ref(&second), "second", None).await {

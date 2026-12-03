@@ -203,7 +203,11 @@ fn save_updates_the_timestamp_and_delete_removes() {
     assert!(service.all_products().unwrap().is_empty());
     assert_eq!(
         service.default_working_copy_path("acme", ProductType::Theme),
-        dir.path("data/Products/theme-acme/svn").to_string_lossy()
+        dir.path("data")
+            .join("Products")
+            .join("theme-acme")
+            .join("svn")
+            .to_string_lossy()
     );
 }
 

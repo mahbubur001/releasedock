@@ -132,7 +132,8 @@ fn builds_a_candidate_with_verified_hashes() {
     assert_eq!(
         staging.recorded_staging_path(id),
         Some(
-            dir.path("data/Staging")
+            dir.path("data")
+                .join("Staging")
                 .join(id.to_string())
                 .to_string_lossy()
                 .into_owned()

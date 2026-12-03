@@ -270,7 +270,7 @@ pub async fn changes(path: &Path, svn: &dyn SvnServicing) -> Result<Vec<WorkingC
                 .path
                 .strip_prefix(&root)
                 .and_then(|rest| rest.strip_prefix('/').or_else(|| rest.strip_prefix('\\')))
-                .map_or_else(|| entry.path.clone(), str::to_owned);
+                .map_or_else(|| entry.path.clone(), slash_separated);
             WorkingCopyChange {
                 path: relative,
                 status: entry.item,
@@ -279,6 +279,15 @@ pub async fn changes(path: &Path, svn: &dyn SvnServicing) -> Result<Vec<WorkingC
             }
         })
         .collect())
+}
+
+/// Relative paths use `/` everywhere; svn on Windows reports them with `\\`.
+fn slash_separated(path: &str) -> String {
+    if cfg!(windows) {
+        path.replace('\\', "/")
+    } else {
+        path.to_owned()
+    }
 }
 
 /// The Swift raw value (`modified`, `unversioned`…).

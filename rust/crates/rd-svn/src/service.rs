@@ -345,7 +345,9 @@ impl SvnService {
             last_changed_revision: commit.and_then(|c| int_attribute(c, "revision")),
             last_changed_author: text(commit.and_then(|c| c.child("author"))),
             last_changed_date: text(commit.and_then(|c| c.child("date"))),
-            working_copy_root: text(entry.child("wc-info").and_then(|w| w.child("wcroot-abspath"))),
+            // svn writes this with `/` on Windows too; keep the system's own separators.
+            working_copy_root: text(entry.child("wc-info").and_then(|w| w.child("wcroot-abspath")))
+                .map(|root| if cfg!(windows) { root.replace('/', "\\") } else { root }),
             working_copy_depth: text(entry.child("wc-info").and_then(|w| w.child("depth")))
                 .and_then(|depth| SvnDepth::from_raw(&depth)),
         }
