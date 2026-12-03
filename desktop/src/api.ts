@@ -27,6 +27,8 @@ export interface Product {
   githubRelease?: { enabled: boolean; tagPrefix: string };
   /** Download every tag into the working copy; off (missing) keeps older tags as empty folders. */
   downloadAllTags?: boolean;
+  /** The sidebar group it's listed under. */
+  group?: string;
 }
 
 export interface ReleaseRow {
@@ -411,6 +413,8 @@ export const productMenuApi = {
   downloadVersion: (productId: string, version: string, destination: string) =>
     invoke<void>("download_version", { productId, version, destination }),
   openInTerminal: (path: string) => invoke<void>("open_in_terminal", { path }),
+  /** null removes the product from its group. */
+  setGroup: (productId: string, group: string | null) => invoke<void>("set_product_group", { productId, group }),
 };
 
 /** The product's WordPress.org page, if its SVN repository is on WordPress.org. */

@@ -703,3 +703,9 @@ a.lnk:hover { text-decoration: underline; }
 .toolbar .tb-title .t, .toolbar .tb-title .s { overflow: hidden; text-overflow: ellipsis; }
 .toolbar .btn { white-space: nowrap; flex: none; }
 .bl-code { tab-size: 4; }
+/* Sidebar product groups */
+.nav li.grp-head { display: flex; align-items: center; gap: 4px; padding: 8px 10px 3px; font-size: 11px; font-weight: 600; color: var(--label-2); cursor: default; background: none; }
+.nav li.grp-head:hover { background: none; color: var(--label); }
+.nav li.grp-head .tw { width: 12px; display: inline-grid; place-items: center; color: var(--label-3); transition: transform 150ms var(--ease-out); }
+.nav li.grp-head .tw.open { transform: rotate(90deg); }
+.nav li.grp-head .n { margin-left: auto; font-weight: 500; color: var(--label-3); }

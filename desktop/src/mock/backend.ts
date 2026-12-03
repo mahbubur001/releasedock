@@ -144,7 +144,7 @@ const handlers: Record<string, Handler> = {
   app_info: () => ({ version: "0.7.1", platform: "macos", dataFolder: `${HOME}/Library/Application Support/ReleaseDock/ReleaseDockData` }),
   svn_status: () => ({ version: "1.14.5", executable: "/opt/homebrew/bin/svn" }),
   os_version: () => "macOS 26.2",
-  products: () => products,
+  products: () => products.map((p) => ({ ...p })),
   releases: () => releases.map(row),
   release: (a) => releases.find((r) => r.id === a.releaseId) ?? null,
   product_icon: () => null,
@@ -267,6 +267,7 @@ const handlers: Record<string, Handler> = {
   refresh_directory_status: (a) => releases.find((x) => x.id === a.releaseId),
   version_zip_name: (a) => `${productOf(a.productId).slug}.${a.version}.zip`,
   download_version: async (a) => { emit("download-progress", { productId: a.productId, version: a.version, step: "export" }); await wait(2500); emit("download-progress", { productId: a.productId, version: a.version, step: "zip" }); await wait(1000); },
+  set_product_group: (a) => { const p = products.find((x) => x.id === a.productId) as Record<string, unknown>; if (a.group) p.group = a.group; else delete p.group; },
   delete_product: async () => { await wait(2000); },
   reveal_path: () => undefined, open_folder: () => undefined, open_in_terminal: () => undefined,
 };

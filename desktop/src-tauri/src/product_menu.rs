@@ -95,6 +95,26 @@ pub async fn download_version(
     result
 }
 
+/// The sidebar group a product is listed under (research feature #21); empty or None removes it.
+pub fn group_name(group: Option<&str>) -> std::result::Result<Option<String>, &'static str> {
+    let Some(name) = group.map(str::trim).filter(|g| !g.is_empty()) else { return Ok(None) };
+    if name.chars().count() > 40 {
+        return Err("Keep the group name under 40 characters.");
+    }
+    if name.contains(['\n', '\r']) {
+        return Err("A group name is one line.");
+    }
+    Ok(Some(name.to_owned()))
+}
+
+#[tauri::command]
+pub fn set_product_group(state: State<'_, AppState>, product_id: String, group: Option<String>) -> Result<()> {
+    let store = state.store.as_ref().map_err(|e| CommandError::from(e.clone()))?;
+    let mut product = product(&state, &product_id)?;
+    product.group = group_name(group.as_deref())?;
+    rd_store::ProductRepository::save_product(store.as_ref(), &product).map_err(|e| CommandError::from(e.to_string()))
+}
+
 /// The terminals to try, in order, each opening in `dir`.
 fn terminal_commands(dir: &Path) -> Vec<Command> {
     let mut commands = Vec::new();
@@ -159,6 +179,15 @@ pub fn trash_working_copy(dir: &Path) -> std::result::Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn group_names_are_trimmed_and_checked() {
+        assert_eq!(group_name(Some("  Clients ")), Ok(Some("Clients".into())));
+        assert_eq!(group_name(Some("   ")), Ok(None));
+        assert_eq!(group_name(None), Ok(None));
+        assert!(group_name(Some(&"x".repeat(41))).is_err());
+        assert!(group_name(Some("two\nlines")).is_err());
+    }
 
     #[test]
     fn zip_names_follow_wordpress_org() {

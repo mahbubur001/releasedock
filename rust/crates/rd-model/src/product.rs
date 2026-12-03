@@ -183,6 +183,9 @@ pub struct Product {
     /// Desktop only: omitted when off, so the Swift app's data stays unchanged.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub download_all_tags: bool,
+    /// The sidebar group this product is listed under; None = no group. Desktop only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
     pub created_at: SwiftDate,
     pub updated_at: SwiftDate,
 }
@@ -219,6 +222,7 @@ impl Product {
             svn_username: None,
             commit_message_template: None,
             download_all_tags: false,
+            group: None,
             created_at: now,
             updated_at: now,
         }

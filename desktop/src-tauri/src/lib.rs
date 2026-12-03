@@ -99,6 +99,7 @@ pub fn run() {
             product_tabs::compare_versions,
             product_tabs::vacuum_working_copy,
             product_menu::fresh_checkout,
+            product_menu::set_product_group,
             product_menu::version_zip_name,
             product_menu::download_version,
             product_menu::open_in_terminal,

@@ -82,3 +82,17 @@ fn blocking_results_follow_status_and_required_checks() {
     assert_eq!(ValidationCheckId::ReleaseDiff.raw_value(), "releaseDiff");
     assert!(ValidationSeverity::Info < ValidationSeverity::Error);
 }
+
+/// Desktop-only fields (sidebar group, older tags) are omitted while unset, so the Swift app's JSON is unchanged.
+#[test]
+fn desktop_only_fields_are_omitted_until_set() {
+    let mut product: Product = serde_json::from_str(SWIFT_PRODUCT).unwrap();
+    assert_eq!(product.group, None);
+    let value = serde_json::to_value(&product).unwrap();
+    assert!(value.get("group").is_none() && value.get("downloadAllTags").is_none());
+    product.group = Some("Clients".into());
+    let value = serde_json::to_value(&product).unwrap();
+    assert_eq!(value["group"], "Clients");
+    let back: Product = serde_json::from_value(value).unwrap();
+    assert_eq!(back.group.as_deref(), Some("Clients"));
+}

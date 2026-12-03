@@ -9,7 +9,9 @@ export type ProductAction =
   | { kind: "workingCopy"; action: WorkingCopyAction }
   | { kind: "copy"; text: string; what: string }
   | { kind: "download"; version: string }
-  | { kind: "chooseVersion" };
+  | { kind: "chooseVersion" }
+  | { kind: "group"; group: string | null }
+  | { kind: "newGroup" };
 
 export interface ProductMenuState {
   /** undefined while unknown. */
@@ -23,6 +25,8 @@ export interface ProductMenuState {
   releaseActive: boolean;
   /** `std::env::consts::OS`: macos, windows, linux. */
   platform?: string;
+  /** Every sidebar group in use, for the Group submenu. */
+  groups?: string[];
 }
 
 /** Released versions per product, newest first, filled in the background for Download Version. */
@@ -107,6 +111,12 @@ export function productMenuItems(product: Product, s: ProductMenuState, run: (ac
         { text: "Working Copy Path", run: () => run({ kind: "copy", text: product.workingCopyPath, what: "Working copy path" }) },
       ],
     },
+    {
+      text: "Group",
+      icon: "folder",
+      note: product.group,
+      items: groupItems(s.groups ?? [], product.group, (group) => run(group === undefined ? { kind: "newGroup" } : { kind: "group", group })),
+    },
     "-",
     { text: "Mark Activity as Read", icon: "markRead", off: s.unread === 0 && "Nothing unread", run: () => run({ kind: "markRead" }) },
     { text: "Edit…", icon: "edit", shortcut: keys(s.platform, "I"), run: () => run({ kind: "edit" }) },
@@ -114,11 +124,23 @@ export function productMenuItems(product: Product, s: ProductMenuState, run: (ac
   ];
 }
 
+/** The Group submenu: move to an existing group, a new one (undefined), or out of its group (null). */
+function groupItems(groups: string[], current: string | undefined, pick: (group: string | null | undefined) => void, removable = !!current): MenuSpec[] {
+  return [
+    ...groups.map((g): MenuSpec => ({ text: g === current ? `✓ ${g}` : g, off: g === current && "Already in this group", run: () => pick(g) })),
+    ...(groups.length ? ["-" as const] : []),
+    { text: "New Group…", run: () => pick(undefined) },
+    { text: "Remove from Group", off: !removable && "Not in a group", run: () => pick(null) },
+  ];
+}
+
 /** Several products selected (⌘-click): the actions that make sense for all of them. */
-export function bulkMenuItems(count: number, run: (action: "refreshAll" | "updateAll" | "clear") => void): MenuSpec[] {
+export function bulkMenuItems(count: number, run: (action: "refreshAll" | "updateAll" | "clear") => void, groups: string[] = [],
+  group?: (group: string | null | undefined) => void): MenuSpec[] {
   return [
     { text: `Refresh ${count} Products`, icon: "refresh", run: () => run("refreshAll") },
     { text: `Update ${count} Working Copies`, icon: "update", run: () => run("updateAll") },
+    ...(group ? [{ text: `Move ${count} Products to Group`, icon: "folder", items: groupItems(groups, undefined, group, true) } as MenuSpec] : []),
     "-",
     { text: "Clear Selection", run: () => run("clear") },
   ];

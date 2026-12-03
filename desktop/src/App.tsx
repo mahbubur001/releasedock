@@ -121,6 +121,9 @@ export default function App() {
   /** “Releasing Testimonial Slider 3.0.4”: the release on screen names itself in the window title. */
   const [releaseTitle, setReleaseTitle] = useState<string>();
   const [compareFor, setCompareFor] = useState<Product>();
+  /** The products a New Group… sheet is for. */
+  const [newGroupFor, setNewGroupFor] = useState<string[]>();
+  const [newGroupName, setNewGroupName] = useState("");
   // For the ⌘R shortcut, which is registered once.
   const selectionRef = useRef(selection);
   selectionRef.current = selection;
@@ -257,9 +260,13 @@ export default function App() {
 
   // The product menu (components/productMenu.ts) and what each item does.
   const releaseActive = (id: string) => releases.some((r) => r.productId === id && !TERMINAL.includes(r.state));
+  const allGroups = [...new Set(products.map((p) => p.group).filter((g): g is string => !!g))].sort((a, b) => a.localeCompare(b));
+  /** Moves products into a group (null: out of their group), then reloads the sidebar. */
+  const moveToGroup = (ids: string[], group: string | null) =>
+    Promise.all(ids.map((id) => productMenuApi.setGroup(id, group))).then(() => reload(), failed("Could not change the group"));
   const menuState = (p: Product): ProductMenuState => ({
     workingCopyExists: workingCopyExists[p.id], localChanges: localChanges[p.id], unread: unread[p.id] ?? 0,
-    behind: !!server[p.id]?.behind, releaseActive: releaseActive(p.id), platform: info?.platform,
+    behind: !!server[p.id]?.behind, releaseActive: releaseActive(p.id), platform: info?.platform, groups: allGroups,
   });
   const failed = (what: string) => (e: unknown) => setNotice({ text: `${what}: ${errorText(e)}`, error: true });
   function runAction(p: Product, action: ProductAction) {
@@ -284,6 +291,8 @@ export default function App() {
       case "remove": setTrashWorkingCopy(false); setConfirmDelete(p); break;
       case "download": downloadVersion(p, action.version, setNotice); break;
       case "chooseVersion": setChooseVersionFor(p); break;
+      case "group": moveToGroup([p.id], action.group); break;
+      case "newGroup": setNewGroupFor([p.id]); break;
     }
   }
   function overviewAction(p: Product, action: OverviewAction) {
@@ -325,7 +334,7 @@ export default function App() {
         if (action === "refreshAll") { reload(); ids.forEach((id) => checkProduct(id, true)); }
         else if (action === "updateAll") updateAll(ids);
         else setMulti(new Set());
-      }) });
+      }, allGroups, (group) => (group === undefined ? setNewGroupFor(ids) : moveToGroup(ids, group))) });
       return;
     }
     openProductMenu(p, event.clientX, event.clientY);
@@ -440,6 +449,21 @@ export default function App() {
       {chooseVersionFor && (
         <ChooseVersionSheet product={chooseVersionFor} onClose={() => setChooseVersionFor(undefined)}
           onPick={(version) => { const p = chooseVersionFor; setChooseVersionFor(undefined); downloadVersion(p, version, setNotice); }} />
+      )}
+      {newGroupFor && (
+        <div className="scrim" onClick={() => setNewGroupFor(undefined)}>
+          <form className="card sheet" onClick={(e) => e.stopPropagation()} onSubmit={(e) => {
+            e.preventDefault();
+            if (!newGroupName.trim()) return;
+            moveToGroup(newGroupFor, newGroupName.trim()); setNewGroupFor(undefined); setNewGroupName("");
+          }}>
+            <h3>New group{newGroupFor.length > 1 ? ` for ${newGroupFor.length} products` : ""}</h3>
+            <p className="muted">Groups organize the sidebar, for example by client or by team. They're stored in ReleaseDock only; WordPress.org doesn't see them.</p>
+            <input className="field" autoFocus maxLength={40} placeholder="Group name" value={newGroupName} onChange={(e) => setNewGroupName(e.target.value)} />
+            <div className="actions"><button type="button" className="btn" onClick={() => setNewGroupFor(undefined)}>Cancel</button>
+              <button type="submit" className="btn blue" disabled={!newGroupName.trim()}>Create Group</button></div>
+          </form>
+        </div>
       )}
       {compareFor && (
         <CompareSheet product={compareFor} onClose={() => setCompareFor(undefined)} onChecked={(c) => setChecked(compareFor.id, c)}

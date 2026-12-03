@@ -1,3 +1,4 @@
+import { Fragment, useMemo, useState } from "react";
 import { AppInfo, Product, ReleaseRow, settingsApi, SvnStatus } from "../api";
 import { GearIcon, HistoryIcon, OverviewIcon, PlusIcon, ReleaseIcon } from "./Icons";
 import { ProductIcon } from "./ProductIcon";
@@ -35,6 +36,22 @@ export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct
   const tips: Partial<Record<Selection["kind"], string>> = {
     newRelease: waiting.length ? `Waiting for approval: ${waiting.map((r) => `${shortName(r.productName)}${r.version ? ` ${r.version}` : ""}`).join(", ")}` : undefined,
   };
+  // Groups (research feature #21): products without a group first, then each group by name; a group's
+  // open or closed state is remembered on this computer.
+  const grouped = useMemo(() => {
+    const names = [...new Set(products.map((p) => p.group).filter((g): g is string => !!g))].sort((a, b) => a.localeCompare(b));
+    return [{ name: undefined as string | undefined, items: products.filter((p) => !p.group) }, ...names.map((name) => ({ name, items: products.filter((p) => p.group === name) }))]
+      .filter((g) => g.items.length > 0);
+  }, [products]);
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => {
+    try { return new Set(JSON.parse(localStorage.getItem("rd.sidebar.collapsedGroups") ?? "[]")); } catch { return new Set(); }
+  });
+  const toggleGroup = (name: string) => setCollapsed((c) => {
+    const next = new Set(c);
+    if (next.has(name)) next.delete(name); else next.add(name);
+    localStorage.setItem("rd.sidebar.collapsedGroups", JSON.stringify([...next]));
+    return next;
+  });
   const nav = (key: Selection["kind"], label: string, Icon: typeof OverviewIcon) => (
     <li className={selection.kind === key ? "sel" : ""} title={tips[key]} onClick={() => onSelect({ kind: key } as Selection)}>
       <Icon />{label}{!!badges[key] && <span className="badge">{badges[key]}</span>}
@@ -66,7 +83,14 @@ export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct
           <button className="icon-btn add" title={`Add Product… ${addShortcut}`} onClick={onAddProduct}><PlusIcon /></button>
         </div>
         <ul className="nav">
-          {products.map((p) => (
+          {grouped.map(({ name, items }) => (
+            <Fragment key={name ?? ""}>
+              {name && (
+                <li className="grp-head" role="button" aria-expanded={!collapsed.has(name)} onClick={() => toggleGroup(name)}>
+                  <span className={`tw ${collapsed.has(name) ? "" : "open"}`}><svg viewBox="0 0 10 10" width="9" height="9" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M3.5 2 6.5 5l-3 3" /></svg></span>{name}<span className="n">{items.length}</span>
+                </li>
+              )}
+              {!(name && collapsed.has(name)) && items.map((p) => (
             <li key={p.id} className={`prod ${selection.kind === "product" && selection.id === p.id ? "sel" : ""} ${multi.has(p.id) ? "multi" : ""} ${menuTarget === p.id ? "ctx" : ""} ${marks?.(p.id).releasing ? "releasing" : ""}`}
               title={marks?.(p.id).releasing ? releasingText(marks(p.id).releasing!) : undefined} onClick={(e) => clickProduct(e, p)} onContextMenu={(e) => onProductMenu(e, p)}>
               <ProductIcon id={p.id} type={p.type} />
@@ -76,6 +100,8 @@ export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct
               </div>
               <Marks m={marks?.(p.id)} />
             </li>
+              ))}
+            </Fragment>
           ))}
           <li className="add-row" onClick={onAddProduct}>
             <span className="plus"><PlusIcon /></span>Add Product…<span className="key">{addShortcut}</span>
