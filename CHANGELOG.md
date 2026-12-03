@@ -19,6 +19,9 @@ See who changed each line, group your products, and keep file history when files
 - Revert and Fresh Checkout name the product, count and list the local changes, and say plainly that the revert itself can't be undone (the backup can bring the changes back).
 - In narrow windows the toolbar title shortens instead of running under the tabs.
 
+### Fixed
+- Windows: local changes are listed as `trunk/readme.txt` rather than `trunk\readme.txt`, and the working-copy root svn reports is shown with Windows separators.
+
 ## [0.7.2] - 2026-12-03
 
 Edit the commit message before you publish, and fixes found by checking every new screen.
