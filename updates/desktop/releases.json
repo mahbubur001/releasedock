@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.7.4",
+    "channel": "",
+    "notes": "See the ReleaseDock changelog for details.",
+    "date": "Thu, 03 Dec 2026 10:58:30 GMT",
+    "html": "<p>The original Mac-only ReleaseDock app (the Swift app, last version 0.3.1) is retired.</p><h3>Changed</h3><ul><li>The Swift app gets no more updates. This app replaces it on Mac, Windows and Linux and uses the same products, release history and saved passwords; the old app's update feed stays online, so a copy that's still installed keeps pointing to this one.</li><li>The app itself is unchanged from 0.7.3.</li></ul>"
+  },
+  {
     "version": "0.7.3",
     "channel": "",
     "notes": "See the ReleaseDock changelog for details.",
