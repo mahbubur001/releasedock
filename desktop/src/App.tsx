@@ -113,6 +113,8 @@ export default function App() {
     productTabs.activityStatus(id).then((s) => setUnread((old) => ({ ...old, [id]: s.unread.length })), () => {})), [track]);
   const checkProduct = useCallback((id: string) => { checkServer(id); checkLocal(id); checkActivity(id); }, [checkServer, checkLocal, checkActivity]);
   const [reloading, setReloading] = useState(false);
+  /** “Releasing Testimonial Slider 3.0.4”: the release on screen names itself in the window title. */
+  const [releaseTitle, setReleaseTitle] = useState<string>();
   const [compareFor, setCompareFor] = useState<Product>();
   // For the ⌘R shortcut, which is registered once.
   const selectionRef = useRef(selection);
@@ -327,13 +329,18 @@ export default function App() {
 
   const product = selection.kind === "product" ? products.find((p) => p.id === selection.id) : undefined;
   const fresh = refreshedAt ? `Refreshed ${ago(refreshedAt)}` : "Loading…";
-  const title = product ? shortName(product.name) : selection.kind === "history" ? "History" : selection.kind === "newRelease" ? "New Release" : "Overview";
+  const title = product ? shortName(product.name) : selection.kind === "history" ? "History" : selection.kind === "newRelease" ? releaseTitle ?? "New Release" : "Overview";
 
   return (
     <div className={`window platform-${info?.platform ?? "unknown"}`}>
       <Sidebar products={products} selection={selection} onSelect={(s) => { setSelection(s); setTab("overview"); setHistoryFocus(undefined); }} svn={svn} info={info} onAddProduct={() => setAddProduct({})}
         releases={releases} onProductMenu={productMenu} menuTarget={contextMenu?.productId} multi={multi} onMultiChange={setMulti}
-        marks={(id) => ({ local: localChanges[id] ?? 0, unread: unread[id] ?? 0, behind: !!server[id]?.behind, problem: server[id]?.problem, checking: (checking[id] ?? 0) > 0 })} />
+        marks={(id) => {
+          // A release under way names itself on the row; its staged files aren't shown as local changes.
+          const active = releases.find((r) => r.productId === id && !TERMINAL.includes(r.state));
+          return { local: active ? 0 : localChanges[id] ?? 0, unread: unread[id] ?? 0, behind: !!server[id]?.behind, problem: server[id]?.problem, checking: (checking[id] ?? 0) > 0,
+            releasing: active ? { version: active.version, state: active.state } : undefined };
+        }} />
       <section className="main">
         <Toolbar title={title} subtitle={fresh}>
           {product && <ProductTabs tab={tab} onChange={setTab} />}
@@ -364,7 +371,7 @@ export default function App() {
             </div></div>
           )}
           {!error && products.length > 0 && (
-            <NewRelease visible={selection.kind === "newRelease"} releaseRows={releases}
+            <NewRelease visible={selection.kind === "newRelease"} releaseRows={releases} onTitle={setReleaseTitle}
               products={products} requestedProductId={selection.kind === "newRelease" ? selection.productId : undefined}
               requestedKind={selection.kind === "newRelease" ? selection.releaseKind : undefined}
               resumeId={resumeId} onResumeTaken={() => setResumeId(undefined)}

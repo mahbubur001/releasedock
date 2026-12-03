@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReleaseDock — Which Product Is Releasing</title>
+<link rel="stylesheet" href="../desktop/src/styles/app.css">
+<link rel="stylesheet" href="../desktop/src/styles/extra.css">
+<style>
+  body { background: var(--content); color: var(--label); padding: 28px 24px 80px; overflow: auto; user-select: text; -webkit-user-select: text; }
+  .pv { max-width: 1180px; margin: 0 auto 56px; }
+  .pv > h1 { font-size: 13px; font-weight: 600; color: var(--label-2); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; }
+  .pv > p.lead { color: var(--label-2); font-size: 12.5px; margin-bottom: 16px; max-width: 780px; line-height: 1.55; }
+  .pv h2 { font-size: 12px; font-weight: 600; color: var(--label-2); margin: 22px 2px 8px; }
+  .cap { font-size: 11px; color: var(--label-2); margin: 8px 2px 0; line-height: 1.45; }
+  .changes { margin: 0 0 18px 18px; font-size: 12.5px; line-height: 1.6; color: var(--label-2); }
+  .changes b { color: var(--label); }
+
+  /* ---- A small app window: sidebar, toolbar, content (for context only) ---- */
+  .win { display: grid; grid-template-columns: 230px minmax(0, 1fr); border-radius: 12px; overflow: hidden; box-shadow: var(--window-shadow); background: var(--content); min-height: 560px; }
+  .side { background: var(--sidebar); border-right: .5px solid var(--separator); padding: 40px 8px 12px; font-size: 13px; }
+  .side .nv { display: flex; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 7px; color: var(--label); }
+  .side .nv.sel { background: var(--blue); color: #fff; }
+  .side .nv .badge { margin-left: auto; min-width: 18px; padding: 0 6px; border-radius: 9px; background: rgba(255,255,255,.25); font-size: 11px; font-weight: 600; text-align: center; }
+  .side .hd { font-size: 11px; font-weight: 600; color: var(--label-3); margin: 16px 10px 6px; }
+  .prow { display: flex; align-items: center; gap: 9px; padding: 5px 10px; border-radius: 7px; }
+  .prow .pi { width: 22px; height: 22px; border-radius: 6px; flex: none; display: grid; place-items: center; color: #fff; font-size: 11px; font-weight: 700; }
+  .prow .n { font-size: 13px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prow .s { font-size: 11px; color: var(--label-2); }
+  .prow .txt { min-width: 0; flex: 1; }
+  .prow .mk { margin-left: auto; font-size: 11px; font-weight: 600; flex: none; display: inline-flex; align-items: center; gap: 4px; }
+  .prow.releasing { background: color-mix(in srgb, var(--blue) 12%, transparent); box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--blue) 40%, transparent); }
+  .prow.releasing .s { color: var(--blue); font-weight: 500; }
+  .prow .old { color: var(--orange); }
+  .up { width: 14px; height: 14px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--blue) 30%, transparent); border-top-color: var(--blue); animation: spin .8s linear infinite; display: inline-block; }
+  .main { display: flex; flex-direction: column; min-width: 0; }
+  .tbar { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: .5px solid var(--separator); }
+  .tbar .tt { font-weight: 650; font-size: 13.5px; }
+  .tbar .st { font-size: 11px; color: var(--label-2); }
+  .tbar .tt .v { font-weight: 500; color: var(--label-2); }
+  .body { padding: 18px 22px 22px; max-width: 900px; }
+  .tbar .btn.blue { margin-left: auto; }
+
+  /* ---- Proposed: the release ticket — who, which version, and whether it is out yet ---- */
+  .ticket { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; padding: 14px 16px; border-radius: 12px; background: var(--card); box-shadow: var(--card-ring); margin-bottom: 16px; }
+  .ticket .icon { grid-row: span 2; width: 52px; height: 52px; border-radius: 13px; display: grid; place-items: center; color: #fff; font-size: 24px; box-shadow: 0 0 0 .5px var(--separator), 0 2px 6px rgba(0,0,0,.15); }
+  .ticket .name { font-size: 18px; font-weight: 700; letter-spacing: -.3px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ticket .meta { grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px 10px; font-size: 12px; color: var(--label-2); }
+  .ticket .meta .mono { font-size: 11.5px; }
+  .ver { grid-row: span 2; grid-column: 3; display: flex; align-items: center; gap: 8px; }
+  .vp { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 15px; font-weight: 600; padding: 4px 10px; border-radius: 8px; background: var(--fill); font-variant-numeric: tabular-nums; }
+  .vp small { display: block; font: 10px -apple-system, system-ui, sans-serif; color: var(--label-2); font-weight: 500; margin-top: 1px; }
+  .vp.from { color: var(--label-2); }
+  .vp.to.going { background: color-mix(in srgb, var(--blue) 16%, transparent); color: var(--blue); }
+  .vp.to.going small { color: var(--blue); }
+  .vp.to.live { background: color-mix(in srgb, var(--green) 16%, transparent); color: var(--green); }
+  .vp.to.live small { color: var(--green); }
+  .vp.to.not { background: var(--fill); color: var(--label-3); }
+  .vp.to.not .num { text-decoration: line-through; text-decoration-thickness: 1.5px; }
+  .vp.from.live { background: color-mix(in srgb, var(--green) 16%, transparent); color: var(--green); }
+  .vp.from.live small { color: var(--green); }
+  .arw { width: 34px; height: 2px; background: var(--fill-2); border-radius: 2px; position: relative; overflow: hidden; }
+  .arw.going::after { content: ""; position: absolute; inset: 0; width: 45%; background: var(--blue); animation: op-sweep 1.3s var(--ease-out) infinite; }
+  .arw.live { background: var(--green); }
+  .arw.not { background: repeating-linear-gradient(90deg, var(--red) 0 5px, transparent 5px 9px); }
+
+  /* Run card (as today) with one count */
+  .run-hero .glyph svg { width: 20px; height: 20px; }
+  .tl .mk svg { width: 12px; height: 12px; }
+  @media (prefers-reduced-motion: reduce) { .arw.going::after, .up { animation: none; } .arw.going::after { width: 100%; opacity: .4; } }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="up" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13V4M6 8l4-4 4 4M4 15.5h12"/></symbol>
+  <symbol id="ok" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2.5 6.5 2.3 2.3L9.5 3.7"/></symbol>
+  <symbol id="bub" viewBox="0 0 24 24" fill="currentColor"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4 3v-3H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></symbol>
+</svg>
+
+<section class="pv">
+  <h1>Which product is releasing</h1>
+  <p class="lead">Today the release screen names the product once, in small grey text, while the window title says “New Release”, the sidebar marks the product with ✎17 like a warning, and the screen shows three different file counts. Proposed:</p>
+  <ol class="changes">
+    <li><b>A release ticket at the top of every step</b> — icon, product name, and the version change as two pills: <span class="mono">3.0.3 → 3.0.4</span>. The new version's pill says where it is: <i>going out</i> (blue, while publishing), <i>live</i> (green, when verified), or crossed out <i>not released</i> when the release stops — then 3.0.3 shows it stays live.</li>
+    <li><b>The window title names it</b>: “Releasing Testimonial Slider 3.0.4”, then “Released …” or “Release stopped …”.</li>
+    <li><b>The sidebar row says it</b>: while a release runs, the product's row is tinted and reads “Releasing 3.0.4” with a spinner, instead of ✎17 (those changes are the release's own staged files). The New Release badge's tooltip names the product.</li>
+    <li><b>One count</b>: the progress card and the step rail both say “12 of 16 files sent”. The tag folder svn also reports isn't counted as a file.</li>
+    <li><b>The Package step shows the product</b>, not the folder name; the folder or ZIP is in its tooltip.</li>
+  </ol>
+</section>
+
+<!-- ============================================================ Publishing -->
+<section class="pv">
+  <h1>Publishing (your screenshot, proposed)</h1>
+  <div class="win">
+    <div class="side">
+      <div class="nv">Overview</div>
+      <div class="nv sel" title="Releasing Testimonial Slider and Showcase 3.0.4">New Release <span class="badge">1</span></div>
+      <div class="nv">History</div>
+      <div class="hd">Products</div>
+      <div class="prow"><span class="pi" style="background:#e8453c">N</span><div class="txt"><div class="n">News Ticker for Elementor</div><div class="s">1.0.5 · live</div></div></div>
+      <div class="prow"><span class="pi" style="background:#2f6bff">R</span><div class="txt"><div class="n">Radius Booking</div><div class="s">1.0.24 · live</div></div></div>
+      <div class="prow"><span class="pi" style="background:#2f6bff">S</span><div class="txt"><div class="n">ShopBuilder</div><div class="s">3.4.5 · live</div></div></div>
+      <div class="prow releasing" title="Releasing 3.0.4 to WordPress.org"><span class="pi" style="background:#5b5bf6"><svg width="13" height="13"><use href="#bub"/></svg></span><div class="txt"><div class="n">Testimonial Slider and S…</div><div class="s">Releasing 3.0.4</div></div><span class="mk"><span class="up"></span></span></div>
+      <div class="prow"><span class="pi" style="background:#7a5af8">T</span><div class="txt"><div class="n">The Post Grid</div><div class="s">7.9.11 · live</div></div></div>
+    </div>
+    <div class="main">
+      <div class="tbar"><div><div class="tt">Releasing Testimonial Slider <span class="v">3.0.4</span></div><div class="st">Sending files to WordPress.org</div></div><button class="btn blue">New Release…</button></div>
+      <div class="body">
+        <div class="ticket">
+          <span class="icon" style="background:#5b5bf6"><svg width="26" height="26"><use href="#bub"/></svg></span>
+          <span class="name">Testimonial Slider and Showcase</span>
+          <span class="ver"><span class="vp from">3.0.3<small>live now</small></span><span class="arw going"></span><span class="vp to going">3.0.4<small>going out</small></span></span>
+          <span class="meta"><span>Plugin</span><span>Assisted</span><span class="mono">plugins.svn.wordpress.org/testimonial-slider-and-showcase</span></span>
+        </div>
+
+        <div class="rail">
+          <div class="s done"><span class="dot"><svg width="14" height="14"><use href="#ok"/></svg></span><span class="lbl">Package</span><span class="sub" title="~/dev/testimonial-slider-and-showcase">Folder</span></div><div class="bar full"><i></i></div>
+          <div class="s done"><span class="dot"><svg width="14" height="14"><use href="#ok"/></svg></span><span class="lbl">Checks</span><span class="sub">5 warnings</span></div><div class="bar full"><i></i></div>
+          <div class="s done"><span class="dot"><svg width="14" height="14"><use href="#ok"/></svg></span><span class="lbl">Review</span><span class="sub">Approved</span></div><div class="bar half"><i></i></div>
+          <div class="s cur"><span class="dot">4</span><span class="lbl">Publish</span><span class="sub">12 of 16 files sent</span></div>
+        </div>
+
+        <div class="card run">
+          <div class="run-hero">
+            <span class="glyph"><svg><use href="#up"/></svg></span>
+            <div class="t"><h3>Sending files to WordPress.org…</h3><p>16 changed files and the new tag 3.0.4, in one commit</p></div>
+            <div class="right"><div class="pct">88%</div><div class="eta">12 of 16 files sent · 0:18</div></div>
+          </div>
+          <div class="pbar"><i style="width:88%"></i></div>
+          <div class="pmeta"><span>Transmitting file data</span><span class="mono">trunk/assets/js/app.min.js</span></div>
+          <div class="counts"><span class="a">+0 added</span><span class="m">~16 modified</span><span class="d">−0 deleted</span></div>
+          <div class="tl-head">Activity</div>
+          <ul class="tl">
+            <li class="g"><button class="grp">▸ Checks · 10 steps · 5 warnings</button></li>
+            <li class="ok"><span class="mk"><svg><use href="#ok"/></svg></span><span class="txt">Approved by user</span><span class="st">Approved</span></li>
+            <li class="ok"><span class="mk"><svg><use href="#ok"/></svg></span><span class="txt">Re-checking the working copy and repository</span><span class="st">Approved</span></li>
+            <li class="now"><span class="mk"><span class="spinner"></span></span><span class="txt">Committing to plugins.svn.wordpress.org/testimonial-slider-and-showcase</span><span class="st">Publishing</span></li>
+            <li class="wait"><span class="mk"></span><span class="txt">Verify the commit in the repository</span><span class="st"></span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="cap">The ticket, the title and the sidebar row all say the same thing: Testimonial Slider, 3.0.3 → 3.0.4, going out. Files are counted one way everywhere.</p>
+</section>
+
+<!-- ============================================================ The ticket in each state -->
+<section class="pv">
+  <h1>The ticket through the release</h1>
+  <p class="lead">Same place, same size in every step; only the new version's pill changes.</p>
+
+  <h2>Package and Checks — getting ready</h2>
+  <div class="ticket">
+    <span class="icon" style="background:#5b5bf6"><svg width="26" height="26"><use href="#bub"/></svg></span>
+    <span class="name">Testimonial Slider and Showcase</span>
+    <span class="ver"><span class="vp from">3.0.3<small>live now</small></span><span class="arw"></span><span class="vp to">3.0.4<small>checking</small></span></span>
+    <span class="meta"><span>Plugin</span><span>Assisted</span><span>Step 3 of 10</span></span>
+  </div>
+
+  <h2>Review — waiting for you</h2>
+  <div class="ticket">
+    <span class="icon" style="background:#5b5bf6"><svg width="26" height="26"><use href="#bub"/></svg></span>
+    <span class="name">Testimonial Slider and Showcase</span>
+    <span class="ver"><span class="vp from">3.0.3<small>live now</small></span><span class="arw"></span><span class="vp to">3.0.4<small>ready to approve</small></span></span>
+    <span class="meta"><span>Plugin</span><span>Assisted</span><span>17 SVN changes · trunk + tags/3.0.4</span></span>
+  </div>
+
+  <h2>Published and verified</h2>
+  <div class="ticket">
+    <span class="icon" style="background:#5b5bf6"><svg width="26" height="26"><use href="#bub"/></svg></span>
+    <span class="name">Testimonial Slider and Showcase</span>
+    <span class="ver"><span class="vp from">3.0.3<small>before</small></span><span class="arw live"></span><span class="vp to live">3.0.4<small>live · r3841720</small></span></span>
+    <span class="meta"><span>Plugin</span><span>Released 1 minute ago</span><span>WordPress.org can take a few minutes to update its page</span></span>
+  </div>
+  <p class="cap">Title: “Released Testimonial Slider 3.0.4”. Sidebar row: “3.0.4 · live”.</p>
+
+  <h2>Stopped — nothing was committed</h2>
+  <div class="ticket">
+    <span class="icon" style="background:#5b5bf6"><svg width="26" height="26"><use href="#bub"/></svg></span>
+    <span class="name">Testimonial Slider and Showcase</span>
+    <span class="ver"><span class="vp from live">3.0.3<small>stays live</small></span><span class="arw not"></span><span class="vp to not"><span class="num">3.0.4</span><small>not released</small></span></span>
+    <span class="meta"><span>Plugin</span><span style="color:var(--red)">Release stopped · nothing was committed</span></span>
+  </div>
+  <p class="cap">Title: “Release stopped: Testimonial Slider 3.0.4”. Sidebar row back to “3.0.3 · live”, with a red mark until you open it.</p>
+</section>
+
+<!-- ============================================================ Sidebar row -->
+<section class="pv">
+  <h1>Sidebar row</h1>
+  <div style="display:grid;grid-template-columns:repeat(3,250px);gap:16px">
+    <div><div class="side" style="padding:10px 8px"><div class="prow"><span class="pi" style="background:#5b5bf6"><svg width="13" height="13"><use href="#bub"/></svg></span><div class="txt"><div class="n">Testimonial Slider and S…</div><div class="s">3.0.3 · live</div></div><span class="mk old">✎17</span></div></div><p class="cap">Today: ✎17 reads as 17 problems.</p></div>
+    <div><div class="side" style="padding:10px 8px"><div class="prow releasing"><span class="pi" style="background:#5b5bf6"><svg width="13" height="13"><use href="#bub"/></svg></span><div class="txt"><div class="n">Testimonial Slider and S…</div><div class="s">Releasing 3.0.4</div></div><span class="mk"><span class="up"></span></span></div></div><p class="cap">During a release: the release's own staged files aren't shown as local changes.</p></div>
+    <div><div class="side" style="padding:10px 8px"><div class="prow"><span class="pi" style="background:#5b5bf6"><svg width="13" height="13"><use href="#bub"/></svg></span><div class="txt"><div class="n">Testimonial Slider and S…</div><div class="s">3.0.4 · live</div></div></div></div><p class="cap">After it lands.</p></div>
+  </div>
+</section>
+
+</body>
+</html>

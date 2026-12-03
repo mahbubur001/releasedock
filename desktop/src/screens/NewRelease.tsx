@@ -11,7 +11,7 @@ import {
 import { ProductIcon } from "../components/ProductIcon";
 import { shortName } from "../components/Sidebar";
 import { useSvnUsername } from "../components/useSvnUsername";
-import { ago, stateLabel, stateTone } from "./format";
+import { ago, stateLabel } from "./format";
 import type { RestoreRequest } from "./RestoreBump";
 
 /** Swift `CommitMessageTemplate.presets` and its defaults. */
@@ -38,6 +38,8 @@ const TERMINAL = ["completed", "failed", "cancelled"];
 
 interface Props {
   products: Product[];
+  /** The window title for the release on screen: “Releasing Testimonial Slider 3.0.4”; undefined on the Package step. */
+  onTitle?: (title: string | undefined) => void;
   /** For “Used Before” templates (Swift `recentCommitTemplates`). */
   releaseRows: ReleaseRow[];
   /** False while another section is shown: the release stays as it is (Swift keeps it in AppModel). */
@@ -336,12 +338,39 @@ export function NewRelease(props: Props) {
   const runningId = record?.id ?? log[log.length - 1]?.releaseId;
   const committing = stage === "publishing" && runLog.some((e) => e.releaseId === runningId && (e.state === "publishing" || e.state === "verifying"));
   const progress = commitProgress?.releaseId === runningId ? commitProgress : undefined;
+  const fileChanges = record?.preview?.changes.filter((c) => !c.isDirectory).length ?? 0;
   const runSubtitle = stage === "publishing" && record
-    ? `${shortName(record.productName)} ${record.version ?? ""} · ${(product?.svnRepositoryURL ?? "").replace(/^\w+:\/\//, "").replace(/\/$/, "")}`
+    ? `${fileChanges} changed file${fileChanges === 1 ? "" : "s"}${record.releaseKind !== "readmeUpdate" && record.version ? ` and the new tag ${record.version}` : ""}, in one commit`
     : product ? `${shortName(product.name)} · ${MODE_LABEL[mode]}` : "";
+
+  // Which product and version this is, in every step (design-preview/release-identity.html).
+  const inspectedVersion = runLog.map((e) => /version ([^\s;,]+?)\.?$/.exec(e.message)?.[1]).filter(Boolean).pop();
+  const shownVersion = record?.version ?? inspectedVersion;
+  const readmeRun = (record?.releaseKind ?? kind) === "readmeUpdate";
+  const ticketPhase: TicketPhase | undefined = stage === "running" ? "checking" : stage === "review" ? "review" : stage === "publishing" ? "going"
+    : stage === "done" && record ? (record.state === "completed" ? (record.mode === "dryRun" ? "review" : "live") : record.state === "recoveryRequired" ? "recovery" : "not") : undefined;
+  const ticketName = record?.productName ?? product?.name;
+  const releaseTitle = ticketPhase && ticketName
+    ? `${ticketPhase === "live" ? "Released" : ticketPhase === "not" ? "Release stopped:" : ticketPhase === "review" ? "Review" : ticketPhase === "recovery" ? "Needs recovery:" : "Releasing"} ${shortName(ticketName)}${shownVersion ? ` ${shownVersion}` : ""}`
+    : undefined;
+  useEffect(() => { props.onTitle?.(visible ? releaseTitle : undefined); }, [releaseTitle, visible]);
+  const changeCount = record?.preview?.changes.length;
+  const ticketMeta = <>
+    <span>{(record?.productType ?? product?.type) === "theme" ? "Theme" : "Plugin"}</span>
+    <span>{record?.mode === "dryRun" || mode === "dryRun" ? "Dry Run" : MODE_LABEL[record?.mode ?? mode]}</span>
+    {stage === "review" && changeCount != null && <span>{changeCount} SVN change{changeCount === 1 ? "" : "s"}</span>}
+    {stage === "publishing" && product && <span className="mono">{product.svnRepositoryURL.replace(/^\w+:\/\//, "").replace(/\/$/, "")}</span>}
+    {ticketPhase === "live" && <span>WordPress.org can take a few minutes to update its page</span>}
+    {ticketPhase === "not" && <span style={{ color: "var(--red)" }}>{record?.state === "cancelled" ? "Release cancelled" : "Release stopped"} · nothing was committed</span>}
+  </>;
 
   return (
     <div className="pad new-release" style={visible ? undefined : { display: "none" }}>
+      {ticketPhase && ticketName && (record?.productID ?? productId) && (
+        <ReleaseTicket productId={(record?.productID ?? productId)!} type={record?.productType ?? product?.type ?? "plugin"} name={ticketName}
+          from={record?.previousVersion ?? product?.currentVersion} to={shownVersion} readme={readmeRun} phase={ticketPhase}
+          revision={record?.committedRevision} meta={ticketMeta} />
+      )}
       <Steps stage={stage} record={record} source={source?.path} runLog={runLog} progress={progress} checking={op === "prepare"} />
       {error && <div className="card problem"><b>{stage === "package" ? "Could not prepare the release" : "Something stopped the release"}</b><p className="selectable">{error}</p></div>}
 
@@ -481,6 +510,37 @@ type RunKind = "prepare" | "publish" | "other";
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** The step rail (design-preview/release-progress.html, A1): finished steps in green, live status under the current one. */
+/** One count for the commit, in the step rail and the progress card: files whose content was sent, of those to send.
+ *  Paths without content (the new tag folder, deletions) are counted by svn but not shown as a second number. */
+function filesSent(p: CommitProgress) {
+  return p.totalFiles > 0 ? `${p.filesSent} of ${p.totalFiles} file${p.totalFiles === 1 ? "" : "s"} sent` : `${p.paths} of ${p.totalPaths} changes sent`;
+}
+
+/** The release ticket (design-preview/release-identity.html): which product, which version change, and whether
+ *  the new version is out yet — the same card in every step. */
+type TicketPhase = "checking" | "review" | "going" | "live" | "not" | "recovery";
+const PHASE_NOTE: Record<TicketPhase, string> = { checking: "checking", review: "ready to approve", going: "going out", live: "live", not: "not released", recovery: "needs recovery" };
+
+function ReleaseTicket({ productId, type, name, from, to, readme, phase, revision, meta }: {
+  productId: string; type: "plugin" | "theme"; name: string; from?: string; to?: string; readme: boolean;
+  phase: TicketPhase; revision?: number; meta: React.ReactNode;
+}) {
+  const toNote = phase === "live" && revision ? `live · r${revision}` : readme && phase !== "not" ? `readme update · ${PHASE_NOTE[phase]}` : PHASE_NOTE[phase];
+  const fromNote = phase === "live" ? "before" : phase === "not" ? "stays live" : "live now";
+  const arrow = phase === "going" ? "going" : phase === "live" ? "live" : phase === "not" ? "not" : phase === "recovery" ? "warn" : "";
+  return (
+    <div className="ticket">
+      <span className="icon"><ProductIcon id={productId} type={type} size={52} /></span>
+      <span className="name" title={name}>{name}</span>
+      <span className="ver">
+        {from && !readme && <><span className={`vp from ${phase === "not" ? "live" : ""}`}>{from}<small>{fromNote}</small></span><span className={`arw ${arrow}`} /></>}
+        {to && <span className={`vp to ${phase}`}><span className="num">{to}</span><small>{toNote}</small></span>}
+      </span>
+      <span className="meta">{meta}</span>
+    </div>
+  );
+}
+
 function Steps({ stage, record, source, runLog, progress, checking }: {
   stage: Stage; record?: ReleaseRecord; source?: string; runLog: PipelineEvent[]; progress?: CommitProgress; checking: boolean;
 }) {
@@ -492,7 +552,7 @@ function Steps({ stage, record, source, runLog, progress, checking }: {
   const warnings = record?.validation?.results.filter((r) => r.status === "warning").length ?? 0;
   const last = runLog[runLog.length - 1]?.state;
   const sub = (i: number): string => {
-    if (i === 0) return isDone(0) && source ? source.split(/[\\/]/).pop() ?? "" : "";
+    if (i === 0) return isDone(0) && source ? (/\.zip$/i.test(source) ? "ZIP" : "Folder") : "";
     if (i === 1) {
       if (isDone(1)) return warnings ? plural(warnings, "warning") : "Passed";
       return checking && step >= 0 ? `Step ${step + 1} of ${CHECK_STEPS.length}` : "";
@@ -502,7 +562,7 @@ function Steps({ stage, record, source, runLog, progress, checking }: {
     if (stage === "done") return record?.state === "cancelled" ? "Cancelled" : record?.state === "recoveryRequired" ? "Needs recovery" : "Stopped";
     if (stage !== "publishing") return "";
     if (last === "verifying") return "Verifying";
-    if (progress) return `${progress.paths} / ${progress.totalPaths} files`;
+    if (progress) return filesSent(progress);
     return last === "publishing" ? "Committing" : "Preparing";
   };
   return (
@@ -516,7 +576,7 @@ function Steps({ stage, record, source, runLog, progress, checking }: {
             <div className={`s ${state}`}>
               <span className="dot">{state === "done" ? <CheckGlyph /> : i + 1}</span>
               <span className="lbl">{label}</span>
-              {text && <span className="sub" title={text}>{text}</span>}
+              {text && <span className="sub" title={i === 0 && source ? source : text}>{text}</span>}
             </div>
           </Fragment>
         );
@@ -592,9 +652,9 @@ function RunProgress({ kind, log, runLog, title, subtitle, progress, changes, st
       heading = "Sending files to WordPress.org…";
       fraction = progress.fraction;
       const sending = progress.filesSent > 0;
-      right = `${sending ? progress.filesSent : progress.paths} of ${sending ? progress.totalFiles : progress.totalPaths} · ${time}`;
+      right = `${filesSent(progress)} · ${time}`;
       detail = sending ? "Transmitting file data" : progress.action ?? "";
-      detailRight = sending ? plural(progress.totalFiles, "file") : progress.path ?? "";
+      detailRight = progress.path ?? "";
       upcoming = ["Verify the commit in the repository"];
     } else {
       right = committing ? time : `Preparing · ${time}`;
@@ -835,12 +895,6 @@ function Review({ record, product, canGoBack, onBack, onCheckAgain, onCancel, on
       {dryRun && record.state === "completed" && (
         <div className="card" style={{ color: "var(--green)" }}>✓ Dry run complete. Everything was checked and staged; nothing was committed and the working copy was restored.</div>
       )}
-      <div className="card hero">
-        <div>
-          <h2>{shortName(record.productName)} {record.previousVersion && !readme ? `${record.previousVersion} → ` : ""}{record.version}{readme ? " readme update" : ""}</h2>
-          <div className="meta"><span>{record.productType === "theme" ? "Theme" : "Plugin"}</span><span>{record.mode === "dryRun" ? "Dry Run" : record.mode === "automatic" ? "Automatic" : "Assisted"}</span></div>
-        </div>
-      </div>
 
       <ReleaseSections record={record} details={details} approval />
 
@@ -1136,10 +1190,6 @@ function Outcome({ record, onAnother, onViewHistory }: { record: ReleaseRecord; 
   const published = record.state === "completed" && record.mode !== "dryRun";
   return (
     <>
-      <div className="card hero">
-        <div><h2>{published ? `Published ${shortName(record.productName)} ${record.version}` : stateLabel[record.state] ?? record.state}</h2>
-          <div className="meta"><span className={`tag ${stateTone(record.state)}`}>{stateLabel[record.state] ?? record.state}</span></div></div>
-      </div>
       {published && <ReleaseOutcome record={record} details={details} />}
       {!published && record.errors.length > 0 && <ul className="selectable">{record.errors.map((e, i) => <li key={i}>{e}</li>)}</ul>}
       <ActionBar note="Release recorded in History." symbol="✓">

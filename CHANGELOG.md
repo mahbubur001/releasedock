@@ -4,6 +4,17 @@ All notable changes to ReleaseDock are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-03
+
+Always clear which product is being released.
+
+### Changed
+- Every step of New Release shows a release card at the top: the product's icon and name, and the version change, such as **3.0.3 → 3.0.4**. The new version says where it is: checking, ready to approve, going out, live (with its revision), or crossed out as not released, with the old version marked as staying live.
+- The window title names the release: “Releasing Testimonial Slider 3.0.4”, then “Released …” or “Release stopped: …”.
+- While a release runs, the product's sidebar row is tinted and reads “Releasing 3.0.4” instead of showing the release's own staged files as local changes. The New Release badge's tooltip names the products waiting for approval.
+- Publishing counts files one way everywhere: “12 of 16 files sent”, and says what is in the commit (“16 changed files and the new tag 3.0.4, in one commit”).
+- The Package step says Folder or ZIP; the full path is in its tooltip.
+
 ## [0.7.0] - 2026-12-03
 
 Edit a file and commit it to trunk without leaving ReleaseDock, and see what every product menu action is doing.

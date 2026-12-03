@@ -21,7 +21,7 @@ interface Props {
   multi: Set<string>;
   onMultiChange: (ids: Set<string>) => void;
   /** Status at a glance (research P1 #1): local changes, unread commits, server ahead, server unreachable. */
-  marks?: (productId: string) => { local: number; unread: number; behind: boolean; problem?: string; checking?: boolean };
+  marks?: (productId: string) => RowMarks;
 }
 
 export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct, releases, onProductMenu, menuTarget, multi, onMultiChange, marks }: Props) {
@@ -30,8 +30,13 @@ export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct
     newRelease: releases.filter((r) => r.state === "previewed" || r.state === "approved").length,
     history: releases.filter((r) => r.state === "recoveryRequired").length,
   };
+  // The New Release badge says which products it counts (design-preview/release-identity.html).
+  const waiting = releases.filter((r) => r.state === "previewed" || r.state === "approved");
+  const tips: Partial<Record<Selection["kind"], string>> = {
+    newRelease: waiting.length ? `Waiting for approval: ${waiting.map((r) => `${shortName(r.productName)}${r.version ? ` ${r.version}` : ""}`).join(", ")}` : undefined,
+  };
   const nav = (key: Selection["kind"], label: string, Icon: typeof OverviewIcon) => (
-    <li className={selection.kind === key ? "sel" : ""} onClick={() => onSelect({ kind: key } as Selection)}>
+    <li className={selection.kind === key ? "sel" : ""} title={tips[key]} onClick={() => onSelect({ kind: key } as Selection)}>
       <Icon />{label}{!!badges[key] && <span className="badge">{badges[key]}</span>}
     </li>
   );
@@ -62,11 +67,12 @@ export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct
         </div>
         <ul className="nav">
           {products.map((p) => (
-            <li key={p.id} className={`prod ${selection.kind === "product" && selection.id === p.id ? "sel" : ""} ${multi.has(p.id) ? "multi" : ""} ${menuTarget === p.id ? "ctx" : ""}`} onClick={(e) => clickProduct(e, p)} onContextMenu={(e) => onProductMenu(e, p)}>
+            <li key={p.id} className={`prod ${selection.kind === "product" && selection.id === p.id ? "sel" : ""} ${multi.has(p.id) ? "multi" : ""} ${menuTarget === p.id ? "ctx" : ""} ${marks?.(p.id).releasing ? "releasing" : ""}`}
+              title={marks?.(p.id).releasing ? releasingText(marks(p.id).releasing!) : undefined} onClick={(e) => clickProduct(e, p)} onContextMenu={(e) => onProductMenu(e, p)}>
               <ProductIcon id={p.id} type={p.type} />
               <div className="txt">
                 <div className="n">{shortName(p.name)}</div>
-                <div className="s">{p.currentVersion ? `${p.currentVersion} · live` : "Not released yet"}</div>
+                <div className="s">{marks?.(p.id).releasing ? releasingText(marks(p.id).releasing!) : p.currentVersion ? `${p.currentVersion} · live` : "Not released yet"}</div>
               </div>
               <Marks m={marks?.(p.id)} />
             </li>
@@ -98,7 +104,18 @@ export function shortName(name: string): string {
   return name.split(/\s[–-]\s/)[0];
 }
 
-function Marks({ m }: { m?: { local: number; unread: number; behind: boolean; problem?: string; checking?: boolean } }) {
+type RowMarks = { local: number; unread: number; behind: boolean; problem?: string; checking?: boolean; releasing?: { version?: string; state: string } };
+
+/** The row's second line while a release is under way (design-preview/release-identity.html). */
+function releasingText(r: { version?: string; state: string }) {
+  const v = r.version ? ` ${r.version}` : "";
+  if (r.state === "previewed") return `Release${v} · review`;
+  if (r.state === "recoveryRequired") return `Release${v} needs recovery`;
+  return `Releasing${v}`;
+}
+
+function Marks({ m }: { m?: RowMarks }) {
+  if (m?.releasing && m.releasing.state !== "previewed" && m.releasing.state !== "recoveryRequired") return <span className="marks"><span className="spinner" title={releasingText(m.releasing)} /></span>;
   if (m?.checking) return <span className="marks"><span className="spinner" title="Checking WordPress.org…" aria-label="Checking WordPress.org" /></span>;
   if (!m || (!m.local && !m.unread && !m.behind && !m.problem)) return null;
   return (
