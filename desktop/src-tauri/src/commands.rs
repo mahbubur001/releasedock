@@ -218,14 +218,16 @@ pub fn ui_test_release(state: State<'_, AppState>) -> Option<UiTestRelease> {
     Some(UiTestRelease { product_id, source_path, mode, publish })
 }
 
-/// Debug builds only: `RELEASEDOCK_UI_TEST_VIEW=<product id>|<tab>|<1 to open the transcript>`
-/// opens a product tab on launch. Used to check the UI.
+/// Debug builds only: `RELEASEDOCK_UI_TEST_VIEW=<product id>|<tab>|<1 to open the transcript>[|<action>]`
+/// opens a product tab on launch, and optionally starts a working-copy action as the product menu
+/// would (`update`, `cleanUp`, `vacuum`, `incoming`, `revert`, `freshCheckout`). Used to check the UI.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UiTestView {
     product_id: String,
     tab: String,
     transcript: bool,
+    action: Option<String>,
 }
 
 #[tauri::command]
@@ -234,11 +236,12 @@ pub fn ui_test_view() -> Option<UiTestView> {
         return None;
     }
     let spec = std::env::var("RELEASEDOCK_UI_TEST_VIEW").ok()?;
-    let mut parts = spec.splitn(3, '|');
+    let mut parts = spec.splitn(4, '|');
     Some(UiTestView {
         product_id: parts.next()?.to_owned(),
         tab: parts.next().unwrap_or("overview").to_owned(),
         transcript: parts.next() == Some("1"),
+        action: parts.next().filter(|a| !a.is_empty()).map(str::to_owned),
     })
 }
 

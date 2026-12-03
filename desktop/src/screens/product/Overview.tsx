@@ -36,6 +36,8 @@ interface Props {
   releases: ReleaseRow[];
   status: ProductStatus;
   onCheckServer: () => void;
+  /** A check against WordPress.org is running. */
+  checking?: boolean;
   onAction: (action: OverviewAction) => void;
   /** Continue a release waiting in New Release. */
   onOpenRelease: (releaseId: string) => void;
@@ -44,7 +46,7 @@ interface Props {
 
 type Attention = { tone: "orange" | "blue" | "red" | "purple" | "green"; icon: IconName; title: string; text: string; action?: { label: string; run: () => void; web?: boolean; disabled?: string } };
 
-export function ProductOverview({ product, releases, status, onCheckServer, onAction, onOpenRelease, onBump }: Props) {
+export function ProductOverview({ product, releases, status, onCheckServer, checking, onAction, onOpenRelease, onBump }: Props) {
   const stats = useAsync(() => screenApi.directoryStats(product.id), product.id);
   const health = useAsync(() => screenApi.health(product.id), `${product.id}:${stats.data?.fetchedAt ?? ""}`);
   const recent = useAsync(() => productTabs.activity(product.id, 5), `${product.id}:${status.server?.checkedAt ?? ""}`);
@@ -124,17 +126,20 @@ export function ProductOverview({ product, releases, status, onCheckServer, onAc
           </div>
         </div>
         <div className="fresh">
-          {server?.problem && server.problemKind === "network"
-            ? <span><span className="dot red" /><b>Can't reach the SVN server</b> · {server.problem}</span>
+          {checking && !server
+            ? <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span className="spinner" /> Checking WordPress.org…</span>
+            : server?.problem
+            ? <span className="selectable"><span className="dot red" /><b>{server.problemKind === "network" ? "Can't reach the SVN server" : "Can't check WordPress.org"}</b> · {server.problem.split("\n")[0]}</span>
             : status.workingCopyExists === false
               ? <span><span className="dot orange" />Working copy <b>not checked out yet</b></span>
               : <>
                 <span><span className="dot" />Working copy <b>{server?.localRevision ? `r${server.localRevision}` : "…"}</b></span>
-                <span>{server?.behind ? <><span className="dot blue" /><b>Commits on the server</b> you don't have</> : <><span className="dot" />Up to date with WordPress.org</>}</span>
+                <span>{checking ? <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span className="spinner" /> Checking WordPress.org…</span>
+                  : server?.behind ? <><span className="dot blue" /><b>Commits on the server</b> you don't have</> : <><span className="dot" />Up to date with WordPress.org</>}</span>
                 <span>{status.localChanges ? <><span className="dot orange" /><b>{status.localChanges} local change{status.localChanges === 1 ? "" : "s"}</b></> : "No local changes"}</span>
               </>}
           <span className="acts">{server && <span>Checked <Ago at={server.checkedAt} /></span>}
-            <button className="btn sm" onClick={() => { onCheckServer(); stats.reload(); screenApi.directoryStats(product.id, true).then(() => stats.reload(), () => {}); }}>Check Now</button></span>
+            <button className="btn sm" disabled={checking} onClick={() => { onCheckServer(); stats.reload(); screenApi.directoryStats(product.id, true).then(() => stats.reload(), () => {}); }}>Check Now</button></span>
         </div>
       </div>
 

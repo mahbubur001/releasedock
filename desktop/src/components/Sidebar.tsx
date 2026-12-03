@@ -21,7 +21,7 @@ interface Props {
   multi: Set<string>;
   onMultiChange: (ids: Set<string>) => void;
   /** Status at a glance (research P1 #1): local changes, unread commits, server ahead, server unreachable. */
-  marks?: (productId: string) => { local: number; unread: number; behind: boolean; problem?: string };
+  marks?: (productId: string) => { local: number; unread: number; behind: boolean; problem?: string; checking?: boolean };
 }
 
 export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct, releases, onProductMenu, menuTarget, multi, onMultiChange, marks }: Props) {
@@ -98,7 +98,8 @@ export function shortName(name: string): string {
   return name.split(/\s[–-]\s/)[0];
 }
 
-function Marks({ m }: { m?: { local: number; unread: number; behind: boolean; problem?: string } }) {
+function Marks({ m }: { m?: { local: number; unread: number; behind: boolean; problem?: string; checking?: boolean } }) {
+  if (m?.checking) return <span className="marks"><span className="spinner" title="Checking WordPress.org…" aria-label="Checking WordPress.org" /></span>;
   if (!m || (!m.local && !m.unread && !m.behind && !m.problem)) return null;
   return (
     <span className="marks">

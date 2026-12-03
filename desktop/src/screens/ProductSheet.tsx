@@ -108,7 +108,9 @@ export function ProductSheet({ request, platform, onClose, onSaved }: {
           {screen === "chooser" && <Chooser onChoose={setScreen} />}
           {screen === "checkout" && <Checkout add={add} run={run} working={working} mac={mac} />}
           {screen === "existing" && <Existing add={add} run={run} working={working} mac={mac} />}
-          {(screen === "manual" || screen === "edit") && editor.draft && <Editor editor={editor} mac={mac} />}
+          {(screen === "manual" || screen === "edit") && (editor.draft ? <Editor editor={editor} mac={mac} />
+            : <div className="group" aria-busy="true"><div className="waiting-rows">{[120, 90, 140, 110].map((w, i) => (
+              <div key={i} className="r"><span className="sk" style={{ width: w }} /><span className="sk" style={{ width: "45%", marginLeft: "auto" }} /></div>))}</div></div>)}
         </div>
         <div className="psheet-foot">
           {working ? (

@@ -9,7 +9,7 @@ use rd_store::ProductRepository;
 use rd_svn::{SvnServicing, SvnTranscribing, TranscriptEntry};
 use serde::Serialize;
 use std::sync::Arc;
-use tauri::State;
+use tauri::{AppHandle, State};
 
 type Result<T> = std::result::Result<T, CommandError>;
 
@@ -184,18 +184,20 @@ pub async fn older_tags_downloaded(state: State<'_, AppState>, product_id: Strin
 }
 
 #[tauri::command]
-pub async fn update_working_copy(state: State<'_, AppState>, product_id: String) -> Result<WorkingCopyState> {
+pub async fn update_working_copy(app: AppHandle, state: State<'_, AppState>, product_id: String) -> Result<WorkingCopyState> {
     let id = Id::parse(&product_id).ok_or("Invalid product id")?;
     let pipeline = state.pipeline.clone().ok_or("Releases are unavailable.")?;
-    Ok(pipeline.update_working_copy(id).await?)
+    let (updated, _) = crate::wc_progress::observed(&app, &product_id, Box::pin(pipeline.update_working_copy(id))).await;
+    Ok(updated?)
 }
 
 /// Backs everything up, then reverts; returns the backup's path.
 #[tauri::command]
-pub async fn revert_working_copy(state: State<'_, AppState>, product_id: String) -> Result<Option<String>> {
+pub async fn revert_working_copy(app: AppHandle, state: State<'_, AppState>, product_id: String) -> Result<Option<String>> {
     let id = Id::parse(&product_id).ok_or("Invalid product id")?;
     let pipeline = state.pipeline.clone().ok_or("Releases are unavailable.")?;
-    Ok(pipeline.revert_working_copy(id).await?.map(|p| p.display().to_string()))
+    let (reverted, _) = crate::wc_progress::observed(&app, &product_id, Box::pin(pipeline.revert_working_copy(id))).await;
+    Ok(reverted?.map(|p| p.display().to_string()))
 }
 
 #[tauri::command]
@@ -547,15 +549,42 @@ pub async fn compare_versions(state: State<'_, AppState>, product_id: String, fr
     Ok(changes)
 }
 
+/// The `.svn` folder's size before and after Free Up Disk Space.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Vacuumed {
+    before: u64,
+    after: u64,
+}
+
 /// Frees disk space held by pristine copies no file uses any more (`svn cleanup --vacuum-pristines`).
 #[tauri::command]
-pub async fn vacuum_working_copy(state: State<'_, AppState>, product_id: String) -> Result<()> {
+pub async fn vacuum_working_copy(state: State<'_, AppState>, product_id: String) -> Result<Vacuumed> {
     let product = product(&state, &product_id)?;
+    let admin = product.working_copy_dir().join(".svn");
+    let size = |path: std::path::PathBuf| async move {
+        tauri::async_runtime::spawn_blocking(move || folder_size(&path)).await.unwrap_or(0)
+    };
+    let before = size(admin.clone()).await;
     state
         .svn
         .vacuum(&product.working_copy_dir())
         .await
-        .map_err(|e| CommandError::from(rd_pipeline::ReleaseError::Svn(e)))
+        .map_err(|e| CommandError::from(rd_pipeline::ReleaseError::Svn(e)))?;
+    Ok(Vacuumed { before, after: size(admin).await })
+}
+
+/// Bytes of the files under `path`; links are not followed, unreadable entries count as 0.
+fn folder_size(path: &std::path::Path) -> u64 {
+    let Ok(entries) = std::fs::read_dir(path) else { return 0 };
+    entries
+        .flatten()
+        .map(|entry| match entry.file_type() {
+            Ok(kind) if kind.is_dir() => folder_size(&entry.path()),
+            Ok(kind) if kind.is_file() => entry.metadata().map(|m| m.len()).unwrap_or(0),
+            _ => 0,
+        })
+        .sum()
 }
 
 #[cfg(test)]

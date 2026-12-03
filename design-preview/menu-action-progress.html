@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReleaseDock — Progress for Every Product Menu Action</title>
+<link rel="stylesheet" href="../desktop/src/styles/app.css">
+<link rel="stylesheet" href="../desktop/src/styles/extra.css">
+<link rel="stylesheet" href="../desktop/src/styles/product-v3.css">
+<style>
+  body { background: var(--content); color: var(--label); padding: 28px 24px 80px; overflow: auto; user-select: text; -webkit-user-select: text; }
+  .pv { max-width: 940px; margin: 0 auto 56px; }
+  .pv > h1 { font-size: 13px; font-weight: 600; color: var(--label-2); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 6px; }
+  .pv > p.lead { color: var(--label-2); font-size: 12.5px; margin-bottom: 16px; max-width: 720px; line-height: 1.55; }
+  .pv h2 { font-size: 12px; font-weight: 600; color: var(--label-2); margin: 22px 2px 8px; }
+  .pv h2 .why { font-weight: 400; margin-left: 6px; }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .frame { background: var(--group); border-radius: 12px; padding: 16px; box-shadow: inset 0 0 0 .5px var(--separator); position: relative; }
+  .frame.tall { min-height: 300px; }
+  .cap { font-size: 11px; color: var(--label-2); margin: 8px 2px 0; }
+  .kbd { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 11px; background: var(--fill); padding: 1px 5px; border-radius: 4px; }
+
+  /* Audit table */
+  table.audit { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table.audit th { text-align: left; font-weight: 600; color: var(--label-2); font-size: 11px; padding: 6px 10px; }
+  table.audit td { padding: 7px 10px; border-top: .5px solid var(--separator); vertical-align: top; line-height: 1.4; }
+  table.audit td:first-child { white-space: nowrap; font-weight: 500; }
+  table.audit .tier { display: inline-block; font-size: 10.5px; padding: 0 6px; border-radius: 999px; background: var(--fill-2); color: var(--label-2); white-space: nowrap; }
+  table.audit .gap { color: var(--red); }
+
+  /* ---------- Proposed shared pieces (would go into extra.css) ---------- */
+
+  /* 1. Spinner fix: inline-block so it keeps its size inside plain text; white arc on blue. */
+  .spinner.fixed { display: inline-block; vertical-align: -2px; flex: none; }
+  .on .spinner.fixed, .btn.blue .spinner.fixed { border-color: rgba(255,255,255,.35); border-top-color: #fff; }
+
+  /* 2. Operation card: the one place a working-copy action reports itself. It changes from
+        running to done in place, so nothing on the page jumps. */
+  .op { position: relative; display: grid; grid-template-columns: 28px 1fr auto; gap: 2px 12px; align-items: center; padding: 13px 14px 12px; border-radius: 10px; background: var(--card); box-shadow: var(--card-ring); overflow: hidden; }
+  .op::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 2px; background: var(--fill-2); }
+  .op.running::after { content: ""; position: absolute; top: 0; left: 0; height: 2px; width: 34%; background: linear-gradient(90deg, transparent, var(--blue) 40%, var(--blue) 60%, transparent); animation: op-sweep 1.4s var(--ease-out) infinite; }
+  .op.done::before { background: var(--green); }
+  .op.failed::before { background: var(--red); }
+  .op.warn::before { background: var(--orange); }
+  @keyframes op-sweep { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+  .op .glyph { grid-row: span 2; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: var(--fill); color: var(--label-2); }
+  .op .glyph svg { width: 15px; height: 15px; }
+  .op.done .glyph { background: color-mix(in srgb, var(--green) 16%, transparent); color: var(--green); }
+  .op.failed .glyph { background: color-mix(in srgb, var(--red) 14%, transparent); color: var(--red); }
+  .op.warn .glyph { background: color-mix(in srgb, var(--orange) 16%, transparent); color: var(--orange); }
+  .op .t { font-weight: 600; font-size: 13px; }
+  .op .cmd { grid-column: 2; font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 11px; color: var(--label-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .op .cmd b { color: var(--label); font-weight: 500; }
+  .op .side { grid-row: 1 / span 2; grid-column: 3; display: flex; align-items: center; gap: 10px; font-size: 11.5px; color: var(--label-2); font-variant-numeric: tabular-nums; }
+  .op .detail { grid-column: 2 / span 2; font-size: 12px; color: var(--label-2); margin-top: 6px; line-height: 1.45; }
+  .op .detail b { color: var(--label); font-weight: 600; }
+  .op .op-steps { grid-column: 2 / span 2; display: flex; gap: 14px; margin-top: 9px; font-size: 11.5px; color: var(--label-3); }
+  .op .op-steps span { display: inline-flex; align-items: center; gap: 5px; }
+  .op .op-steps .s-ok { color: var(--label-2); }
+  .op .op-steps .s-ok::before { content: "✓"; color: var(--green); font-weight: 700; }
+  .op .op-steps .s-now { color: var(--label); font-weight: 500; }
+  .op .op-steps .s-next::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--fill-2); }
+
+  /* 3. Skeleton rows that say what they wait for, instead of “Nothing matches.” */
+  .waiting-rows { border-radius: 9px; background: var(--card); box-shadow: var(--card-ring); overflow: hidden; }
+  .waiting-rows .r { display: flex; gap: 10px; align-items: center; padding: 9px 12px; border-top: .5px solid var(--separator); }
+  .waiting-rows .r:first-child { border-top: 0; }
+  .waiting-rows .sk { height: 9px; border-radius: 5px; background: linear-gradient(90deg, var(--fill) 25%, var(--fill-2) 50%, var(--fill) 75%); background-size: 200% 100%; animation: pv3-shimmer 1.3s linear infinite; }
+
+  /* 4. Compare with Server sheet */
+  .cmp { width: 560px; max-width: 100%; background: var(--card); border-radius: 14px; box-shadow: var(--window-shadow); overflow: hidden; margin: 0 auto; }
+  .cmp-head { padding: 16px 18px 12px; }
+  .cmp-head h3 { font-size: 15px; }
+  .cmp-head p { color: var(--label-2); font-size: 12px; margin-top: 2px; }
+  .revs { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; padding: 14px 18px; background: var(--group); border-top: .5px solid var(--separator); border-bottom: .5px solid var(--separator); }
+  .rev { border-radius: 10px; padding: 10px 12px; background: var(--card); box-shadow: var(--card-ring); }
+  .rev .l { font-size: 11px; color: var(--label-2); }
+  .rev .n { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 17px; font-weight: 600; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .rev .s { font-size: 11px; color: var(--label-2); margin-top: 1px; }
+  .rev .n .sk { display: inline-block; width: 90px; height: 14px; vertical-align: -1px; border-radius: 5px; background: linear-gradient(90deg, var(--fill) 25%, var(--fill-2) 50%, var(--fill) 75%); background-size: 200% 100%; animation: pv3-shimmer 1.3s linear infinite; }
+  .gapline { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: var(--label-2); min-width: 92px; text-align: center; }
+  .gapline .arrow { width: 92px; height: 2px; background: var(--fill-2); position: relative; border-radius: 2px; overflow: hidden; }
+  .gapline .arrow.live::after { content: ""; position: absolute; inset: 0; width: 40%; background: var(--blue); animation: op-sweep 1.2s var(--ease-out) infinite; }
+  .gapline .arrow.same { background: var(--green); }
+  .gapline .arrow.behind { background: var(--blue); }
+  .gapline .arrow.broken { background: repeating-linear-gradient(90deg, var(--red) 0 6px, transparent 6px 10px); }
+  .gapline b { color: var(--label); }
+  .cmp-body { padding: 12px 18px 4px; max-height: 260px; overflow: auto; }
+  .cmp-body h4 { font-size: 11.5px; font-weight: 600; color: var(--label-2); margin: 4px 0 6px; }
+  .cmt { display: grid; grid-template-columns: 72px 1fr; gap: 1px 10px; padding: 7px 0; border-top: .5px solid var(--separator); font-size: 12.5px; }
+  .cmt:first-of-type { border-top: 0; }
+  .cmt .cmt-r { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 11.5px; font-weight: 600; }
+  .cmt .cmt-m { font-size: 11px; color: var(--label-2); grid-column: 2; }
+  .flist { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 11.5px; margin: 2px 0 10px; }
+  .flist div { display: flex; gap: 8px; padding: 3px 0; }
+  .flist .fst { width: 14px; height: 14px; border-radius: 3px; font-size: 9.5px; font-weight: 700; color: #fff; display: grid; place-items: center; flex: none; font-family: -apple-system, system-ui; }
+  .fst.M { background: var(--blue); } .fst.A { background: var(--green); } .fst.D { background: var(--red); }
+  .cmp-state { text-align: center; padding: 22px 10px 18px; color: var(--label-2); font-size: 12.5px; }
+  .cmp-state b { display: block; color: var(--label); font-size: 13.5px; margin-bottom: 3px; }
+  .cmp-foot { display: flex; align-items: center; gap: 8px; padding: 12px 18px; border-top: .5px solid var(--separator); }
+  .cmp-foot .btn { white-space: nowrap; flex: none; }
+  .cmp-foot .note { min-width: 0; overflow-wrap: anywhere; font-size: 11.5px; color: var(--label-2); margin-right: auto; }
+  .err-box { margin: 12px 18px 6px; }
+
+  /* 5. Small in-place busy states */
+  .side-row { display: flex; align-items: center; gap: 9px; padding: 6px 10px; border-radius: 7px; background: var(--blue); color: #fff; width: 250px; font-size: 13px; }
+  .side-row .ic { width: 20px; height: 20px; border-radius: 5px; background: rgba(255,255,255,.25); flex: none; }
+  .side-row small { display: block; font-size: 11px; opacity: .8; }
+  .side-row .mk { margin-left: auto; }
+  .tool-btn { width: 30px; height: 26px; border-radius: 7px; display: inline-grid; place-items: center; background: var(--control); box-shadow: var(--control-ring); }
+  .tool-btn svg { width: 14px; height: 14px; }
+  .tool-btn.spin svg { animation: spin .9s linear infinite; }
+  .fresh-demo { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 9px 14px; border-radius: 10px; background: var(--card); box-shadow: var(--card-ring); font-size: 12px; color: var(--label-2); }
+  .fresh-demo b { color: var(--label); }
+  .fresh-demo .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; margin-right: 5px; background: var(--green); }
+  .fresh-demo .acts { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .toast { position: static; transform: none; display: inline-flex; }
+  .toast.done .ok { color: var(--green); font-weight: 700; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .op.running::after, .gapline .arrow.live::after { animation: none; width: 100%; opacity: .35; }
+    .tool-btn.spin svg { animation-duration: 2.4s; }
+  }
+  @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-update" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></symbol>
+  <symbol id="i-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3.5 8.5 3 3 6-7"/></symbol>
+  <symbol id="i-x" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></symbol>
+  <symbol id="i-broom" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 2.5 7 8M4 8.5h6l1 5H3z"/></symbol>
+  <symbol id="i-disk" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="8.5" width="11" height="5" rx="1.5"/><path d="M4 8.5 5.5 3h5L12 8.5M11 11h.01"/></symbol>
+  <symbol id="i-fresh" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a5 5 0 1 1-1.5-3.5M13 2.5v3h-3"/></symbol>
+  <symbol id="i-down" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></symbol>
+  <symbol id="i-revert" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4 3 6.5 5.5 9M3 6.5h6.5a3.5 3.5 0 0 1 0 7H7"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a5 5 0 1 1-1.5-3.5M13 2.5v3h-3"/></symbol>
+  <symbol id="i-in" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7M5 6.5l3 3 3-3M2.5 11v1.5a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V11"/></symbol>
+</svg>
+
+<!-- ===================================================================== Audit -->
+<section class="pv">
+  <h1>Product menu: what each action shows while it works</h1>
+  <p class="lead">Every right-click action, what you see today between the click and the result, and what this preview proposes. Actions fall into three kinds: <b>instant</b> ones (no progress needed, a short message is enough), <b>quick checks</b> against WordPress.org (a few seconds: show the busy state where the answer will appear), and <b>long svn work</b> on the working copy (show what is running, then the result in the same place).</p>
+  <div class="card" style="padding:4px 6px">
+    <table class="audit">
+      <tr><th>Action</th><th>Kind</th><th>Today</th><th>Proposed</th></tr>
+      <tr><td>Compare with Server</td><td><span class="tier">quick check</span></td><td class="gap">Opens Overview and shows nothing; the old result stays until svn answers. A login or repository error reads “Up to date”.</td><td>A Compare with Server sheet: both revisions, what's new on the server, every error by name (§2)</td></tr>
+      <tr><td>Show Incoming Changes…</td><td><span class="tier">quick check</span></td><td class="gap">Files tab says “Nothing matches.” while it asks; the chip's spinner is blue on blue, invisible</td><td>Operation card + labelled skeleton rows; “Nothing new on the server” only when that's the answer (§3)</td></tr>
+      <tr><td>Update Working Copy</td><td><span class="tier">svn work</span></td><td>Small “Updating…” text, spinner collapsed; no message when done; errors in a blue info banner</td><td>Operation card with files counted live, then “Updated to r…” with a summary; errors in red (§4)</td></tr>
+      <tr><td>Clean Up</td><td><span class="tier">svn work</span></td><td>“Cleaning Up…”, no message when done. From the menu it does nothing at all when the copy is locked — the one case it's for</td><td>Card, then “Cleaned up · the working copy is unlocked”; the menu request runs even when the copy can't be read (§4)</td></tr>
+      <tr><td>Free Up Disk Space</td><td><span class="tier">svn work</span></td><td>“Freeing Space…”, then a message without an amount</td><td>Card, then “Freed 18.4 MB” (§4)</td></tr>
+      <tr><td>Revert Local Changes…</td><td><span class="tier">svn work</span></td><td>“Reverting…”, then “Backed up to …”</td><td>Card with its three steps: Back up → Revert → Update (§4)</td></tr>
+      <tr><td>Fresh Checkout…</td><td><span class="tier">svn work</span></td><td>“Checking Out Again…” for what can be minutes</td><td>Card with steps Back up → Check out → Move old copy to Trash, and files counted (§4)</td></tr>
+      <tr><td>Download Version</td><td><span class="tier">svn work</span></td><td>Message with a spinner (works)</td><td>Same message, plus elapsed time and the step (Export → Zip) (§5)</td></tr>
+      <tr><td>Refresh / Refresh N Products</td><td><span class="tier">quick check</span></td><td class="gap">Nothing visible</td><td>Toolbar button spins; the sidebar row shows a spinner in place of its mark (§5)</td></tr>
+      <tr><td>Mark Activity as Read</td><td><span class="tier">quick check</span></td><td class="gap">Nothing visible; an open Activity tab stays stale</td><td>Spinner on the row's mark, then the mark goes; Activity refreshes (§5)</td></tr>
+      <tr><td>Check Now (Overview)</td><td><span class="tier">quick check</span></td><td class="gap">No busy state</td><td>“Checking WordPress.org…” in the same row (§5)</td></tr>
+      <tr><td>Remove from ReleaseDock…</td><td><span class="tier">svn work</span></td><td class="gap">Button stays clickable while it runs; errors in grey</td><td>“Removing…” button, disabled; errors in red (§5)</td></tr>
+      <tr><td>Edit…</td><td><span class="tier">instant</span></td><td>Blank sheet for a moment</td><td>Skeleton rows in the sheet (§5)</td></tr>
+      <tr><td>Restore Older Version…, Choose Version…</td><td><span class="tier">quick check</span></td><td>Spinner + “Reading released versions…” (works)</td><td>Keep; spinner fix only</td></tr>
+      <tr><td>New Release…, Update Readme & Assets…</td><td><span class="tier">instant</span></td><td>Opens New Release</td><td>Keep</td></tr>
+      <tr><td>Show in Finder, Open in Terminal, Open on WordPress.org, Copy</td><td><span class="tier">instant</span></td><td>Message on error; Copy says “Copied the svn url…”</td><td>Keep; Copy keeps the capitals: “Copied the SVN URL of News Ticker.”</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ===================================================================== 1 Shared -->
+<section class="pv">
+  <h1>1 · The operation card</h1>
+  <p class="lead">One card for every action that does svn work. It names the action, shows the exact svn command it is running (the same line the transcript records), and counts time. When the command ends, the same card becomes the result: the hairline at its top turns green, red or orange, and the text says what happened. It stays until you close it or start something else, so you never miss a result. It sits at the top of the Files tab, where the menu's working-copy actions already land.</p>
+
+  <div class="grid2">
+    <div>
+      <div class="op running">
+        <span class="glyph"><span class="spinner fixed"></span></span>
+        <span class="t">Updating the working copy</span>
+        <span class="side">0:07</span>
+        <span class="cmd"><b>svn update</b> ~/svn/advanced-news-ticker</span>
+        <span class="detail">Received <b>12</b> files · <span class="mono">trunk/assets/js/scripts.min.js</span></span>
+      </div>
+      <p class="cap">Running. The top edge sweeps; files are counted from svn's output as they arrive.</p>
+    </div>
+    <div>
+      <div class="op done">
+        <span class="glyph"><svg><use href="#i-check"/></svg></span>
+        <span class="t">Updated to r3841650</span>
+        <span class="side">0:09 <button class="btn sm">Done</button></span>
+        <span class="cmd">from r3841604 · 46 revisions</span>
+        <span class="detail"><b>14</b> files changed: 11 updated, 2 added, 1 deleted. Your 2 local changes were kept.</span>
+      </div>
+      <p class="cap">Done. Replaces today's silence after Update.</p>
+    </div>
+    <div>
+      <div class="op failed">
+        <span class="glyph"><svg><use href="#i-x"/></svg></span>
+        <span class="t">Couldn't update the working copy</span>
+        <span class="side"><button class="btn sm">Show Transcript</button><button class="btn sm">Try Again</button></span>
+        <span class="cmd">svn: E170013: Unable to connect to a repository at URL</span>
+        <span class="detail">ReleaseDock can't reach plugins.svn.wordpress.org. Check the internet connection, then try again. Nothing in the working copy changed.</span>
+      </div>
+      <p class="cap">Failed. Red, not the blue info banner used today.</p>
+    </div>
+    <div>
+      <div class="op warn">
+        <span class="glyph"><svg><use href="#i-update"/></svg></span>
+        <span class="t">Updated with 2 conflicts</span>
+        <span class="side"><button class="btn sm blue">Resolve Conflicts…</button></span>
+        <span class="cmd">r3841604 → r3841650</span>
+        <span class="detail">Your changes and WordPress.org's both touched <span class="mono">trunk/readme.txt</span> and <span class="mono">trunk/app/Init.php</span>.</span>
+      </div>
+      <p class="cap">Needs you. Opens the existing conflict sheet.</p>
+    </div>
+  </div>
+
+  <h2>Spinner fix <span class="why muted">the current spinner collapses to a sliver inside plain text, and vanishes on blue</span></h2>
+  <div class="frame" style="display:flex;gap:28px;align-items:center;flex-wrap:wrap">
+    <span class="muted">Today: <span class="spinner"></span> Updating…</span>
+    <span class="muted">Fixed: <span class="spinner fixed"></span> Updating…</span>
+    <span class="pv3"><button class="chip on">New on server <span class="spinner"></span></button> today</span>
+    <span class="pv3"><button class="chip on">New on server <span class="spinner fixed"></span></button> fixed</span>
+  </div>
+</section>
+
+<!-- ===================================================================== 2 Compare -->
+<section class="pv">
+  <h1>2 · Compare with Server</h1>
+  <p class="lead">Opens a sheet over the product instead of switching tabs silently. The two revision cards fill in as svn answers; the line between them shows the gap. When the server is ahead, the sheet lists the commits you don't have and the files Update would change, with Update Working Copy as the next step. Every failure is named — not only network errors — so a login problem never reads as “Up to date”.</p>
+
+  <div class="grid2">
+    <div>
+      <div class="cmp">
+        <div class="cmp-head"><h3>Compare with Server</h3><p>News Ticker for Elementor · plugins.svn.wordpress.org</p></div>
+        <div class="revs">
+          <div class="rev"><div class="l">Your working copy</div><div class="n">r3841604</div><div class="s">~/svn/advanced-news-ticker</div></div>
+          <div class="gapline"><span class="arrow live"></span><span>Asking WordPress.org…</span></div>
+          <div class="rev"><div class="l">WordPress.org</div><div class="n"><span class="sk"></span></div><div class="s">&nbsp;</div></div>
+        </div>
+        <div class="waiting-rows" style="margin:12px 18px 6px;box-shadow:none;background:transparent">
+          <div class="r"><span class="sk" style="width:64px"></span><span class="sk" style="width:58%"></span></div>
+          <div class="r"><span class="sk" style="width:64px"></span><span class="sk" style="width:44%"></span></div>
+        </div>
+        <div class="cmp-foot"><span class="note">svn info · svn log</span><button class="btn">Close</button></div>
+      </div>
+      <p class="cap">Asking. Your revision shows at once (it's local); the server side shimmers.</p>
+    </div>
+
+    <div>
+      <div class="cmp">
+        <div class="cmp-head"><h3>Compare with Server</h3><p>News Ticker for Elementor · plugins.svn.wordpress.org</p></div>
+        <div class="revs">
+          <div class="rev"><div class="l">Your working copy</div><div class="n">r3841604</div><div class="s">checked just now</div></div>
+          <div class="gapline"><span class="arrow same"></span><span><b>Same</b></span></div>
+          <div class="rev"><div class="l">WordPress.org</div><div class="n">r3841604</div><div class="s">last change 2 hours ago</div></div>
+        </div>
+        <div class="cmp-state"><b>Up to date</b>Your working copy has everything on WordPress.org. You have no local changes.</div>
+        <div class="cmp-foot"><button class="btn" style="margin-left:auto">Done</button></div>
+      </div>
+      <p class="cap">Same revision.</p>
+    </div>
+
+    <div>
+      <div class="cmp">
+        <div class="cmp-head"><h3>Compare with Server</h3><p>News Ticker for Elementor · plugins.svn.wordpress.org</p></div>
+        <div class="revs">
+          <div class="rev"><div class="l">Your working copy</div><div class="n">r3841604</div><div class="s">2 local changes</div></div>
+          <div class="gapline"><span class="arrow behind"></span><span><b>2 commits</b> behind</span></div>
+          <div class="rev"><div class="l">WordPress.org</div><div class="n">r3841650</div><div class="s">last change 14 minutes ago</div></div>
+        </div>
+        <div class="cmp-body">
+          <h4>Commits you don't have</h4>
+          <div class="cmt"><span class="cmt-r">r3841650</span><span>Tested up to 7.1</span><span class="cmt-m">habibjh · 14 minutes ago</span></div>
+          <div class="cmt"><span class="cmt-r">r3841631</span><span>Update banner</span><span class="cmt-m">devofwp · 1 hour ago</span></div>
+          <h4 style="margin-top:10px">Update would change 3 files</h4>
+          <div class="flist">
+            <div><span class="fst M">M</span>trunk/readme.txt</div>
+            <div><span class="fst M">M</span>assets/banner-1544x500.png</div>
+            <div><span class="fst A">A</span>assets/banner-772x250-rtl.png</div>
+          </div>
+        </div>
+        <div class="cmp-foot"><span class="note">Your 2 local changes are kept.</span><button class="btn">Close</button><button class="btn blue">Update Working Copy</button></div>
+      </div>
+      <p class="cap">Behind. Update starts the operation card in Files.</p>
+    </div>
+
+    <div>
+      <div class="cmp">
+        <div class="cmp-head"><h3>Compare with Server</h3><p>News Ticker for Elementor · plugins.svn.wordpress.org</p></div>
+        <div class="revs">
+          <div class="rev"><div class="l">Your working copy</div><div class="n">r3841604</div><div class="s">~/svn/advanced-news-ticker</div></div>
+          <div class="gapline"><span class="arrow broken"></span><span>Not compared</span></div>
+          <div class="rev"><div class="l">WordPress.org</div><div class="n" style="color:var(--label-3)">—</div><div class="s">&nbsp;</div></div>
+        </div>
+        <div class="err-box pv3"><div class="banner red"><span><b>WordPress.org refused the SVN login.</b> Check the username and SVN password under Edit Product. Nothing was changed.</span></div></div>
+        <div class="cmp-foot"><span class="note mono">svn: E170001: Authorization failed</span><button class="btn">Edit Product…</button><button class="btn blue">Try Again</button></div>
+      </div>
+      <p class="cap">Failed. The same layout names offline (“Can't reach plugins.svn.wordpress.org”) and missing-repository errors.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== 3 Incoming -->
+<section class="pv">
+  <h1>3 · Show Incoming Changes…</h1>
+  <p class="lead">Still lands on the Files tab with the “New on server” filter, but while svn asks, the list shows what it waits for instead of “Nothing matches.”. The operation card above the list carries the command and the time; the chip's spinner is visible on blue.</p>
+  <div class="grid2">
+    <div class="frame pv3">
+      <div class="op running" style="margin-bottom:10px">
+        <span class="glyph"><span class="spinner fixed"></span></span>
+        <span class="t">Asking WordPress.org what's new</span>
+        <span class="side">0:03</span>
+        <span class="cmd"><b>svn status --show-updates</b> ~/svn/advanced-news-ticker</span>
+      </div>
+      <div style="display:flex;gap:6px;margin-bottom:10px"><button class="chip">All</button><button class="chip">Changes <span class="n">0</span></button><button class="chip on">New on server <span class="spinner fixed"></span></button></div>
+      <div class="waiting-rows">
+        <div class="r"><span class="sk" style="width:16px"></span><span class="sk" style="width:52%"></span></div>
+        <div class="r"><span class="sk" style="width:16px"></span><span class="sk" style="width:38%"></span></div>
+        <div class="r"><span class="sk" style="width:16px"></span><span class="sk" style="width:46%"></span></div>
+      </div>
+      <p class="cap">Asking.</p>
+    </div>
+    <div class="frame pv3">
+      <div class="op done" style="margin-bottom:10px">
+        <span class="glyph"><svg><use href="#i-in"/></svg></span>
+        <span class="t">Nothing new on WordPress.org</span>
+        <span class="side"><button class="btn sm">Done</button></span>
+        <span class="cmd">Your working copy is at the latest revision, r3841604.</span>
+      </div>
+      <div style="display:flex;gap:6px;margin-bottom:10px"><button class="chip">All</button><button class="chip">Changes <span class="n">0</span></button><button class="chip on">New on server <span class="n">0</span></button></div>
+      <div class="pv3"><div class="blank" style="padding:26px 10px"><h4>Up to date</h4><p>Update would bring nothing.</p></div></div>
+      <p class="cap">Empty is said plainly, only once svn has answered.</p>
+    </div>
+    <div class="frame pv3">
+      <div class="op done" style="margin-bottom:10px">
+        <span class="glyph"><svg><use href="#i-in"/></svg></span>
+        <span class="t">3 files are new on WordPress.org</span>
+        <span class="side"><button class="btn sm blue">Update Working Copy</button></span>
+        <span class="cmd">r3841604 → r3841650</span>
+      </div>
+      <div style="display:flex;gap:6px;margin-bottom:10px"><button class="chip">All</button><button class="chip">Changes <span class="n">0</span></button><button class="chip on">New on server <span class="n">3</span></button></div>
+      <div class="files-list">
+        <div class="f"><span class="fst M" style="width:14px;height:14px;border-radius:3px;color:#fff;font-size:9.5px;display:grid;place-items:center">M</span>trunk/readme.txt<span class="ln muted">↓ Modified</span></div>
+        <div class="f"><span class="fst M" style="width:14px;height:14px;border-radius:3px;color:#fff;font-size:9.5px;display:grid;place-items:center">M</span>assets/banner-1544x500.png<span class="ln muted">↓ Modified</span></div>
+        <div class="f"><span class="fst A" style="width:14px;height:14px;border-radius:3px;color:#fff;font-size:9.5px;display:grid;place-items:center">A</span>assets/banner-772x250-rtl.png<span class="ln muted">↓ Added</span></div>
+      </div>
+      <p class="cap">Results.</p>
+    </div>
+    <div class="frame pv3">
+      <div class="op failed" style="margin-bottom:10px">
+        <span class="glyph"><svg><use href="#i-x"/></svg></span>
+        <span class="t">Couldn't ask WordPress.org</span>
+        <span class="side"><button class="btn sm">Try Again</button></span>
+        <span class="cmd">svn: E155004: Working copy is locked</span>
+        <span class="detail">An interrupted svn command left the working copy locked. Clean Up releases the lock. <button class="btn sm" style="margin-left:6px">Clean Up</button></span>
+      </div>
+      <p class="cap">Failed — including when the working copy can't be read, where today the request is dropped without a word.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== 4 Working copy work -->
+<section class="pv">
+  <h1>4 · Working-copy actions from the menu</h1>
+  <p class="lead">Clean Up, Free Up Disk Space, Revert and Fresh Checkout use the same card. Actions with several stages show them as a short row of steps, so a long Fresh Checkout says where it is. Confirmation sheets stay as they are; the card starts after you confirm.</p>
+  <div class="grid2">
+    <div>
+      <div class="op done">
+        <span class="glyph"><svg><use href="#i-broom"/></svg></span>
+        <span class="t">Cleaned up</span>
+        <span class="side"><button class="btn sm">Done</button></span>
+        <span class="cmd">svn cleanup · 0:01</span>
+        <span class="detail">The working copy is unlocked. You can update and release again.</span>
+      </div>
+      <p class="cap">Clean Up, done. Runs from the menu even when the locked copy can't be read.</p>
+    </div>
+    <div>
+      <div class="op running">
+        <span class="glyph"><span class="spinner fixed"></span></span>
+        <span class="t">Freeing up disk space</span>
+        <span class="side">0:12</span>
+        <span class="cmd"><b>svn cleanup --vacuum-pristines</b></span>
+        <span class="detail">Removing stored copies of file versions nothing uses any more. Your files don't change.</span>
+      </div>
+      <p class="cap">Free Up Disk Space, running.</p>
+    </div>
+    <div>
+      <div class="op done">
+        <span class="glyph"><svg><use href="#i-disk"/></svg></span>
+        <span class="t">Freed 18.4 MB</span>
+        <span class="side"><button class="btn sm">Done</button></span>
+        <span class="cmd">.svn folder: 41.2 MB → 22.8 MB</span>
+      </div>
+      <p class="cap">Free Up Disk Space, done — with the amount (measured before and after).</p>
+    </div>
+    <div>
+      <div class="op running">
+        <span class="glyph"><span class="spinner fixed"></span></span>
+        <span class="t">Reverting local changes</span>
+        <span class="side">0:04</span>
+        <span class="cmd"><b>svn revert</b> -R ~/svn/advanced-news-ticker</span>
+        <span class="op-steps"><span class="s-ok">Back up 2 files</span><span class="s-now"><span class="spinner fixed" style="width:10px;height:10px"></span>Revert</span><span class="s-next">Update</span></span>
+      </div>
+      <p class="cap">Revert, running.</p>
+    </div>
+    <div>
+      <div class="op running">
+        <span class="glyph"><span class="spinner fixed"></span></span>
+        <span class="t">Checking out again</span>
+        <span class="side">1:42</span>
+        <span class="cmd"><b>svn checkout</b> https://plugins.svn.wordpress.org/advanced-news-ticker</span>
+        <span class="detail">Received <b>318</b> files</span>
+        <span class="op-steps"><span class="s-ok">Back up</span><span class="s-now"><span class="spinner fixed" style="width:10px;height:10px"></span>Check out</span><span class="s-next">Move old copy to Trash</span></span>
+      </div>
+      <p class="cap">Fresh Checkout, running. Minutes long, so the count matters.</p>
+    </div>
+    <div>
+      <div class="op done">
+        <span class="glyph"><svg><use href="#i-fresh"/></svg></span>
+        <span class="t">Checked out again from WordPress.org</span>
+        <span class="side"><button class="btn sm">Show Backup</button><button class="btn sm">Done</button></span>
+        <span class="cmd">r3841650 · 2:05</span>
+        <span class="detail">Your 2 local changes were backed up first. The old working copy is in the Trash.</span>
+      </div>
+      <p class="cap">Fresh Checkout, done.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===================================================================== 5 Quick ones -->
+<section class="pv">
+  <h1>5 · Quick checks and the rest</h1>
+  <p class="lead">Short actions show their busy state where the answer will appear, and say so when they finish. No new screens.</p>
+  <div class="grid2">
+    <div class="frame">
+      <div style="display:flex;align-items:center;gap:14px">
+        <span class="tool-btn spin"><svg><use href="#i-refresh"/></svg></span>
+        <div class="side-row"><span class="ic"></span><span>News Ticker for Element…<small>1.0.5 · live</small></span><span class="mk spinner fixed on" style="border-color:rgba(255,255,255,.35);border-top-color:#fff"></span></div>
+      </div>
+      <p class="cap">Refresh: the toolbar button spins; the product's sidebar mark becomes a spinner until all three checks answer. Refresh N Products does the same on each selected row.</p>
+    </div>
+    <div class="frame">
+      <div class="fresh-demo"><span><span class="dot"></span>Working copy <b>r3841604</b></span><span><span class="spinner fixed"></span> Checking WordPress.org…</span><span class="acts"><button class="btn sm" disabled>Check Now</button></span></div>
+      <p class="cap">Check Now on Overview: the server part of the row says it is checking; the button waits.</p>
+    </div>
+    <div class="frame">
+      <div class="notice toast"><span class="spinner fixed"></span><span class="msg">Downloading News Ticker 1.0.4 from WordPress.org… <span class="muted">Export · 0:06</span></span></div>
+      <div style="height:10px"></div>
+      <div class="notice toast done"><span class="ok">✓</span><span class="msg">Saved News Ticker 1.0.4 as advanced-news-ticker-1.0.4.zip.</span><button class="btn sm">Show in Finder</button></div>
+      <p class="cap">Download Version: today's message, with the step (Export, then Zip) and the time.</p>
+    </div>
+    <div class="frame">
+      <div class="notice toast done"><span class="ok">✓</span><span class="msg">Copied the SVN URL of News Ticker.</span></div>
+      <div style="height:10px"></div>
+      <div class="side-row"><span class="ic"></span><span>News Ticker for Element…<small>1.0.5 · live</small></span><span class="mk spinner fixed" style="border-color:rgba(255,255,255,.35);border-top-color:#fff"></span></div>
+      <p class="cap">Copy keeps “SVN URL” capitalised. Mark Activity as Read: spinner on the row's unread mark, then it goes, and an open Activity tab refreshes.</p>
+    </div>
+    <div class="frame">
+      <div class="card sheet" style="width:auto">
+        <h3>Delete News Ticker for Elementor?</h3>
+        <p class="muted">Its release history is deleted too. The working copy moves to the Trash.</p>
+        <div class="actions"><button class="btn" disabled>Cancel</button><button class="btn danger" disabled><span class="spinner fixed"></span> Removing…</button></div>
+      </div>
+      <p class="cap">Remove: the buttons wait while it runs, so it can't be clicked twice; an error shows in red.</p>
+    </div>
+    <div class="frame">
+      <div class="card" style="padding:12px 14px">
+        <div style="font-weight:600;margin-bottom:10px">Edit News Ticker for Elementor</div>
+        <div class="waiting-rows" style="box-shadow:none">
+          <div class="r"><span class="sk" style="width:120px"></span><span class="sk" style="width:55%;margin-left:auto"></span></div>
+          <div class="r"><span class="sk" style="width:90px"></span><span class="sk" style="width:40%;margin-left:auto"></span></div>
+          <div class="r"><span class="sk" style="width:140px"></span><span class="sk" style="width:48%;margin-left:auto"></span></div>
+        </div>
+      </div>
+      <p class="cap">Edit…: skeleton rows instead of a blank sheet for the moment it reads the product.</p>
+    </div>
+  </div>
+</section>
+
+</body>
+</html>

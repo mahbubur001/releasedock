@@ -79,7 +79,7 @@ export const api = {
   releases: (productId?: string) => invoke<ReleaseRow[]>("releases", { productId }),
   svnStatus: () => invoke<SvnStatus>("svn_status"),
   uiTestRelease: () => invoke<UiTestRelease | null>("ui_test_release"),
-  uiTestView: () => invoke<{ productId: string; tab: string; transcript: boolean } | null>("ui_test_view"),
+  uiTestView: () => invoke<{ productId: string; tab: string; transcript: boolean; action?: string | null } | null>("ui_test_view"),
 };
 
 /** Seconds since 2001-01-01 (Swift `Date`) to a JavaScript Date. */
@@ -274,6 +274,19 @@ export interface WorkingCopyChange {
   isTreeConflict: boolean;
 }
 
+/** Live counts of a running svn update, checkout or revert (`working-copy-progress`). */
+export interface WorkingCopyProgress {
+  productId: string;
+  phase: "update" | "revert" | null;
+  files: number;
+  added: number;
+  updated: number;
+  deleted: number;
+  conflicted: number;
+  reverted: number;
+  path: string | null;
+}
+
 export interface WorkingCopyState {
   exists: boolean;
   /** Only from `workingCopy`: whether the folder is there at all. */
@@ -349,7 +362,8 @@ export const productTabs = {
   /** Files that differ between two versions ("trunk" or a tag's version), read from the server. */
   compareVersions: (productId: string, from: string, to: string) => invoke<VersionChange[]>("compare_versions", { productId, from, to }),
   /** `svn cleanup --vacuum-pristines`. */
-  vacuum: (productId: string) => invoke<void>("vacuum_working_copy", { productId }),
+  /** The `.svn` folder's size in bytes before and after. */
+  vacuum: (productId: string) => invoke<{ before: number; after: number }>("vacuum_working_copy", { productId }),
   /** What Update would bring (`svn status --show-updates`). */
   incoming: (productId: string) => invoke<IncomingChange[]>("incoming_changes", { productId }),
   compareWithServer: (productId: string) => invoke<ServerComparison>("compare_working_copy_with_server", { productId }),

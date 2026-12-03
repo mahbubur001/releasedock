@@ -2,8 +2,9 @@
 // filters, what's new on the server, a diff or image compare for the selected file, readme and asset checks, and the
 // working-copy actions. Actions run through `useWorkingCopy`, so confirmations, backups and conflicts work as before.
 import { useEffect, useMemo, useState } from "react";
-import { api, errorText, IncomingChange, needsCredentials, Product, productTabs, screenApi, TreeEntry, ValidationResult } from "../../api";
+import { api, errorText, IncomingChange, needsCredentials, Product, productTabs, screenApi, svnKind, TreeEntry, ValidationResult } from "../../api";
 import { useWorkingCopy } from "../ProductTabs";
+import { WaitingRows } from "../../components/OperationCard";
 import { DiffView, parseDiff } from "./DiffView";
 import { Blank, Ic, Skel, useAsync } from "./shared";
 
@@ -23,13 +24,27 @@ function kb(bytes?: number | null) {
 
 export function FilesTabV3({ product, onChanged, onEdit }: { product: Product; onChanged: () => void; onEdit?: () => void }) {
   const [incoming, setIncoming] = useState<{ loading?: boolean; changes?: IncomingChange[]; error?: string }>();
-  const checkServer = () => {
-    setIncoming({ loading: true });
-    productTabs.incoming(product.id).then((changes) => setIncoming({ changes }), (e) => setIncoming({ error: String(e?.message ?? e) }));
-  };
   const [chip, setChip] = useState<Chip>("");
   // The product menu's "Show Incoming Changes…" lands here: ask the server and show what it would bring.
   const wc = useWorkingCopy(product, onChanged, onEdit, () => { checkServer(); setChip("server"); });
+  /** `svn status --show-updates`, reported in the operation card (design-preview/menu-action-progress.html §3). */
+  function checkServer() {
+    const startedAt = Date.now();
+    setIncoming({ loading: true });
+    wc.setOp({ state: "running", title: "Asking WordPress.org what's new", command: <><b>svn status --show-updates</b> {product.workingCopyPath.replace(/^\/Users\/[^/]+/, "~")}</>, startedAt });
+    productTabs.incoming(product.id).then((changes) => {
+      setIncoming({ changes });
+      const n = changes.length;
+      wc.setOp(n > 0
+        ? { state: "done", title: `${n} ${n === 1 ? "file is" : "files are"} new on WordPress.org`, command: "Update brings them into the working copy.", startedAt, endedAt: Date.now(),
+          actions: <button className="btn sm blue" onClick={() => wc.update()}>Update Working Copy</button> }
+        : { state: "done", title: "Nothing new on WordPress.org", command: wc.state?.revision ? `Your working copy is at the latest revision, r${wc.state.revision}.` : "Your working copy is up to date.", startedAt, endedAt: Date.now() });
+    }, (e) => {
+      setIncoming({ error: errorText(e) });
+      wc.setOp({ state: "failed", title: "Couldn't ask WordPress.org", detail: errorText(e), startedAt, endedAt: Date.now(),
+        actions: svnKind(e) === "workingCopyLocked" ? <button className="btn sm" onClick={() => wc.cleanUp()}>Clean Up</button> : <button className="btn sm" onClick={() => checkServer()}>Try Again</button> });
+    });
+  }
   const stateKey = `${wc.state?.revision ?? ""}:${wc.state?.changes.map((c) => c.path + c.status).join(",") ?? ""}`;
   const tree = useAsync(() => screenApi.tree(product.id), `${product.id}:${stateKey}`);
   const health = useAsync(() => screenApi.health(product.id), `${product.id}:${stateKey}`);
@@ -91,10 +106,10 @@ export function FilesTabV3({ product, onChanged, onEdit }: { product: Product; o
   if (wc.state && !wc.state.exists) {
     return (
       <div className="pv3">
+        {wc.card && <div className="pad" style={{ paddingBottom: 0 }}>{wc.card}</div>}
         {wc.problem && <div className="pad">{wc.problem}</div>}
         <Blank icon="folder" title="Not checked out yet" text="ReleaseDock keeps a working copy with trunk in full and the tag list only. It's needed before the first release."
           action={<button className="btn blue" disabled={!!busy} onClick={wc.update}>{busy ? `${busy}…` : "Check Out"}</button>} />
-        {wc.message && <p className="muted selectable" style={{ textAlign: "center" }}>{wc.message}</p>}
         {wc.sheets}
       </div>
     );
@@ -116,14 +131,15 @@ export function FilesTabV3({ product, onChanged, onEdit }: { product: Product; o
             ))}
             <button className={`chip ${chip === "server" ? "on" : ""}`} title="Asks WordPress.org what Update would bring (svn status --show-updates)"
               onClick={() => { if (!incoming?.changes && !incoming?.loading) checkServer(); setChip(chip === "server" ? "" : "server"); }}>
-              New on server {incoming?.loading ? <span className="spinner" /> : counts.server != null ? <span className="n">{counts.server}</span> : <span className="n">?</span>}</button>
+              New on server {incoming?.loading ? <span className="spinner" aria-label="Asking WordPress.org" /> : counts.server != null ? <span className="n">{counts.server}</span> : <span className="n">?</span>}</button>
           </div>
         </div>
+        {wc.card && <div ref={wc.anchor} style={{ padding: "10px 18px 0" }}>{wc.card}</div>}
         {wc.problem && <div style={{ padding: "10px 18px 0" }}>{wc.problem}</div>}
-        {incoming?.error && chip === "server" && <div className="banner red" style={{ margin: "10px 18px 0" }}><Ic name="cloud" /><span className="selectable">{incoming.error}</span></div>}
         {wc.conflictCard && <div style={{ padding: "10px 18px 0" }}>{wc.conflictCard}</div>}
         <div style={{ flex: 1, overflow: "auto" }}>
-          {tree.error ? <div className="pad"><div className="card problem"><p className="selectable">{tree.error}</p></div></div> : (
+          {tree.error ? <div className="pad"><div className="card problem"><p className="selectable">{tree.error}</p></div></div>
+            : (chip === "server" && incoming?.loading) || (tree.loading && !tree.data) ? <div style={{ padding: "8px 8px 0" }}><WaitingRows count={4} /></div> : (
             <table className="table ftable">
               <thead><tr><th>Name</th><th>Here</th><th>On server</th><th className="opt">Revision</th><th className="opt">Size</th><th /></tr></thead>
               <tbody>
@@ -153,7 +169,7 @@ export function FilesTabV3({ product, onChanged, onEdit }: { product: Product; o
                     </tr>
                   );
                 })}
-                {rows.length === 0 && <tr><td colSpan={6} className="muted" style={{ textAlign: "center", padding: 24 }}>{scope === "changes" && !chip ? "No local changes." : "Nothing matches."}</td></tr>}
+                {rows.length === 0 && <tr><td colSpan={6} className="muted" style={{ textAlign: "center", padding: 24 }}>{scope === "changes" && !chip ? "No local changes." : chip === "server" && incoming?.changes ? "Nothing new on WordPress.org: Update would bring nothing." : "Nothing matches."}</td></tr>}
               </tbody>
             </table>
           )}
@@ -162,7 +178,7 @@ export function FilesTabV3({ product, onChanged, onEdit }: { product: Product; o
         <div className="wc-bar">
           <span className="muted ell">{product.workingCopyPath.replace(/^\/Users\/[^/]+/, "~")}{wc.state?.revision ? ` · r${wc.state.revision}` : ""} · {changes.length ? `${changes.length} local change${changes.length === 1 ? "" : "s"}` : "clean"}</span>
           <span className="acts">
-            {busy ? <span className="muted"><span className="spinner" /> {busy}…</span> : <>
+            {busy ? <span className="muted" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span className="spinner" /> {busy}…</span> : <>
               <button className="btn sm" title="svn update: bring the working copy to the latest WordPress.org revision. Local changes are kept; collisions become conflicts." onClick={wc.update}>Update</button>
               <button className="btn sm" title="svn cleanup: release the lock an interrupted svn command left" onClick={wc.cleanUp}>Clean Up</button>
               <button className="btn sm" title="svn cleanup --vacuum-pristines: removes stored copies of file versions nothing uses any more. Your files don't change." onClick={wc.vacuum}>Free Up Disk Space</button>
@@ -172,7 +188,6 @@ export function FilesTabV3({ product, onChanged, onEdit }: { product: Product; o
             </>}
           </span>
         </div>
-        {wc.message && <div className="banner blue" style={{ margin: "0 18px 10px" }}><span className="selectable">{wc.message}</span></div>}
       </div>
       <div className="detail" style={{ padding: "16px 18px" }}>
         {current && !current.dir

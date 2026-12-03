@@ -14,6 +14,7 @@ mod restore_bump;
 mod settings;
 mod state;
 mod updates;
+mod wc_progress;
 
 use state::AppState;
 use tauri::Manager;

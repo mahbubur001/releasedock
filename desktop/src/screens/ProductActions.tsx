@@ -1,11 +1,13 @@
 // Product menu helpers that need UI: the "Choose Version…" sheet for Download Version, and the
 // note at the bottom of the window that reports what a menu action did.
 import { useEffect, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { save } from "@tauri-apps/plugin-dialog";
 import { downloadDir, join } from "@tauri-apps/api/path";
 import { api, errorText, Product, productMenuApi, productTabs, TagRow } from "../api";
 import { shortName } from "../components/Sidebar";
 import { revealLabel } from "../components/productMenu";
+import { elapsed } from "../components/OperationCard";
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" });
 
@@ -15,6 +17,8 @@ export interface Notice {
   error?: boolean;
   /** A file to offer with "Show in Finder". */
   reveal?: string;
+  /** Shown after the text, quieter: the step and time of a running action. */
+  detail?: string;
 }
 
 /** Asks where to save, then exports the version and zips it. Reports through `notify`. */
@@ -24,8 +28,19 @@ export async function downloadVersion(product: Product, version: string, notify:
     const folder = await downloadDir().catch(() => undefined);
     const destination = await save({ defaultPath: folder ? await join(folder, name) : name, filters: [{ name: "ZIP archive", extensions: ["zip"] }] });
     if (!destination) return;
-    notify({ text: `Downloading ${shortName(product.name)} ${version} from WordPress.org…`, busy: true });
-    await productMenuApi.downloadVersion(product.id, version, destination);
+    // The message names the step (Export, then Zip) and the time, every second (design-preview/menu-action-progress.html §5).
+    const text = `Downloading ${shortName(product.name)} ${version} from WordPress.org…`;
+    const startedAt = Date.now();
+    let step = "Export";
+    const show = () => notify({ text, busy: true, detail: `${step} · ${elapsed(startedAt)}` });
+    show();
+    const timer = setInterval(show, 1000);
+    const off = listen<{ productId: string; version: string; step: string }>("download-progress", (e) => {
+      if (e.payload.productId !== product.id || e.payload.version !== version) return;
+      step = e.payload.step === "zip" ? "Zip" : "Export"; show();
+    });
+    try { await productMenuApi.downloadVersion(product.id, version, destination); }
+    finally { clearInterval(timer); off.then((f) => f()); }
     notify({ text: `Saved ${shortName(product.name)} ${version} as ${destination.split(/[\\/]/).pop()}.`, reveal: destination });
   } catch (e) {
     notify({ text: `Could not download ${version}: ${errorText(e)}`, error: true });
@@ -43,7 +58,7 @@ export function NoticeBar({ notice, platform, onClose }: { notice?: Notice; plat
   return (
     <div className={`notice ${notice.error ? "error" : ""}`} role="status">
       {notice.busy && <span className="spinner" />}
-      <span className="msg selectable">{notice.text}</span>
+      <span className="msg selectable">{notice.text}{notice.detail && <span className="muted"> {notice.detail}</span>}</span>
       {notice.reveal && <button className="btn sm" onClick={() => api.reveal(notice.reveal!).catch(() => {})}>{revealLabel(platform)}</button>}
       {!notice.busy && <button className="btn sm" onClick={onClose}>OK</button>}
     </div>

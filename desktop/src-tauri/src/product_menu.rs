@@ -9,7 +9,7 @@ use rd_svn::SvnServicing;
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use tauri::State;
+use tauri::{AppHandle, State};
 
 type Result<T> = std::result::Result<T, CommandError>;
 
@@ -24,10 +24,11 @@ pub struct FreshCheckoutResult {
 
 /// Backs up local changes, checks the working copy out again, and moves the old one to the Trash.
 #[tauri::command]
-pub async fn fresh_checkout(state: State<'_, AppState>, product_id: String) -> Result<FreshCheckoutResult> {
+pub async fn fresh_checkout(app: AppHandle, state: State<'_, AppState>, product_id: String) -> Result<FreshCheckoutResult> {
     let id = Id::parse(&product_id).ok_or("Invalid product id")?;
     let pipeline = state.pipeline.clone().ok_or("Releases are unavailable.")?;
-    let fresh = pipeline.fresh_checkout(id).await?;
+    let (fresh, _) = crate::wc_progress::observed(&app, &product_id, Box::pin(pipeline.fresh_checkout(id))).await;
+    let fresh = fresh?;
     let kept = match fresh.replaced {
         Some(old) => tauri::async_runtime::spawn_blocking(move || trash::delete(&old).err().map(|_| old))
             .await
@@ -59,6 +60,7 @@ pub fn version_zip_name(state: State<'_, AppState>, product_id: String, version:
 /// `<slug>/…` zipped to `destination`. Nothing in the working copy changes.
 #[tauri::command]
 pub async fn download_version(
+    app: AppHandle,
     state: State<'_, AppState>,
     product_id: String,
     version: String,
@@ -68,12 +70,19 @@ pub async fn download_version(
     let url = version_url(&product.svn_repository_url, &version).ok_or("Choose a released version or trunk.")?;
     let scratch = std::env::temp_dir().join(format!("releasedock-export-{}", Id::new()));
     let folder = scratch.join("export");
+    // The step on screen: "export" while svn downloads, "zip" while the archive is written.
+    let step = |step: &str| {
+        use tauri::Emitter;
+        let _ = app.emit("download-progress", serde_json::json!({ "productId": product_id, "version": version, "step": step }));
+    };
     let result = async {
+        step("export");
         state
             .svn
             .export(&url, &folder)
             .await
             .map_err(|e| CommandError::from(rd_pipeline::ReleaseError::Svn(e)))?;
+        step("zip");
         let (slug, target) = (product.slug.clone(), PathBuf::from(&destination));
         let source = folder.clone();
         tauri::async_runtime::spawn_blocking(move || rd_pipeline::release_zip::zip_tree(&source, &slug, &target))

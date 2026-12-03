@@ -68,7 +68,10 @@
 .problem { box-shadow: var(--card-ring), inset 3px 0 0 var(--red); margin-bottom: 14px; }
 .problem p, .problem-text { color: var(--label-2); margin-top: 4px; white-space: pre-line; }
 .progress-head { display: flex; align-items: center; gap: 10px; font-weight: 600; margin-bottom: 10px; }
-.spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--fill-2); border-top-color: var(--blue); animation: spin .8s linear infinite; }
+.spinner { display: inline-block; vertical-align: -2px; flex: none; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--fill-2); border-top-color: var(--blue); animation: spin .8s linear infinite; }
+/* On blue (a selected chip, a blue button, the selected sidebar row) the arc is white. */
+.chip.on .spinner, .btn.blue .spinner, .nav li.sel .marks .spinner { border-color: rgba(255,255,255,.35); border-top-color: #fff; }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
 @keyframes spin { to { transform: rotate(360deg); } }
 .event-log { list-style: none; padding: 0; max-height: 360px; overflow: auto; font-size: 12.5px; }
 .event-log li { display: flex; gap: 8px; align-items: baseline; padding: 3px 0; }
@@ -494,3 +497,75 @@ button.guidance { border: 0; background: transparent; color: var(--blue); paddin
   .pbar i::after { animation: none; display: none; }
   .pbar.indet i { animation: none; left: 0; width: 100%; opacity: .45; }
 }
+
+/* Operation card (design-preview/menu-action-progress.html): what a working-copy action is doing, then its
+   result in the same place. The top hairline sweeps while running and settles green, red or orange. */
+.op { position: relative; display: grid; grid-template-columns: 28px 1fr auto; gap: 2px 12px; align-items: center; padding: 13px 14px 12px; border-radius: 10px; background: var(--card); box-shadow: var(--card-ring); overflow: hidden; }
+.op::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 2px; background: var(--fill-2); }
+.op.running::after { content: ""; position: absolute; top: 0; left: 0; height: 2px; width: 34%; background: linear-gradient(90deg, transparent, var(--blue) 40%, var(--blue) 60%, transparent); animation: op-sweep 1.4s var(--ease-out) infinite; }
+.op.done::before { background: var(--green); }
+.op.failed::before { background: var(--red); }
+.op.warn::before { background: var(--orange); }
+@keyframes op-sweep { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+.op .glyph { grid-row: span 2; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: var(--fill); color: var(--label-2); font-weight: 700; }
+.op .glyph svg { width: 15px; height: 15px; }
+.op.done .glyph { background: color-mix(in srgb, var(--green) 16%, transparent); color: var(--green); }
+.op.failed .glyph { background: color-mix(in srgb, var(--red) 14%, transparent); color: var(--red); }
+.op.warn .glyph { background: color-mix(in srgb, var(--orange) 16%, transparent); color: var(--orange); }
+.op .t { font-weight: 600; font-size: 13px; min-width: 0; }
+.op .cmd { grid-column: 2; font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 11px; color: var(--label-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.op .cmd b { color: var(--label); font-weight: 500; }
+.op .side { grid-row: 1 / span 2; grid-column: 3; display: flex; align-items: center; gap: 8px; font-size: 11.5px; color: var(--label-2); font-variant-numeric: tabular-nums; }
+.op .side .btn { flex: none; white-space: nowrap; }
+.op .detail { grid-column: 2 / span 2; font-size: 12px; color: var(--label-2); margin-top: 6px; line-height: 1.45; overflow-wrap: anywhere; }
+.op .detail b { color: var(--label); font-weight: 600; }
+.op .op-steps { grid-column: 2 / span 2; display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 9px; font-size: 11.5px; color: var(--label-3); }
+.op .op-steps span { display: inline-flex; align-items: center; gap: 5px; }
+.op .op-steps .s-done { color: var(--label-2); }
+.op .op-steps .s-done::before { content: "✓"; color: var(--green); font-weight: 700; }
+.op .op-steps .s-now { color: var(--label); font-weight: 500; }
+.op .op-steps .s-now .spinner { width: 10px; height: 10px; }
+.op .op-steps .s-next::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--fill-2); }
+@media (prefers-reduced-motion: reduce) { .op.running::after { animation: none; width: 100%; opacity: .35; } }
+/* Rows that say what they wait for, instead of an empty result. */
+.waiting-rows { border-radius: 9px; overflow: hidden; }
+.waiting-rows .r { display: flex; gap: 10px; align-items: center; padding: 9px 12px; border-top: .5px solid var(--separator); }
+.waiting-rows .r:first-child { border-top: 0; }
+.waiting-rows .sk { height: 9px; border-radius: 5px; background: linear-gradient(90deg, var(--fill) 25%, var(--fill-2) 50%, var(--fill) 75%); background-size: 200% 100%; animation: pv3-shimmer 1.3s linear infinite; }
+.tb-btn.spinning svg { animation: spin .9s linear infinite; }
+/* Compare with Server (design-preview/menu-action-progress.html §2) */
+.cmp { width: 560px; max-width: calc(100vw - 60px); background: var(--card); border-radius: 14px; box-shadow: var(--window-shadow); overflow: hidden; }
+.cmp-head { padding: 16px 18px 12px; }
+.cmp-head h3 { font-size: 15px; }
+.cmp-head p { color: var(--label-2); font-size: 12px; margin-top: 2px; }
+.cmp .revs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 14px 18px; background: var(--group); border-top: .5px solid var(--separator); border-bottom: .5px solid var(--separator); }
+.cmp .rev { border-radius: 10px; padding: 10px 12px; background: var(--card); box-shadow: var(--card-ring); min-width: 0; }
+.cmp .rev .l { font-size: 11px; color: var(--label-2); }
+.cmp .rev .n { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 17px; font-weight: 600; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.cmp .rev .s { font-size: 11px; color: var(--label-2); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmp .rev .n .sk { display: inline-block; width: 90px; height: 14px; vertical-align: -1px; border-radius: 5px; background: linear-gradient(90deg, var(--fill) 25%, var(--fill-2) 50%, var(--fill) 75%); background-size: 200% 100%; animation: pv3-shimmer 1.3s linear infinite; }
+.cmp .gapline { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: var(--label-2); min-width: 92px; text-align: center; }
+.cmp .gapline .arrow { width: 92px; height: 2px; background: var(--fill-2); position: relative; border-radius: 2px; overflow: hidden; }
+.cmp .gapline .arrow.live::after { content: ""; position: absolute; inset: 0; width: 40%; background: var(--blue); animation: op-sweep 1.2s var(--ease-out) infinite; }
+.cmp .gapline .arrow.same { background: var(--green); }
+.cmp .gapline .arrow.behind { background: var(--blue); }
+.cmp .gapline .arrow.broken { background: repeating-linear-gradient(90deg, var(--red) 0 6px, transparent 6px 10px); }
+.cmp .gapline b { color: var(--label); }
+.cmp-body { padding: 12px 18px 4px; max-height: 300px; overflow: auto; }
+.cmp-body h4 { font-size: 11.5px; font-weight: 600; color: var(--label-2); margin: 4px 0 6px; }
+.cmp .cmt { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 1px 10px; padding: 7px 0; border-top: .5px solid var(--separator); font-size: 12.5px; }
+.cmp .cmt:first-of-type { border-top: 0; }
+.cmp .cmt-r { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 11.5px; font-weight: 600; }
+.cmp .cmt-m { font-size: 11px; color: var(--label-2); grid-column: 2; }
+.cmp .flist { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 11.5px; margin: 2px 0 10px; }
+.cmp .flist div { display: flex; gap: 8px; padding: 3px 0; min-width: 0; }
+.fst { width: 14px; height: 14px; border-radius: 3px; font-size: 9.5px; font-weight: 700; color: #fff; display: inline-grid; place-items: center; flex: none; font-family: -apple-system, system-ui, sans-serif; background: var(--blue); }
+.fst.A { background: var(--green); } .fst.D { background: var(--red); } .fst.C { background: var(--orange); }
+.cmp-state { text-align: center; padding: 22px 18px 18px; color: var(--label-2); font-size: 12.5px; }
+.cmp-state b { display: block; color: var(--label); font-size: 13.5px; margin-bottom: 3px; }
+.cmp-err { margin: 12px 18px 6px; }
+.banner-red { padding: 9px 12px; border-radius: 10px; font-size: 12.5px; line-height: 1.45; background: color-mix(in srgb, var(--red) 11%, transparent); box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--red) 35%, transparent); }
+.cmp-foot { display: flex; align-items: center; gap: 8px; padding: 12px 18px; border-top: .5px solid var(--separator); }
+.cmp-foot .note { font-size: 11.5px; color: var(--label-2); margin-right: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmp-foot .btn { flex: none; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .cmp .gapline .arrow.live::after { animation: none; width: 100%; opacity: .35; } }

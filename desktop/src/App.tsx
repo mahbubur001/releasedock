@@ -11,7 +11,8 @@ import { MoreIcon, RefreshIcon, TerminalIcon, UpdateIcon } from "./components/Ic
 import { bulkMenuItems, ProductAction, ProductMenuState, productMenuItems, rememberVersions } from "./components/productMenu";
 import { ContextMenu, ContextMenuRequest } from "./components/ContextMenu";
 import { ChooseVersionSheet, downloadVersion, Notice, NoticeBar } from "./screens/ProductActions";
-import { requestWorkingCopyAction, trashName } from "./screens/workingCopyRequests";
+import { CompareSheet } from "./screens/CompareSheet";
+import { requestWorkingCopyAction, trashName, WorkingCopyAction } from "./screens/workingCopyRequests";
 import { AddProductSheet } from "./screens/AddProduct";
 import { dropsClaimed, overSidebar } from "./components/dropGuard";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
@@ -71,6 +72,7 @@ export default function App() {
     setSelection({ kind: "newRelease", productId });
   }, []);
   const [deleteError, setDeleteError] = useState<string>();
+  const [deleting, setDeleting] = useState(false);
   const [trashWorkingCopy, setTrashWorkingCopy] = useState(false);
   /** Products picked with ⌘-click for bulk actions. */
   const [multi, setMulti] = useState<Set<string>>(new Set());
@@ -87,11 +89,16 @@ export default function App() {
 
   // How each working copy compares with WordPress.org: one read-only `svn info` per product, on launch and on request.
   const [server, setServer] = useState<Record<string, ServerComparison & { checkedAt: number }>>({});
-  const checkServer = useCallback((id: string) => {
-    productTabs.compareWithServer(id).then(
-      (c) => setServer((old) => ({ ...old, [id]: { ...c, checkedAt: Date.now() } })),
-      (e) => setServer((old) => ({ ...old, [id]: { behind: false, problem: errorText(e), checkedAt: Date.now() } })));
+  /** Products with a check against WordPress.org running: the sidebar row and Check Now show it. */
+  const [checking, setChecking] = useState<Record<string, number>>({});
+  const track = useCallback(<T,>(id: string, work: Promise<T>) => {
+    setChecking((old) => ({ ...old, [id]: (old[id] ?? 0) + 1 }));
+    return work.finally(() => setChecking((old) => ({ ...old, [id]: Math.max(0, (old[id] ?? 1) - 1) })));
   }, []);
+  const setChecked = useCallback((id: string, c: ServerComparison) => setServer((old) => ({ ...old, [id]: { ...c, checkedAt: Date.now() } })), []);
+  const checkServer = useCallback((id: string) => track(id, productTabs.compareWithServer(id).then(
+    (c) => setChecked(id, c),
+    (e) => setChecked(id, { behind: false, problem: errorText(e) }))), [track, setChecked]);
   // Sidebar marks: local changes (local `svn status`) and unread commits (scoped `svn log`, which also notifies).
   const [localChanges, setLocalChanges] = useState<Record<string, number>>({});
   const [workingCopyExists, setWorkingCopyExists] = useState<Record<string, boolean>>({});
@@ -102,10 +109,11 @@ export default function App() {
       setWorkingCopyExists((old) => ({ ...old, [id]: s.exists }));
     }, () => {});
   }, []);
-  const checkActivity = useCallback((id: string) => {
-    productTabs.activityStatus(id).then((s) => setUnread((old) => ({ ...old, [id]: s.unread.length })), () => {});
-  }, []);
+  const checkActivity = useCallback((id: string) => track(id,
+    productTabs.activityStatus(id).then((s) => setUnread((old) => ({ ...old, [id]: s.unread.length })), () => {})), [track]);
   const checkProduct = useCallback((id: string) => { checkServer(id); checkLocal(id); checkActivity(id); }, [checkServer, checkLocal, checkActivity]);
+  const [reloading, setReloading] = useState(false);
+  const [compareFor, setCompareFor] = useState<Product>();
   // For the ⌘R shortcut, which is registered once.
   const selectionRef = useRef(selection);
   selectionRef.current = selection;
@@ -126,6 +134,7 @@ export default function App() {
   }, [productIds, checkProduct]);
 
   const reload = useCallback(async () => {
+    setReloading(true);
     try {
       const [p, r] = await Promise.all([api.products(), api.releases()]);
       setProducts(p);
@@ -134,6 +143,8 @@ export default function App() {
       setRefreshedAt(Date.now());
     } catch (e) {
       setError(String(e));
+    } finally {
+      setReloading(false);
     }
   }, []);
 
@@ -146,6 +157,7 @@ export default function App() {
       setSelection({ kind: "product", id: view.productId });
       setTab(view.tab as "overview" | "activity" | "releases" | "files");
       setTranscriptOpen(view.transcript);
+      if (view.action) requestWorkingCopyAction(view.productId, view.action as WorkingCopyAction);
     });
     api.uiTestRelease().then((test) => {
       if (!test) return;
@@ -239,7 +251,6 @@ export default function App() {
     workingCopyExists: workingCopyExists[p.id], localChanges: localChanges[p.id] ?? 0, unread: unread[p.id] ?? 0,
     behind: !!server[p.id]?.behind, releaseActive: releaseActive(p.id), platform: info?.platform,
   });
-  const openProduct = (id: string) => { setSelection({ kind: "product", id }); setTab("overview"); setHistoryFocus(undefined); };
   const failed = (what: string) => (e: unknown) => setNotice({ text: `${what}: ${errorText(e)}`, error: true });
   function runAction(p: Product, action: ProductAction) {
     switch (action.kind) {
@@ -247,17 +258,17 @@ export default function App() {
       case "newRelease": setSelection({ kind: "newRelease", productId: p.id }); break;
       case "readmeUpdate": setSelection({ kind: "newRelease", productId: p.id, releaseKind: "readmeUpdate" }); break;
       case "restore": setRestoreFor(p); break;
-      case "compare": openProduct(p.id); checkServer(p.id); checkLocal(p.id); break;
+      case "compare": setCompareFor(p); checkLocal(p.id); break;
       // The Files tab runs working-copy actions, with the same confirmations as its buttons.
       case "workingCopy": setSelection({ kind: "product", id: p.id }); setTab("files"); setHistoryFocus(undefined); requestWorkingCopyAction(p.id, action.action); break;
       case "reveal": api.reveal(p.workingCopyPath).catch(failed("Could not show the working copy")); break;
       case "terminal": productMenuApi.openInTerminal(p.workingCopyPath).catch(failed("Could not open a terminal")); break;
       case "openPage": { const page = directoryPage(p.svnRepositoryURL); if (page) openUrl(page).catch(failed("Could not open the page")); break; }
-      case "copy": writeText(action.text).then(() => setNotice({ text: `Copied the ${action.what.toLowerCase()} of ${shortName(p.name)}.` }), failed("Could not copy")); break;
+      case "copy": writeText(action.text).then(() => setNotice({ text: `Copied the ${action.what === "SVN URL" ? action.what : action.what.toLowerCase()} of ${shortName(p.name)}.` }), failed("Could not copy")); break;
       case "markRead":
-        productTabs.activityStatus(p.id)
+        track(p.id, productTabs.activityStatus(p.id)
           .then((s) => s.unread.length ? productTabs.markActivityRead(p.id, Math.max(...s.unread)) : undefined)
-          .then(() => checkActivity(p.id), failed("Could not mark the activity as read"));
+          .then(() => { window.dispatchEvent(new CustomEvent("rd-activity-read", { detail: p.id })); return checkActivity(p.id); }, failed("Could not mark the activity as read")));
         break;
       case "edit": setSheet({ kind: "edit", productId: p.id }); break;
       case "remove": setTrashWorkingCopy(false); setConfirmDelete(p); break;
@@ -322,14 +333,14 @@ export default function App() {
     <div className={`window platform-${info?.platform ?? "unknown"}`}>
       <Sidebar products={products} selection={selection} onSelect={(s) => { setSelection(s); setTab("overview"); setHistoryFocus(undefined); }} svn={svn} info={info} onAddProduct={() => setAddProduct({})}
         releases={releases} onProductMenu={productMenu} menuTarget={contextMenu?.productId} multi={multi} onMultiChange={setMulti}
-        marks={(id) => ({ local: localChanges[id] ?? 0, unread: unread[id] ?? 0, behind: !!server[id]?.behind, problem: server[id]?.problem })} />
+        marks={(id) => ({ local: localChanges[id] ?? 0, unread: unread[id] ?? 0, behind: !!server[id]?.behind, problem: server[id]?.problem, checking: (checking[id] ?? 0) > 0 })} />
       <section className="main">
         <Toolbar title={title} subtitle={fresh}>
           {product && <ProductTabs tab={tab} onChange={setTab} />}
           <span className="spacer" data-tauri-drag-region />
           <UpdateToolbarButton status={updateStatus} />
           <div className="tb-group">
-            <button className="tb-btn" title="Refresh" onClick={reload}><RefreshIcon /></button>
+            <button className={`tb-btn ${reloading || (product && checking[product.id]) ? "spinning" : ""}`} title="Refresh" onClick={() => { reload(); if (product) checkProduct(product.id); }}><RefreshIcon /></button>
             {product && <button className="tb-btn" title="Working copy" onClick={() => setTab("files")}><UpdateIcon />Files</button>}
             {product && <button className={`tb-btn ${transcriptOpen ? "on" : ""}`} title="Transcript" onClick={() => setTranscriptOpen((o) => !o)}><TerminalIcon /></button>}
             {product && <button className="tb-btn" title="Product actions" onClick={(e) => {
@@ -364,6 +375,7 @@ export default function App() {
           )}
           {!error && product && tab === "overview" && <ProductOverview key={product.id} product={product} releases={releases.filter((r) => r.productId === product.id)}
             status={{ localChanges: localChanges[product.id] ?? 0, unread: unread[product.id] ?? 0, workingCopyExists: workingCopyExists[product.id], server: server[product.id] }}
+            checking={(checking[product.id] ?? 0) > 0}
             onCheckServer={() => { checkServer(product.id); checkLocal(product.id); }}
             onAction={(action) => overviewAction(product, action)} onOpenRelease={openRelease} onBump={(folder) => setBump({ product, folder })} />}
           {!error && product && tab === "activity" && <ActivityTabV3 key={product.id} product={product} server={server[product.id]} onRead={() => checkActivity(product.id)} onNewRelease={() => setSelection({ kind: "newRelease", productId: product.id })} />}
@@ -382,18 +394,20 @@ export default function App() {
               <input type="checkbox" checked={trashWorkingCopy} onChange={(e) => setTrashWorkingCopy(e.target.checked)} />
               <span>Also move the working copy to the {trashName()}<br /><span className="muted">Off: the folder stays on disk and can be added again later.</span></span>
             </label>
-            {deleteError && <p className="problem-text selectable">{deleteError}</p>}
+            {deleteError && <p className="selectable" style={{ color: "var(--red)" }}>{deleteError}</p>}
             <div className="actions">
-              <button className="btn" onClick={() => { setConfirmDelete(undefined); setDeleteError(undefined); }}>Cancel</button>
-              <button className="btn danger" onClick={async () => {
+              <button className="btn" disabled={deleting} onClick={() => { setConfirmDelete(undefined); setDeleteError(undefined); }}>Cancel</button>
+              <button className="btn danger" disabled={deleting} onClick={async () => {
                 const doomed = confirmDelete;
+                setDeleting(true);
                 try {
                   await productsApi.delete(doomed.id, trashWorkingCopy);
                   setConfirmDelete(undefined); setDeleteError(undefined);
                   setSelection((s) => (s.kind === "product" && s.id === doomed.id ? { kind: "overview" } : s));
                   reload();
-                } catch (e) { setDeleteError(String(e)); }
-              }}>Delete Product and History</button>
+                } catch (e) { setDeleteError(errorText(e)); }
+                finally { setDeleting(false); }
+              }}>{deleting ? <><span className="spinner" style={{ marginRight: 6 }} />Removing…</> : "Delete Product and History"}</button>
             </div>
           </div>
         </div>
@@ -401,6 +415,10 @@ export default function App() {
       {chooseVersionFor && (
         <ChooseVersionSheet product={chooseVersionFor} onClose={() => setChooseVersionFor(undefined)}
           onPick={(version) => { const p = chooseVersionFor; setChooseVersionFor(undefined); downloadVersion(p, version, setNotice); }} />
+      )}
+      {compareFor && (
+        <CompareSheet product={compareFor} onClose={() => setCompareFor(undefined)} onChecked={(c) => setChecked(compareFor.id, c)}
+          onUpdate={() => runAction(compareFor, { kind: "workingCopy", action: "update" })} onEdit={() => setSheet({ kind: "edit", productId: compareFor.id })} />
       )}
       <NoticeBar notice={notice} platform={info?.platform} onClose={closeNotice} />
       {addProduct && (

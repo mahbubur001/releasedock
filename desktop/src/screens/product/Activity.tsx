@@ -25,7 +25,14 @@ export function ActivityTabV3({ product, server, onRead, onNewRelease }: {
   const links = directoryLinks(product.svnRepositoryURL);
   const feed = useAsync(() => (links ? screenApi.directoryFeed(product.id) : Promise.resolve(undefined)), product.id);
   const [unread, setUnread] = useState<Set<number>>(new Set());
-  useEffect(() => { productTabs.activityStatus(product.id).then((s) => setUnread(new Set(s.unread)), () => {}); }, [product.id]);
+  useEffect(() => {
+    const read = () => productTabs.activityStatus(product.id).then((s) => setUnread(new Set(s.unread)), () => {});
+    read();
+    // The product menu's Mark Activity as Read (App.tsx) says so, so the dots here go too.
+    const onRead = (e: Event) => { if ((e as CustomEvent).detail === product.id) read(); };
+    window.addEventListener("rd-activity-read", onRead);
+    return () => window.removeEventListener("rd-activity-read", onRead);
+  }, [product.id]);
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<string>();
