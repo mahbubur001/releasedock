@@ -13,7 +13,7 @@
 #   X.Y.Z         a normal release; updates/desktop/latest.json and latest-beta.json (betas move up)
 # Both also update updates/desktop/releases.json.
 #
-# One-time setup (see docs/HANDOFF.md):
+# One-time setup (see DEVELOPMENT.md, Releasing):
 #   secret   TAURI_SIGNING_PRIVATE_KEY           contents of the updater private key file
 #   secret   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  its password
 #   variable RELEASEDOCK_UPDATER_PUBKEY          contents of the .pub file (public, built into the app)
@@ -68,7 +68,7 @@ jobs:
           if [ -n "$PRIVATE_KEY" ] && [ -n "$PUBKEY" ]; then
             echo "signed=true" >> "$GITHUB_OUTPUT"
           elif [ "$PUBLISH" = "true" ]; then
-            echo "::error::Set the secret TAURI_SIGNING_PRIVATE_KEY and the variable RELEASEDOCK_UPDATER_PUBKEY before publishing (docs/HANDOFF.md §4b)"
+            echo "::error::Set the secret TAURI_SIGNING_PRIVATE_KEY and the variable RELEASEDOCK_UPDATER_PUBKEY before publishing (DEVELOPMENT.md, Releasing)"
             exit 1
           else
             # A test build can still prove that every platform builds; it has no updater archives.

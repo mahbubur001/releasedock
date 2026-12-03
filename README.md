@@ -223,13 +223,13 @@ npm run tauri build                        # build an installer for this system
 
 - Run against a copy of your data with `RELEASEDOCK_DATA_DIR=/path/to/copy npm run tauri dev`.
 - Lint as CI does: `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings`.
-- Maintainers publish through the **desktop-release** GitHub Actions workflow; see [docs/HANDOFF.md](docs/HANDOFF.md).
+- Maintainers publish through the **desktop-release** GitHub Actions workflow; see [DEVELOPMENT.md](DEVELOPMENT.md#releasing).
 
 ## Documentation
 
 | Document | Contents |
 |---|---|
-| [docs/HANDOFF.md](docs/HANDOFF.md) | Current state, setup per system, daily commands, releasing |
+| [DEVELOPMENT.md](DEVELOPMENT.md) | Setup per system, daily commands, testing, releasing, conventions |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Modules, services, state machine, persistence |
 | [RELEASE_WORKFLOW.md](RELEASE_WORKFLOW.md) | Plugin and theme release steps, recovery |
 | [SECURITY.md](SECURITY.md) | Threat model, credential handling, update verification |
