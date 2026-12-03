@@ -4,6 +4,21 @@ All notable changes to ReleaseDock are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+## [0.7.3] - 2026-12-03
+
+See who changed each line, group your products, and keep file history when files are renamed.
+
+### Added
+- **Show Authors**: in the Files tab (beside Edit, or right-click a file), every line with the commit that last changed it: revision, author and when, grouped by commit. Hover a commit to read its message; lines not committed yet are marked.
+- **Product groups**: right-click a product → Group to put it in a group (New Group…) or take it out; select several products to move them together. The sidebar lists each group under a heading you can fold.
+- **Renamed files keep their history**: when a release renames or moves a file without changing it, ReleaseDock commits it as an svn move, so Trac shows where it came from. Only exact, unambiguous matches are paired.
+- **Links in messages**: web addresses in commit messages and changelogs open in the browser; `#123` opens the GitHub issue when the product has a GitHub repository.
+
+### Changed
+- The toolbar says when WordPress.org was last checked for the product on screen, and **Refresh required** when that's over 35 minutes old or the check failed.
+- Revert and Fresh Checkout name the product, count and list the local changes, and say plainly that the revert itself can't be undone (the backup can bring the changes back).
+- In narrow windows the toolbar title shortens instead of running under the tabs.
+
 ## [0.7.2] - 2026-12-03
 
 Edit the commit message before you publish, and fixes found by checking every new screen.
