@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.7.3",
+    "channel": "",
+    "notes": "See the ReleaseDock changelog for details.",
+    "date": "Thu, 03 Dec 2026 10:30:49 GMT",
+    "html": "<p>See who changed each line, group your products, and keep file history when files are renamed.</p><h3>Added</h3><ul><li><b>Show Authors</b>: in the Files tab (beside Edit, or right-click a file), every line with the commit that last changed it: revision, author and when, grouped by commit. Hover a commit to read its message; lines not committed yet are marked.</li><li><b>Product groups</b>: right-click a product \u2192 Group to put it in a group (New Group\u2026) or take it out; select several products to move them together. The sidebar lists each group under a heading you can fold.</li><li><b>Renamed files keep their history</b>: when a release renames or moves a file without changing it, ReleaseDock commits it as an svn move, so Trac shows where it came from. Only exact, unambiguous matches are paired.</li><li><b>Links in messages</b>: web addresses in commit messages and changelogs open in the browser; <code>#123</code> opens the GitHub issue when the product has a GitHub repository.</li></ul><h3>Changed</h3><ul><li>The toolbar says when WordPress.org was last checked for the product on screen, and <b>Refresh required</b> when that's over 35 minutes old or the check failed.</li><li>Revert and Fresh Checkout name the product, count and list the local changes, and say plainly that the revert itself can't be undone (the backup can bring the changes back).</li><li>In narrow windows the toolbar title shortens instead of running under the tabs.</li></ul><h3>Fixed</h3><ul><li>Windows: local changes are listed as <code>trunk/readme.txt</code> rather than <code>trunk\\readme.txt</code>, and the working-copy root svn reports is shown with Windows separators.</li></ul>"
+  },
+  {
     "version": "0.7.2",
     "channel": "",
     "notes": "See the ReleaseDock changelog for details.",
