@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.6.1",
+    "channel": "",
+    "notes": "See the ReleaseDock changelog for details.",
+    "date": "Thu, 03 Dec 2026 03:45:33 GMT",
+    "html": "<p>Shows why WordPress.org rejected a release.</p><h3>Fixed</h3><ul><li>When WordPress.org's pre-commit hook rejects a release, Release stopped now shows everything the hook said, starting with its reason, one line per line. Before, only the last four lines were shown: the end of the hook's file list, without the reason.</li><li>The SVN transcript keeps the start of a long error as well as its end, so the cause is no longer cut off.</li></ul>"
+  },
+  {
     "version": "0.6.0",
     "channel": "",
     "notes": "See the ReleaseDock changelog for details.",
