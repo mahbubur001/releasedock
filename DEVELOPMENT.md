@@ -3,7 +3,7 @@
 Two apps share one data folder:
 
 - **Tauri app** (`desktop/` + the Rust core in `rust/`): the cross-platform app, released as `desktop-vX.Y.Z`. This is where new work happens.
-- **Swift macOS app** (`App/` + `Packages/ReleaseDockKit`): retiring. Its last release, 0.3.1 (build 10), points users to the new app.
+- **Swift macOS app** (`App/` + `Packages/ReleaseDockKit`): retired. Its last release, 0.3.1 (build 10), points users to the new app; since 2026-12-03 it gets no more updates.
 
 The Tauri app uses the Swift app's data folder, JSON, SQLite schema and keychain items unchanged. What changed and when is in [CHANGELOG.md](CHANGELOG.md); plans are in `docs/plans/`, research in `docs/research/`, and the porting rules in `rust/PORTING.md`.
 
@@ -137,10 +137,8 @@ gh variable set RELEASEDOCK_UPDATER_PUBKEY -R mahbubur001/releasedock < ~/.tauri
 ```
 The public key is a repository **variable**, not a secret: it is built into the app and isn't private.
 
-### Swift app (`release.yml`, retiring)
-1. Add the version's `CHANGELOG.md` section, commit and push `main`.
-2. `gh workflow run release.yml -R mahbubur001/releasedock --ref main -f version=X.Y.Z -f build=N -f notes="…"`. The build number must increase; the last release was 0.3.1, build 10. Sparkle signs with the `SPARKLE_PRIVATE_KEY` repository secret (this Mac's Keychain holds an old key, so never sign locally).
-3. After the workflow pushes the feed commit, `git pull`.
+### Swift app (`release.yml`, retired)
+No more Swift releases since 2026-12-03: `release.yml` stops at its first step and is disabled on GitHub. The last release was 0.3.1, build 10; `updates/appcast.xml` stays in place so old copies keep working and can still reach the new-app notice.
 
 ## Configuration
 

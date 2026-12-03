@@ -2,7 +2,7 @@
 
 Status 2026-11-29: **done (option A).** Stable `desktop-v0.4.0` published (Latest release; `latest.json` and
 `latest-beta.json` both 0.4.0). Swift 0.3.1 (build 10) published through Sparkle with the new-app notice.
-Next: after a few weeks, stop Swift updates (step 4).
+2026-12-03: step 4 done, Swift updates stopped (`release.yml` retired and disabled; appcast kept).
 
 ## What "switch-over" means
 
@@ -65,4 +65,4 @@ the old app.
    Then publish stable `desktop-v0.4.0` (user's go-ahead).
 2. HTML preview of the Swift announcement window: `design-preview/swift-new-app-notice.html`, waiting for approval.
 3. Build the window in `App/`, add the 0.3.1 CHANGELOG section, release via `release.yml`.
-4. After a few weeks: stop publishing Swift updates; keep the appcast in place so old copies keep working.
+4. ~~After a few weeks: stop publishing Swift updates~~ **Done 2026-12-03**; the appcast stays in place so old copies keep working.

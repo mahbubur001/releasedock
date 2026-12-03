@@ -1,3 +1,7 @@
+# RETIRED 2026-12-03: the Swift app gets no more updates; release the Tauri app with desktop-release.yml.
+# The appcast (updates/appcast.xml) stays in place so old copies keep working. This workflow now stops at its
+# first step; it's kept for its history.
+#
 # Manual release: Actions → Release → Run workflow. Never runs on push, pull request or a schedule.
 # Standard GitHub-hosted runners are free for public repositories.
 #
@@ -36,6 +40,11 @@ jobs:
     timeout-minutes: 60
     if: github.ref == 'refs/heads/main'
     steps:
+      - name: The Swift app is retired
+        run: |
+          echo "::error::The Swift app is retired (2026-12-03) and gets no more updates. Release the Tauri app with desktop-release.yml."
+          exit 1
+
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0

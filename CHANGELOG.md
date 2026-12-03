@@ -4,6 +4,14 @@ All notable changes to ReleaseDock are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+## [0.7.4] - 2026-12-03
+
+The original Mac-only ReleaseDock app (the Swift app, last version 0.3.1) is retired.
+
+### Changed
+- The Swift app gets no more updates. This app replaces it on Mac, Windows and Linux and uses the same products, release history and saved passwords; the old app's update feed stays online, so a copy that's still installed keeps pointing to this one.
+- The app itself is unchanged from 0.7.3.
+
 ## [0.7.3] - 2026-12-03
 
 See who changed each line, group your products, and keep file history when files are renamed.
