@@ -4,6 +4,25 @@ All notable changes to ReleaseDock are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-03
+
+Edit the commit message before you publish, and fixes found by checking every new screen.
+
+### Added
+- **Edit the commit message on Review**: the summary line has Edit…; Return saves, Esc cancels. Saving rebuilds the preview, so Publish approves exactly the new message. The ReleaseDock-Release-ID line stays locked: it is how an interrupted commit is found.
+- Commit to Trunk keeps your message and file choice after Cancel, and Edit's Review & Commit keeps its message after Back or a failed commit.
+
+### Fixed
+- Show Incoming Changes left out files added on WordPress.org.
+- The release card said a version was live as soon as it was committed; it now says released until WordPress.org serves it.
+- While publishing, the product's sidebar row still said the release was waiting for review.
+- After Update Working Copy, the ↓ “server has newer” mark stayed until the next check.
+- The Review version label, the operation card text and the passed review checks were styled wrongly by other screens' styles.
+- The product menu sometimes greyed out Revert Local Changes before it knew about local changes.
+- Every product row showed a spinner during background checks; only checks you start show it now.
+- The Credentials row ran off the Repository card; a stopped release's step is red; Remove locks its checkbox while it runs.
+- Windows: file paths in the progress card.
+
 ## [0.7.1] - 2026-12-03
 
 Always clear which product is being released.
