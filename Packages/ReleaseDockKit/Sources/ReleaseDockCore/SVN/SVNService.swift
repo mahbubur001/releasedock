@@ -164,13 +164,19 @@ public final class SVNService: SVNServicing, @unchecked Sendable {
     static func error(from result: ProcessResult) -> SVNError {
         let stderr = SecretRedactor.redact(result.stderr)
         let codes = errorCodes(in: stderr)
-        let message = stderr
+        let kind = SVNErrorKind.classify(codes: codes, stderr: stderr)
+        let lines = stderr
             .components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
-            .suffix(4)
-            .joined(separator: " ")
-        return .commandFailed(kind: SVNErrorKind.classify(codes: codes, stderr: stderr), codes: codes, message: message, command: result.displayCommand)
+        let message: String
+        // A hook prints its reason first and then details, so keep everything it printed.
+        if kind == .hookRejected, let start = lines.lastIndex(where: { $0.lowercased().hasSuffix("with output:") }), start + 1 < lines.count {
+            message = lines[(start + 1)...].joined(separator: "\n")
+        } else {
+            message = lines.suffix(4).joined(separator: " ")
+        }
+        return .commandFailed(kind: kind, codes: codes, message: message, command: result.displayCommand)
     }
 
     private func xml(_ result: ProcessResult) throws -> XMLElement {

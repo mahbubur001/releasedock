@@ -302,9 +302,18 @@ impl SvnService {
             .map(|line| line.trim_matches(|c: char| c.is_whitespace() && !is_newline(c)))
             .filter(|line| !line.is_empty())
             .collect();
-        let message = lines[lines.len().saturating_sub(4)..].join(" ");
+        let kind = SvnErrorKind::classify(&codes, &stderr);
+        // A hook prints its reason first and then details, so keep everything it printed.
+        let hook_output = lines
+            .iter()
+            .rposition(|line| line.to_lowercase().ends_with("with output:"))
+            .filter(|start| kind == SvnErrorKind::HookRejected && start + 1 < lines.len());
+        let message = match hook_output {
+            Some(start) => lines[start + 1..].join("\n"),
+            None => lines[lines.len().saturating_sub(4)..].join(" "),
+        };
         SvnError::CommandFailed {
-            kind: SvnErrorKind::classify(&codes, &stderr),
+            kind,
             codes,
             message,
             command: result.display_command.clone(),

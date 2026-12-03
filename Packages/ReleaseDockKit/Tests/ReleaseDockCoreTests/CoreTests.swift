@@ -233,6 +233,30 @@ final class SVNParsingTests: XCTestCase {
         XCTAssertEqual(kind("svn: E155004: Working copy locked"), .workingCopyLocked)
     }
 
+    func testHookRejectionKeepsTheWholeHookOutput() {
+        let stderr = """
+        svn: E165001: Commit failed (details follow):
+        svn: E165001: Commit blocked by pre-commit hook (exit code 1) with output:
+        Reason the hook gave.
+
+          /plugin/tags/1.0.5/a.js
+          /plugin/tags/1.0.5/b.js
+          ... and 31 more paths
+
+        """
+        let result = ProcessResult(exitCode: 1, standardOutput: Data(), standardError: Data(stderr.utf8), duration: .zero, displayCommand: "svn commit")
+        XCTAssertEqual(
+            SVNService.error(from: result).localizedDescription,
+            "The repository rejected the commit: Reason the hook gave.\n/plugin/tags/1.0.5/a.js\n/plugin/tags/1.0.5/b.js\n... and 31 more paths"
+        )
+    }
+
+    func testOtherErrorsKeepTheLastFourLines() {
+        let stderr = "svn: E1: one\nsvn: E2: two\nsvn: E3: three\nsvn: E4: four\nsvn: E170013: Unable to connect\n"
+        let result = ProcessResult(exitCode: 1, standardOutput: Data(), standardError: Data(stderr.utf8), duration: .zero, displayCommand: "svn update")
+        XCTAssertEqual(SVNService.error(from: result).localizedDescription, "Network error: svn: E2: two svn: E3: three svn: E4: four svn: E170013: Unable to connect")
+    }
+
     func testCommittedRevisionParsing() {
         XCTAssertEqual(SVNService.committedRevision(in: "Sending  a\nTransmitting file data .done\nCommitting transaction...\nCommitted revision 3816107.\n"), 3816107)
         XCTAssertNil(SVNService.committedRevision(in: "Sending a\n"))

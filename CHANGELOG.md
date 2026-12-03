@@ -4,6 +4,14 @@ All notable changes to ReleaseDock are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-03
+
+Shows why WordPress.org rejected a release.
+
+### Fixed
+- When WordPress.org's pre-commit hook rejects a release, Release stopped now shows everything the hook said, starting with its reason, one line per line. Before, only the last four lines were shown: the end of the hook's file list, without the reason.
+- The SVN transcript keeps the start of a long error as well as its end, so the cause is no longer cut off.
+
 ## [0.6.0] - 2026-12-02
 
 See how far a release has got, and stop it while it is still safe to.

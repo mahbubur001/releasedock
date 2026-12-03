@@ -181,8 +181,9 @@ impl SvnTranscript {
                 output.push(tail(&stdout, 12));
             }
         }
+        // An error's cause is often at the start (a hook's reason) and its detail at the end.
         if !stderr.is_empty() {
-            output.push(tail(&stderr, 12));
+            output.push(head_and_tail(&stderr, 12));
         }
         let home = home_directory();
         let mut command = vec!["svn".to_owned()];
@@ -241,6 +242,22 @@ fn tail(text: &str, lines: usize) -> String {
         String::new()
     };
     prefix + &kept.join("\n")
+}
+
+/// The first and last `lines` lines, with a marker for any dropped in between.
+fn head_and_tail(text: &str, lines: usize) -> String {
+    let mut all: Vec<&str> = text.split('\n').collect();
+    if all.last() == Some(&"") {
+        all.pop();
+    }
+    if all.len() <= lines * 2 {
+        return all.join("\n");
+    }
+    let marker = format!("… {} more lines", all.len() - lines * 2);
+    let mut kept: Vec<&str> = all[..lines].to_vec();
+    kept.push(&marker);
+    kept.extend_from_slice(&all[all.len() - lines..]);
+    kept.join("\n")
 }
 
 /// Paths under the home folder as `~/…`; arguments with spaces quoted.

@@ -167,6 +167,36 @@ fn error_classification() {
     );
 }
 
+fn failed(stderr: &str, command: &str) -> ProcessResult {
+    ProcessResult {
+        exit_code: 1,
+        standard_output: vec![],
+        standard_error: stderr.as_bytes().to_vec(),
+        duration: Duration::ZERO,
+        display_command: command.into(),
+    }
+}
+
+#[test]
+fn hook_rejection_keeps_the_whole_hook_output() {
+    let stderr = "svn: E165001: Commit failed (details follow):\n\
+                  svn: E165001: Commit blocked by pre-commit hook (exit code 1) with output:\n\
+                  Reason the hook gave.\n\n  /plugin/tags/1.0.5/a.js\n  /plugin/tags/1.0.5/b.js\n  ... and 31 more paths\n\n";
+    assert_eq!(
+        SvnService::error(&failed(stderr, "svn commit")).to_string(),
+        "The repository rejected the commit: Reason the hook gave.\n/plugin/tags/1.0.5/a.js\n/plugin/tags/1.0.5/b.js\n... and 31 more paths"
+    );
+}
+
+#[test]
+fn other_errors_keep_the_last_four_lines() {
+    let stderr = "svn: E1: one\nsvn: E2: two\nsvn: E3: three\nsvn: E4: four\nsvn: E170013: Unable to connect\n";
+    assert_eq!(
+        SvnService::error(&failed(stderr, "svn update")).to_string(),
+        "Network error: svn: E2: two svn: E3: three svn: E4: four svn: E170013: Unable to connect"
+    );
+}
+
 #[test]
 fn committed_revision_parsing() {
     assert_eq!(

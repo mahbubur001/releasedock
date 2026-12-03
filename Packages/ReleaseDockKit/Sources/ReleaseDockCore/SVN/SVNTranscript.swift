@@ -132,7 +132,8 @@ public final class SVNTranscript: SVNTranscribing, @unchecked Sendable {
                 output.append(tail(stdout, lines: 12))
             }
         }
-        if !stderr.isEmpty { output.append(tail(stderr, lines: 12)) }
+        // An error's cause is often at the start (a hook's reason) and its detail at the end.
+        if !stderr.isEmpty { output.append(headAndTail(stderr, lines: 12)) }
         return TranscriptEntry(
             id: UUID(),
             date: date,
@@ -153,6 +154,15 @@ public final class SVNTranscript: SVNTranscribing, @unchecked Sendable {
         let kept = trimmed.suffix(lines)
         let prefix = trimmed.count > lines ? "… \(trimmed.count - lines) more lines\n" : ""
         return prefix + kept.joined(separator: "\n")
+    }
+
+    /// The first and last `lines` lines, with a marker for any dropped in between.
+    private static func headAndTail(_ text: String, lines: Int) -> String {
+        let all = text.split(separator: "\n", omittingEmptySubsequences: false)
+        let trimmed = all.last?.isEmpty == true ? all.dropLast() : all[...]
+        guard trimmed.count > lines * 2 else { return trimmed.joined(separator: "\n") }
+        let marker = "… \(trimmed.count - lines * 2) more lines"
+        return (trimmed.prefix(lines) + [Substring(marker)] + trimmed.suffix(lines)).joined(separator: "\n")
     }
 
     /// Paths under the home folder as `~/…`; arguments with spaces quoted.

@@ -58,6 +58,18 @@ final class TranscriptTests: XCTestCase {
         XCTAssertTrue(entry.output.hasSuffix("svn: E170013: Unable to connect"), entry.output)
     }
 
+    func testLongErrorsKeepTheirStartAndEnd() {
+        let scope = TranscriptScope(productID: UUID(), operation: "Publish")
+        let stderr = (1...30).map { "line \($0)" }.joined(separator: "\n") + "\n"
+        let failed = ProcessResult(exitCode: 1, standardOutput: Data(), standardError: Data(stderr.utf8), duration: .zero, displayCommand: "")
+        let entry = SVNTranscript.entry(scope: scope, arguments: ["commit"], workingDirectory: nil, result: failed, failure: nil, duration: 1)
+        let expected = (1...12).map { "line \($0)" } + ["… 6 more lines"] + (19...30).map { "line \($0)" }
+        XCTAssertEqual(entry.output, expected.joined(separator: "\n"))
+
+        let short = ProcessResult(exitCode: 1, standardOutput: Data(), standardError: Data(((1...24).map { "e\($0)" }.joined(separator: "\n")).utf8), duration: .zero, displayCommand: "")
+        XCTAssertEqual(SVNTranscript.entry(scope: scope, arguments: ["commit"], workingDirectory: nil, result: short, failure: nil, duration: 1).output, (1...24).map { "e\($0)" }.joined(separator: "\n"))
+    }
+
     func testKeepsTheNewestEntriesAndFiltersByRelease() {
         let transcript = SVNTranscript(folder: folder, maximumEntries: 10)
         let product = UUID(), release = UUID()

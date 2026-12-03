@@ -111,6 +111,24 @@ fn data_output_is_summarised_and_long_output_trimmed() {
 }
 
 #[test]
+fn long_errors_keep_their_start_and_end() {
+    let scope = TranscriptScope::new(Id::new(), None, "Publish");
+    let arguments = support::strings(&["commit"]);
+    let stderr: String = (1..=30).map(|i| format!("line {i}\n")).collect();
+    let failed = result(1, "", &stderr);
+    let entry = SvnTranscript::entry(&scope, &arguments, None, Some(&failed), None, 1.0, SwiftDate::now());
+    let mut expected: Vec<String> = (1..=12).map(|i| format!("line {i}")).collect();
+    expected.push("… 6 more lines".into());
+    expected.extend((19..=30).map(|i| format!("line {i}")));
+    assert_eq!(entry.output, expected.join("\n"));
+
+    let all: Vec<String> = (1..=24).map(|i| format!("e{i}")).collect();
+    let short = result(1, "", &all.join("\n"));
+    let entry = SvnTranscript::entry(&scope, &arguments, None, Some(&short), None, 1.0, SwiftDate::now());
+    assert_eq!(entry.output, all.join("\n"));
+}
+
+#[test]
 fn keeps_the_newest_entries_and_filters_by_release() {
     let dir = TempDir::new();
     let transcript = SvnTranscript::with_maximum_entries(dir.path("transcripts"), 10);
