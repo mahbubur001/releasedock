@@ -4,8 +4,19 @@ All notable changes to ReleaseDock are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-09
+
+Small improvements: a version check that prevents endless updates, more in the Releases and Files tables, and sheets you can resize.
+
 ### Added
 - The product's health checks the released tag's main plugin file: its `Version:` must match the Stable tag, or sites keep being offered the update.
+- `{wp}` in commit message templates: the package readme's "Tested up to" (a new preset, "Tested up to WordPress {wp}").
+- Releases: a **State** column on every version (Live, Not live, Replaced, or a ReleaseDock release that failed or is still running) and a **Size** column, marked when a version grew by a quarter or more. A tag's size is read once and kept, since released tags never change.
+- Files: a **Modified** column with when each file last changed on disk.
+- The commit sheet, the commit Review, Compare with Server and the full-size diff can be resized from their corner, and reopen at that size.
+
+### Fixed
+- Ending a resize drag (or a text selection) outside a sheet no longer closes it.
 
 ## [0.8.0] - 2026-12-09
 

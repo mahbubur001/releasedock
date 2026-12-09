@@ -503,6 +503,8 @@ pub struct TreeEntry {
     depth: usize,
     dir: bool,
     size: Option<u64>,
+    /// When the file on disk last changed, in milliseconds since 1970.
+    modified: Option<f64>,
     /// Local status; None when unchanged.
     status: Option<SvnItemStatus>,
     /// Last changed revision.
@@ -611,6 +613,11 @@ fn build_tree(
                     .map(|n| n.to_string_lossy().into_owned())
                     .unwrap_or_default(),
                 revision: revisions.get(&rel).copied(),
+                modified: (!dir)
+                    .then(|| std::fs::metadata(&path).and_then(|m| m.modified()).ok())
+                    .flatten()
+                    .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                    .map(|d| d.as_secs_f64() * 1000.0),
                 path: rel,
                 depth,
                 dir,
@@ -630,6 +637,7 @@ fn build_tree(
                 depth: rel.matches('/').count(),
                 dir: false,
                 size: None,
+                modified: None,
                 status: Some(*status),
                 revision: revisions.get(rel).copied(),
                 changes_inside: false,

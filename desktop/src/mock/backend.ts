@@ -93,7 +93,7 @@ const tree = () => {
   const dirs = ["assets", "tags", "tags/1.0.4", "tags/1.0.5", "trunk", "trunk/app", "trunk/assets", "trunk/assets/js"];
   const entries = [
     ...dirs.map((d) => ({ path: d, name: d.split("/").pop()!, depth: d.split("/").length - 1, dir: true, changesInside: d === "trunk" || d === "trunk/app", status: null, revision: REV })),
-    ...Object.keys(files).map((f) => ({ path: f, name: f.split("/").pop()!, depth: f.split("/").length - 1, dir: false, size: files[f].length, status: statusIn(f), revision: 3278651, changesInside: false })),
+    ...Object.keys(files).map((f, i) => ({ path: f, name: f.split("/").pop()!, depth: f.split("/").length - 1, dir: false, size: files[f].length, status: statusIn(f), revision: 3278651, changesInside: false, modified: Date.now() - (i + 1) * 5_400_000 })),
     { path: "assets/banner-1544x500.png", name: "banner-1544x500.png", depth: 1, dir: false, size: 204800, status: statusIn("assets/banner-1544x500.png"), revision: 3278649, changesInside: false },
     ...(q.get("changes") === "many" ? [
       { path: "trunk/blocks", name: "blocks", depth: 1, dir: true, status: statusIn("trunk/blocks"), revision: null, changesInside: false },
@@ -226,6 +226,7 @@ const handlers: Record<string, Handler> = {
   ]; },
   commit_to_trunk: async () => { await wait(1500); return REV + 98; },
   activity_search: async (a) => { await wait(500); const q = String(a.query).toLowerCase(); const all = activity(60); const entries = all.filter((e) => `r${e.revision} ${e.message} ${e.author}`.toLowerCase().includes(q)); return { entries, searched: all.length, truncated: false }; },
+  tag_sizes: async (a) => { await wait(300); return Object.fromEntries((a.versions as string[]).map((v, i) => [v, i === 0 ? 1_480_000 : 1_020_000 - i * 9000])); },
   incoming_diff: async (a) => { await wait(400); return `Index: ${a.path}\n===================================================================\n--- ${a.path}\t(working copy)\n+++ ${a.path}\t(revision ${REV + 46})\n@@ -3,7 +3,7 @@\n Tags: news ticker, elementor\n Requires at least: 6.8\n-Tested up to: 7.0\n+Tested up to: 7.1\n Requires PHP: 7.4\n Stable tag: 1.0.5\n License: GPLv2 or later\n`; },
   file_history: async (a) => { await wait(300); return activity(8).map((e) => ({ ...e, paths: [{ action: "M", path: String(a.path) }] })); },
   commit_changes: async (a) => { await wait(1200); const paths = a.paths as string[]; changed = changed.filter((c) => !paths.includes(c.path)); return REV + 99; },

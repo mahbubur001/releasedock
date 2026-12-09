@@ -15,8 +15,8 @@ import { useSvnUsername } from "../components/useSvnUsername";
 import { ago, stateLabel } from "./format";
 import type { RestoreRequest } from "./RestoreBump";
 
-/** Swift `CommitMessageTemplate.presets` and its defaults. */
-const TEMPLATES = ["Release {name} {version}", "Release {version}", "Tagging version {version}", "Update to {version}"];
+/** Swift `CommitMessageTemplate.presets` and its defaults, plus the {wp} preset. */
+const TEMPLATES = ["Release {name} {version}", "Release {version}", "Tagging version {version}", "Update to {version}", "Tested up to WordPress {wp}"];
 const DEFAULT_VERSION_TEMPLATE = "Release {name} {version}";
 const DEFAULT_README_TEMPLATE = "Update readme for {name} {version}";
 
@@ -323,7 +323,7 @@ export function NewRelease(props: Props) {
   const exampleSummary = useMemo(() => {
     const t = template.trim() || (kind === "readmeUpdate" ? "Update readme for {name} {version}" : "Release {name} {version}");
     return t.replaceAll("{name}", product?.name ?? "Plugin").replaceAll("{slug}", product?.slug ?? "plugin")
-      .replaceAll("{version}", "1.2.0").replaceAll("{previous}", product?.currentVersion ?? "1.1.0");
+      .replaceAll("{version}", "1.2.0").replaceAll("{previous}", product?.currentVersion ?? "1.1.0").replaceAll("{wp}", "7.1");
   }, [template, kind, product]);
 
   const defaultTemplate = kind === "readmeUpdate" ? DEFAULT_README_TEMPLATE : DEFAULT_VERSION_TEMPLATE;
@@ -420,7 +420,7 @@ export function NewRelease(props: Props) {
           </div>
           {templateProblem
             ? <p className="hint problem-text">{templateProblem}</p>
-            : <p className="hint">For example “{exampleSummary}”. Tokens: {"{name} {slug} {version} {previous}"}. ReleaseDock adds its release ID on the next line so an interrupted commit can be found.</p>}
+            : <p className="hint">For example “{exampleSummary}”. Tokens: {"{name} {slug} {version} {previous} {wp}"} ({"{wp}"} is the package readme's Tested up to). ReleaseDock adds its release ID on the next line so an interrupted commit can be found.</p>}
           <div className="h-sec">Package</div>
           {source ? (
             <div className="card picker">

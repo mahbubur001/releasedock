@@ -17,7 +17,7 @@ const FileEditor = lazy(() => import("./FileEditor"));
 import { DiffView, parseDiff, WhitespaceToggle, WrapToggle } from "./DiffView";
 import { FileHistory } from "./FileHistory";
 import { Blank, Ic, Skel, useAsync } from "./shared";
-import { PaneSplitter, useColumnWidths } from "../../components/Resize";
+import { backdropClose, PaneSplitter, useColumnWidths, useRememberedSize } from "../../components/Resize";
 
 type Scope = "changes" | "all";
 type Chip = "" | "changed" | "unversioned" | "conflicted" | "missing" | "server";
@@ -75,12 +75,13 @@ export function FilesTabV3({ product, onChanged, onEdit, onNewRelease, onReadmeU
   const [reviewing, setReviewing] = useState<string>();
   /** The file whose diff is open full size (double-click or Return). */
   const [viewing, setViewing] = useState<string>();
+  const diffSheetSize = useRememberedSize("diff");
   /** The file shown with Show History. */
   const [history, setHistory] = useState<string>();
   const [rowMenu, setRowMenu] = useState<ContextMenuRequest>();
   const [incoming, setIncoming] = useState<{ loading?: boolean; changes?: IncomingChange[]; error?: string }>();
   const [chip, setChip] = useState<Chip>("");
-  const cols = useColumnWidths("files", 6);
+  const cols = useColumnWidths("files", 7);
   // The product menu's "Show Incoming Changes…" lands here: ask the server and show what it would bring.
   const wc = useWorkingCopy(product, onChanged, onEdit, () => { checkServer(); setChip("server"); });
   /** `svn status --show-updates`, reported in the operation card (design-preview/menu-action-progress.html §3). */
@@ -401,7 +402,7 @@ export function FilesTabV3({ product, onChanged, onEdit, onNewRelease, onReadmeU
           {tree.error ? <div className="pad"><div className="card problem"><p className="selectable">{tree.error}</p></div></div>
             : (chip === "server" && incoming?.loading) || (tree.loading && !tree.data) ? <div style={{ padding: "8px 8px 0" }}><WaitingRows count={4} /></div> : (
             <table ref={cols.ref} className={`table ftable${cols.sized ? " sized" : ""}`} style={cols.tableStyle}>
-              <thead><tr>{["Name", "Here", "On server", "Revision", "Size"].map((h, i) => <th key={h} className={i > 2 ? "opt" : undefined} style={cols.width(i)}>
+              <thead><tr>{["Name", "Here", "On server", "Revision", "Size", "Modified"].map((h, i) => <th key={h} className={i > 2 ? "opt" : undefined} style={cols.width(i)}>
                 {i === 0 && commitView && <TriBox paths={rows.map((r) => r.path).filter((p) => !whyNot(p))} checked={checked} onToggle={toggleChecked} label="Select all changes" />}{h}{cols.grip(i)}</th>)}<th /></tr></thead>
               <tbody>
                 {lines.map((line) => {
@@ -409,7 +410,7 @@ export function FilesTabV3({ product, onChanged, onEdit, onNewRelease, onReadmeU
                     const open = line.paths.filter((p) => !whyNot(p));
                     return (
                       <tr key={line.key} className={line.kind === "group" ? "grp" : "fold"}>
-                        <td colSpan={6} style={{ paddingLeft: 10 + line.indent * 18 }}>
+                        <td colSpan={7} style={{ paddingLeft: 10 + line.indent * 18 }}>
                           <span className="name-in"><TriBox paths={open} checked={checked} onToggle={toggleChecked} label={`Select ${line.label}`} />
                             {line.kind === "folder" && <Ic name="folder" className="ficon folder" />}{line.label}
                             {line.kind === "group" && <small className="muted">{line.paths.length} change{line.paths.length === 1 ? "" : "s"}</small>}</span>
@@ -463,13 +464,14 @@ export function FilesTabV3({ product, onChanged, onEdit, onNewRelease, onReadmeU
                       <td>{remote && <span className="st S" title={remote.local ? "You changed this file too; Update merges the two and may report a conflict." : undefined}><i>↓</i>{LABEL[remote.status] ?? remote.status}{remote.local ? " · also here" : ""}</span>}</td>
                       <td className="num muted opt">{e.revision ? `r${e.revision}` : ""}</td>
                       <td className="num muted opt">{kb(e.size)}</td>
+                      <td className="muted opt" title={e.modified ? new Date(e.modified).toLocaleString() : undefined}>{e.modified ? ago(e.modified) : ""}</td>
                       <td>{!e.dir && <div className="row-acts">
                         <button className="link" onClick={(ev) => { ev.stopPropagation(); reveal(e.path); }}>{IS_MAC ? "Reveal" : "Show"}</button>
                       </div>}</td>
                     </tr>
                   );
                 })}
-                {rows.length === 0 && <tr><td colSpan={6} className="muted" style={{ textAlign: "center", padding: 24 }}>{scope === "changes" && !chip ? "No local changes." : chip === "server" && incoming?.changes ? "Nothing new on WordPress.org: Update would bring nothing." : "Nothing matches."}</td></tr>}
+                {rows.length === 0 && <tr><td colSpan={7} className="muted" style={{ textAlign: "center", padding: 24 }}>{scope === "changes" && !chip ? "No local changes." : chip === "server" && incoming?.changes ? "Nothing new on WordPress.org: Update would bring nothing." : "Nothing matches."}</td></tr>}
               </tbody>
             </table>
           )}
@@ -515,8 +517,8 @@ export function FilesTabV3({ product, onChanged, onEdit, onNewRelease, onReadmeU
       {viewing && (() => {
         const e = entries.find((x) => x.path === viewing) ?? rows.find((x) => x.path === viewing);
         return e ? (
-          <div className="scrim" style={{ paddingTop: 16, alignItems: "stretch" }} onClick={() => setViewing(undefined)} onKeyDown={(ev) => { if (ev.key === "Escape") setViewing(undefined); }}>
-            <div className="rv diff-sheet" role="dialog" aria-label={`Changes to ${e.path}`} tabIndex={-1} ref={(el) => el?.focus()} onClick={(ev) => ev.stopPropagation()}>
+          <div className="scrim" style={{ paddingTop: 16, alignItems: "stretch" }} {...backdropClose(() => setViewing(undefined))} onKeyDown={(ev) => { if (ev.key === "Escape") setViewing(undefined); }}>
+            <div className="rv diff-sheet resizable" role="dialog" aria-label={`Changes to ${e.path}`} tabIndex={-1} ref={(el) => { el?.focus(); diffSheetSize(el); }} onClick={(ev) => ev.stopPropagation()}>
               <div className="rv-body pv3">
                 <FileDetail product={product} entry={e} status={statusOf.get(e.path)?.status} incoming={serverOf.get(e.path)?.status} onReveal={() => reveal(e.path)}
                   onHistory={() => { setViewing(undefined); setHistory(e.path); }} onClose={() => setViewing(undefined)} />
@@ -639,6 +641,7 @@ function CommitSheet({ product, stable, paths, statusOf, message, onMessage, lef
   const [error, setError] = useState<{ text: string; credentials: boolean }>();
   const [recentMenu, setRecentMenu] = useState<ContextMenuRequest>();
   const field = useRef<HTMLTextAreaElement>(null);
+  const sized = useRememberedSize("commit");
   useEffect(() => { field.current?.focus(); }, []);
   const toTrunk = paths.some((p) => p.startsWith("trunk/"));
   const toAssets = paths.some((p) => p.startsWith("assets/"));
@@ -665,8 +668,8 @@ function CommitSheet({ product, stable, paths, statusOf, message, onMessage, lef
     ] });
   }
   return (
-    <div className="scrim" onClick={() => !working && onClose()}>
-      <div className="card sheet commit-sheet" style={{ width: 560 }} onClick={(e) => e.stopPropagation()}
+    <div className="scrim" {...backdropClose(() => !working && onClose())}>
+      <div className="card sheet commit-sheet resizable" ref={sized} style={{ width: 560 }} onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); commit(); } if (e.key === "Escape" && !working) onClose(); }}>
         <h3>Commit {paths.length} {paths.length === 1 ? "item" : "items"} to WordPress.org</h3>
         <p className="muted">{toTrunk

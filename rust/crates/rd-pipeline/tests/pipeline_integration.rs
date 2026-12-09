@@ -2051,6 +2051,31 @@ async fn a_renamed_and_edited_file_keeps_its_history() {
 }
 
 #[tokio::test]
+async fn the_wp_token_takes_tested_up_to_from_the_package() {
+    let h = harness!();
+    let product = h.plugin();
+    let mut record = h
+        .pipeline
+        .create_release(
+            product.id,
+            h.zip("1.1.0"),
+            None,
+            ReleaseKind::Version,
+            Some("Release {version}, tested up to {wp}"),
+        )
+        .unwrap();
+    record = h.pipeline.prepare(record.id).await.unwrap();
+    h.pipeline.approve(record.id, ApprovalKind::User).await.unwrap();
+    record = h.pipeline.publish(record.id).await.unwrap();
+    assert_eq!(record.state, ReleaseState::Completed, "{:?}", record.errors);
+    let log = h
+        .repo
+        .run(&["log", "-l", "1", &format!("{}/sample-plugin", h.repo.url())])
+        .unwrap();
+    assert!(log.contains("Release 1.1.0, tested up to 6.8"), "{log}");
+}
+
+#[tokio::test]
 async fn a_file_moved_into_a_new_folder_keeps_its_history() {
     let h = harness!();
     let product = h.register_plugin(ReleaseMode::Assisted, false, Some("1.0.0"), false);

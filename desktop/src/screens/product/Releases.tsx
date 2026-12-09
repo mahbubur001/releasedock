@@ -9,6 +9,7 @@ import { Ago, Blank, count, directoryLinks, Ic, Skel, useAsync } from "./shared"
 import { useColumnWidths } from "../../components/Resize";
 
 const TERMINAL = ["completed", "failed", "cancelled"];
+const bytes = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 const COLORS = ["var(--blue)", "var(--teal)", "var(--indigo)", "var(--purple)", "var(--gray)"];
 const DAY = 24 * 3600 * 1000;
 
@@ -30,7 +31,7 @@ export function ReleasesTabV3({ product, releases, onRestore, onReadmeUpdate, on
   const [compare, setCompare] = useState<{ from: string; to: string }>();
   const [filter, setFilter] = useState("");
   const [selected, setSelected] = useState<string>();
-  const cols = useColumnWidths("releases", 6);
+  const cols = useColumnWidths("releases", 8);
 
   const list = tags.data?.tags ?? [];
   const stable = tags.data?.stableTag ?? undefined;
@@ -45,6 +46,27 @@ export function ReleasesTabV3({ product, releases, onRestore, onReadmeUpdate, on
   const newestOfBranch = (t: TagRow) => list.find((x) => branch(x.version) === branch(t.version))?.version === t.version;
   const shareOf = (t: TagRow) => (newestOfBranch(t) ? shares.find((s) => s.version === branch(t.version))?.percent : undefined);
   const days = stats.data?.data.downloads ?? [];
+  // Tag sizes: each is read once and kept (released tags never change).
+  const sizes = useAsync(() => (list.length ? productTabs.tagSizes(product.id, list.map((t) => t.version)) : Promise.resolve({} as Record<string, number>)), `${product.id}:${list.map((t) => t.version).join(",")}`);
+  const stableAt = list.findIndex((t) => t.version === stable);
+  /** Where a version stands: live, newer than the Stable tag, replaced, or a ReleaseDock release that didn't finish. */
+  const stateOf = (t: TagRow): { text: string; tone: string; title: string } => {
+    const rec = releases.find((r) => r.version === t.version && r.mode !== "dryRun");
+    if (rec?.state === "failed") return { text: "Release failed", tone: "red", title: "ReleaseDock's release of this version failed. See History." };
+    if (rec?.state === "recoveryRequired") return { text: "Needs recovery", tone: "red", title: "ReleaseDock's release of this version needs recovery. See History." };
+    if (rec && !TERMINAL.includes(rec.state)) return { text: "In progress", tone: "orange", title: "A ReleaseDock release of this version is under way." };
+    if (t.version === stable) return { text: "Live", tone: "green", title: "The Stable tag: what WordPress.org serves to sites." };
+    if (stableAt >= 0 && list.indexOf(t) < stableAt) return { text: "Not live", tone: "orange", title: `Newer than the Stable tag ${stable}: sites don't get it.` };
+    return { text: "Replaced", tone: "", title: "An older release; sites on it are offered the live version." };
+  };
+  const sizeCell = (t: TagRow) => {
+    const size = sizes.data?.[t.version];
+    if (size == null) return <span className="faint">{sizes.loading ? "…" : "—"}</span>;
+    const older = list[list.indexOf(t) + 1];
+    const before = older ? sizes.data?.[older.version] : undefined;
+    const growth = before ? Math.round(((size - before) / before) * 100) : 0;
+    return <span className="num">{bytes(size)}{growth >= 25 && <span className="grow" title={`${growth}% bigger than ${older!.version}`}> ↑{growth}%</span>}</span>;
+  };
 
   if (tags.error && !tags.data) return <div className="pv3"><div className="pad"><div className="card problem"><b>Couldn't list the versions.</b><p className="selectable">{tags.error}</p><button className="btn sm" style={{ marginTop: 8 }} onClick={tags.reload}>Try Again</button></div></div></div>;
   if (!tags.data) return <div className="pv3"><div className="pad"><div className="rel-top"><div className="card"><Skel w="30%" h={22} /><Skel w="60%" mt={10} /><Skel w="100%" h={60} mt={14} /></div><div className="card"><Skel w="100%" h={150} /></div></div></div></div>;
@@ -111,16 +133,18 @@ export function ReleasesTabV3({ product, releases, onRestore, onReadmeUpdate, on
         <span className="more"><label className="search" style={{ width: 200 }}><Ic name="search" className="" /><input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter versions" /></label></span></div>
       <div className="card" style={{ padding: 0, overflow: "auto" }}>
         <table ref={cols.ref} className={`table${cols.sized ? " sized" : ""}`} style={cols.tableStyle}>
-          <thead><tr>{["Version", "Released", "Revision", "By", "Active installs"].map((h, i) => <th key={h} style={cols.width(i)}>{h}{cols.grip(i)}</th>)}<th /></tr></thead>
+          <thead><tr>{["Version", "State", "Released", "Revision", "Size", "By", "Active installs"].map((h, i) => <th key={h} style={cols.width(i)}>{h}{cols.grip(i)}</th>)}<th /></tr></thead>
           <tbody>
             {shown.map((t, i) => {
               const share = shareOf(t);
               const older = list[list.indexOf(t) + 1];
               return (
                 <tr key={t.version} className={selected === t.version ? "sel" : ""} onClick={() => setSelected(t.version)}>
-                  <td><b>{t.version}</b> {t.version === stable && <span className="tag green">Live</span>}</td>
+                  <td><b>{t.version}</b></td>
+                  <td>{(() => { const st = stateOf(t); return <span className={`tag ${st.tone}`} title={st.title}>{st.text}</span>; })()}</td>
                   <td>{t.date ? <Ago at={t.date} /> : ""}</td>
                   <td className="num">{t.revision ? `r${t.revision}` : ""}</td>
+                  <td>{sizeCell(t)}</td>
                   <td>{t.author ?? ""} {t.byReleaseDock && <span className="tag blue">ReleaseDock</span>}</td>
                   <td>{share != null ? <span className="share-cell" title={`${branch(t.version)}.x`}><i><b style={{ width: `${Math.min(100, share)}%` }} /></i><span className="num">{Math.round(share)}%</span></span> : <span className="faint">{i === 0 || newestOfBranch(t) ? "—" : ""}</span>}</td>
                   <td><div className="row-acts">

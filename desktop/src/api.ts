@@ -396,6 +396,8 @@ export const editApi = {
 export const productTabs = {
   activity: (productId: string, limit = 50) => invoke<ActivityEntry[]>("activity", { productId, limit }),
   releasedVersions: (productId: string) => invoke<{ tags: TagRow[]; stableTag?: string }>("released_versions", { productId }),
+  /** Size in bytes of each tags/<version> (kept once read; tags never change). Only some are read per call. */
+  tagSizes: (productId: string, versions: string[]) => invoke<Record<string, number>>("tag_sizes", { productId, versions }),
   workingCopy: (productId: string) => invoke<WorkingCopyState>("working_copy", { productId }),
   update: (productId: string) => invoke<WorkingCopyState>("update_working_copy", { productId }),
   /** Whether every tag is downloaded in full (svn's depth); null without a working copy. */
@@ -509,6 +511,8 @@ export interface TreeEntry {
   depth: number;
   dir: boolean;
   size?: number | null;
+  /** When the file on disk last changed (ms since 1970). */
+  modified?: number | null;
   /** Local status, e.g. "modified"; null when unchanged. */
   status?: string | null;
   revision?: number | null;

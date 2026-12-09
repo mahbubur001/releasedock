@@ -1,17 +1,19 @@
 //! The summary line of a release commit, written with tokens the pipeline fills in once
-//! the version is known: `{name}`, `{slug}`, `{version}`, `{previous}`. The commit marker
+//! the version is known: `{name}`, `{slug}`, `{version}`, `{previous}`, and `{wp}` (the package readme's
+//! "Tested up to"). The commit marker
 //! that recovery searches for is always appended after it.
 
 use regex::Regex;
 use std::sync::LazyLock;
 
-pub const TOKENS: [&str; 4] = ["{name}", "{slug}", "{version}", "{previous}"];
+pub const TOKENS: [&str; 5] = ["{name}", "{slug}", "{version}", "{previous}", "{wp}"];
 pub const MAXIMUM_LENGTH: usize = 300;
-pub const PRESETS: [&str; 4] = [
+pub const PRESETS: [&str; 5] = [
     "Release {name} {version}",
     "Release {version}",
     "Tagging version {version}",
     "Update to {version}",
+    "Tested up to WordPress {wp}",
 ];
 pub const DEFAULT_VERSION: &str = "Release {name} {version}";
 pub const DEFAULT_README_UPDATE: &str = "Update readme for {name} {version}";
@@ -36,6 +38,11 @@ pub fn problem(template: &str) -> Option<String> {
         return Some(format!("{unknown} is not a token. Use {}.", TOKENS.join(", ")));
     }
     None
+}
+
+/// Fills `{wp}` with the "Tested up to" version (empty when unknown); `render` fills the rest.
+pub fn with_wordpress(template: &str, tested: Option<&str>) -> String {
+    template.replace("{wp}", tested.unwrap_or(""))
 }
 
 pub fn render(template: &str, name: &str, slug: &str, version: Option<&str>, previous: Option<&str>) -> String {

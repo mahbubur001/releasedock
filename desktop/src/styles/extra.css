@@ -756,3 +756,5 @@ a.lnk:hover { text-decoration: underline; }
 .feed-head .search-state { font-size: 11.5px; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .wrap-btn { white-space: nowrap; flex: none; }
 .pv3 .diff-tools { margin-top: 8px; flex-wrap: wrap; row-gap: 6px; }
+/* Sheets that can be resized from their corner, and reopen at that size (components/Resize.tsx useRememberedSize). */
+.resizable { resize: both; overflow: auto; min-width: 380px; min-height: 220px; max-width: calc(100vw - 40px); max-height: calc(100vh - 40px); }

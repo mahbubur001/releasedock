@@ -1,6 +1,7 @@
 // Compare with Server (design-preview/menu-action-progress.html §2): the working copy's revision next to
 // WordPress.org's, the commits you don't have and the files Update would change. Every failure is named.
 import { useEffect, useState } from "react";
+import { backdropClose, useRememberedSize } from "../components/Resize";
 import { Linkify } from "../components/Linkify";
 import { ActivityEntry, errorText, IncomingChange, Product, productTabs, ServerComparison } from "../api";
 import { ago } from "./format";
@@ -33,6 +34,7 @@ export function CompareSheet({ product, onClose, onChecked, onUpdate, onEdit }: 
 }) {
   const [local, setLocal] = useState<{ revision?: number; changes: number }>();
   const [result, setResult] = useState<ServerComparison>();
+  const sized = useRememberedSize("compare");
   const [commits, setCommits] = useState<ActivityEntry[]>();
   const [files, setFiles] = useState<IncomingChange[] | { error: string }>();
   const [run, setRun] = useState(0);
@@ -63,8 +65,8 @@ export function CompareSheet({ product, onClose, onChecked, onUpdate, onEdit }: 
   const localRev = result?.localRevision ?? local?.revision;
 
   return (
-    <div className="scrim" onClick={onClose}>
-      <div className="cmp" role="dialog" aria-label="Compare with Server" onClick={(e) => e.stopPropagation()}>
+    <div className="scrim" {...backdropClose(onClose)}>
+      <div className="cmp resizable" ref={sized} role="dialog" aria-label="Compare with Server" onClick={(e) => e.stopPropagation()}>
         <div className="cmp-head"><h3>Compare with Server</h3><p>{product.name} · {host(product.svnRepositoryURL)}</p></div>
         <div className="revs">
           <div className="rev"><div className="l">Your working copy</div><div className="n">{localRev ? `r${localRev}` : "—"}</div>

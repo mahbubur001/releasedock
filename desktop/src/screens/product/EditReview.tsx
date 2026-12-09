@@ -1,6 +1,7 @@
 // Review & Commit for an edited file (design-preview/edit-file.html §3): the diff of this one file, the checks
 // that fit it, and the commit message. Kept apart from FileEditor so CodeMirror loads only with the editor.
 import { useEffect, useMemo, useState } from "react";
+import { backdropClose, useRememberedSize } from "../../components/Resize";
 import { editApi, errorText, Product, screenApi } from "../../api";
 import { DiffView, parseDiff, WhitespaceToggle, WrapToggle } from "./DiffView";
 
@@ -22,9 +23,10 @@ export function ReviewSheet({ product, path, stableTag, onBack, onCommit, messag
   }, [product.id, path]);
   const file = useMemo(() => parseDiff(diff ?? "")[0], [diff]);
   const blocked = checks?.some((c) => c.state === "error");
+  const sized = useRememberedSize("review");
   return (
-    <div className="scrim" onClick={onBack}>
-      <div className="rv" role="dialog" aria-label={`Commit ${path}`} onClick={(e) => e.stopPropagation()}>
+    <div className="scrim" {...backdropClose(onBack)}>
+      <div className="rv resizable" ref={sized} role="dialog" aria-label={`Commit ${path}`} onClick={(e) => e.stopPropagation()}>
         <div className="rv-head"><h3>Commit {path}</h3><p>{product.name} · {(() => { try { return new URL(product.svnRepositoryURL).host; } catch { return product.svnRepositoryURL; } })()}</p></div>
         <div className="rv-body pv3">
           {error ? <p className="selectable" style={{ color: "var(--red)" }}>{error}</p>

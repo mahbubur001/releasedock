@@ -306,3 +306,4 @@
 .pv3 .msg-field:focus { background: var(--content); box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 35%, transparent), inset 0 0 0 1px var(--blue); }
 .pv3 .msg-foot { display: flex; justify-content: space-between; margin-top: 5px; font-size: 11px; color: var(--label-3); }
 .pv3 .msg-foot .long { color: var(--orange); }
+.pv3 .table .grow { color: var(--orange); font-size: 11px; }

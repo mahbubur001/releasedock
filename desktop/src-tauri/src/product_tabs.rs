@@ -5,7 +5,8 @@ use crate::release::CommandError;
 use crate::state::AppState;
 use rd_model::{Id, Product};
 use rd_records::{ConflictResolution, WorkingCopyState};
-use rd_store::ProductRepository;
+use rd_store::{ProductRepository, SettingsRepository};
+use std::collections::HashMap;
 use rd_svn::{SvnServicing, SvnTranscribing, TranscriptEntry};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -96,6 +97,41 @@ pub struct TagRow {
 pub struct ReleasesTab {
     tags: Vec<TagRow>,
     stable_tag: Option<String>,
+}
+
+/// Total size of the files in a listing.
+fn files_size(entries: &[rd_svn::SvnListEntry]) -> u64 {
+    entries
+        .iter()
+        .filter(|e| e.kind == rd_svn::SvnNodeKind::File)
+        .filter_map(|e| e.size)
+        .sum()
+}
+
+/// How many tag sizes are worked out per call; the rest come on later visits.
+const TAG_SIZES_PER_CALL: usize = 30;
+
+/// The size of each `tags/<version>` in bytes. Released tags don't change, so a size is read once from WordPress.org
+/// (a recursive `svn list`) and kept in the store for good.
+#[tauri::command]
+pub async fn tag_sizes(state: State<'_, AppState>, product_id: String, versions: Vec<String>) -> Result<HashMap<String, u64>> {
+    let product = product(&state, &product_id)?;
+    let key = format!("desktop.tagSizes.{product_id}");
+    let store = state.store.as_ref().map_err(Clone::clone)?;
+    let mut sizes: HashMap<String, u64> = store.setting(&key).ok().flatten().unwrap_or_default();
+    let base = product.svn_repository_url.trim_end_matches('/').to_owned();
+    let mut changed = false;
+    let missing: Vec<String> = versions.iter().filter(|v| !sizes.contains_key(*v)).take(TAG_SIZES_PER_CALL).cloned().collect();
+    for version in &missing {
+        if let Ok(entries) = state.svn.list(&format!("{base}/tags/{version}"), true).await {
+            sizes.insert(version.clone(), files_size(&entries));
+            changed = true;
+        }
+    }
+    if changed {
+        let _ = store.set_setting(&sizes, &key);
+    }
+    Ok(versions.into_iter().filter_map(|v| sizes.get(&v).map(|s| (v, *s))).collect())
 }
 
 /// Every `tags/<version>`, newest version first, with the trunk readme's Stable tag.
@@ -298,6 +334,17 @@ pub async fn compare_working_copy_with_server(state: State<'_, AppState>, produc
 
 #[cfg(test)]
 mod server_tests {
+    #[test]
+    fn tag_size_counts_files_only() {
+        let entry = |name: &str, kind: rd_svn::SvnNodeKind, size: Option<u64>| rd_svn::SvnListEntry { name: name.into(), kind, size, commit_revision: None };
+        let entries = [
+            entry("a.php", rd_svn::SvnNodeKind::File, Some(100)),
+            entry("inc", rd_svn::SvnNodeKind::Dir, None),
+            entry("inc/b.php", rd_svn::SvnNodeKind::File, Some(50)),
+        ];
+        assert_eq!(super::files_size(&entries), 150);
+    }
+
     use super::compare_with_server;
 
     #[test]
@@ -328,12 +375,10 @@ static ACTIVITY_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 type SeenMap = std::collections::HashMap<String, Seen>;
 
 fn load_seen(state: &AppState) -> SeenMap {
-    use rd_store::SettingsRepository;
     state.store.as_ref().ok().and_then(|s| s.setting::<SeenMap>(ACTIVITY_KEY).ok().flatten()).unwrap_or_default()
 }
 
 fn save_seen(state: &AppState, map: &SeenMap) {
-    use rd_store::SettingsRepository;
     if let Ok(store) = state.store.as_ref() {
         let _ = store.set_setting(map, ACTIVITY_KEY);
     }

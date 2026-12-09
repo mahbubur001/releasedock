@@ -1,4 +1,4 @@
-import { useRef, useState, useLayoutEffect, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { useRef, useState, useLayoutEffect, type CSSProperties, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { clampPane, resizeColumn } from "./resizeMath";
 
 const HIDDEN_COLUMN = 90;
@@ -98,5 +98,37 @@ export function useColumnWidths(id: string, columns: number) {
         onPointerUp={end} onLostPointerCapture={end}
         onDoubleClick={() => { setWidths(undefined); save(key, undefined); }} />
     ),
+  };
+}
+
+/** A sheet the user can resize (CSS `resize: both`), reopening at the size it was left: pass the returned ref to the
+ *  sheet. Only a size the user chose is kept; the sheet's own default is never written down. */
+export function useRememberedSize(id: string) {
+  const key = `rd.sheetSize.${id}`;
+  const observer = useRef<ResizeObserver | null>(null);
+  return (el: HTMLElement | null) => {
+    observer.current?.disconnect();
+    if (!el) return;
+    const saved = read<{ w: number; h: number }>(key);
+    if (saved) { el.style.width = `${saved.w}px`; el.style.height = `${saved.h}px`; }
+    const start = el.getBoundingClientRect();
+    let timer: number | undefined;
+    observer.current = new ResizeObserver(() => {
+      const r = el.getBoundingClientRect();
+      if (Math.abs(r.width - start.width) < 2 && Math.abs(r.height - start.height) < 2) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => save(key, { w: Math.round(r.width), h: Math.round(r.height) }), 300);
+    });
+    observer.current.observe(el);
+  };
+}
+
+/** Props for a sheet's backdrop: a click closes the sheet only when it started on the backdrop too, so ending a
+ *  resize drag (or a text selection) outside the sheet doesn't close it. */
+export function backdropClose(close: () => void) {
+  let downOnBackdrop = false;
+  return {
+    onMouseDown: (e: MouseEvent) => { downOnBackdrop = e.target === e.currentTarget; },
+    onClick: (e: MouseEvent) => { if (downOnBackdrop && e.target === e.currentTarget) close(); downOnBackdrop = false; },
   };
 }

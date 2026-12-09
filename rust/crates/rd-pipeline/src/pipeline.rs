@@ -1080,8 +1080,20 @@ impl ReleasePipelineService {
             ReleaseKind::ReadmeUpdate => commit_template::DEFAULT_README_UPDATE,
             ReleaseKind::Version => commit_template::DEFAULT_VERSION,
         });
+        // {wp}: the package readme's "Tested up to", read only when the template asks for it.
+        let template = if template.contains("{wp}") {
+            let tested = record.candidate.as_ref().and_then(|c| {
+                ["readme.txt", "README.txt", "readme.md", "README.md"]
+                    .iter()
+                    .find_map(|name| fs::read_to_string(Path::new(&c.root_path).join(name)).ok())
+                    .and_then(|text| rd_versioning::readme::parse(&text).tested_up_to().map(str::to_owned))
+            });
+            commit_template::with_wordpress(template, tested.as_deref())
+        } else {
+            template.to_owned()
+        };
         let mut summary = commit_template::render(
-            template,
+            &template,
             &record.product_name,
             &record.product_slug,
             record.version.as_deref(),

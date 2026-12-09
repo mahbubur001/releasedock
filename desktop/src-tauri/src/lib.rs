@@ -119,6 +119,7 @@ pub fn run() {
             product_screen::incoming_diff,
             product_screen::file_history,
             log_search::activity_search,
+            product_tabs::tag_sizes,
             product_screen::revert_files,
             product_screen::delete_asset,
             product_screen::trash_file,

@@ -165,6 +165,21 @@ fn commit_templates() {
     assert!(commit_template::problem(&"x".repeat(301)).is_some());
     assert_eq!(
         commit_template::problem("Release {versoin}").as_deref(),
-        Some("{versoin} is not a token. Use {name}, {slug}, {version}, {previous}.")
+        Some("{versoin} is not a token. Use {name}, {slug}, {version}, {previous}, {wp}.")
+    );
+    assert_eq!(commit_template::problem("Tested up to WordPress {wp}"), None);
+    assert_eq!(
+        commit_template::with_wordpress("Tested up to WordPress {wp}", Some("7.1")),
+        "Tested up to WordPress 7.1"
+    );
+    assert_eq!(
+        commit_template::render(
+            &commit_template::with_wordpress("Release {version}, tested {wp}", None),
+            "S",
+            "s",
+            Some("1.2"),
+            None
+        ),
+        "Release 1.2, tested"
     );
 }
