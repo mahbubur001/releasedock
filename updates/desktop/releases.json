@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.8.1",
+    "channel": "",
+    "notes": "See the ReleaseDock changelog for details.",
+    "date": "Wed, 09 Dec 2026 08:19:28 GMT",
+    "html": "<p>Small improvements: a version check that prevents endless updates, more in the Releases and Files tables, and sheets you can resize.</p><h3>Added</h3><ul><li>The product's health checks the released tag's main plugin file: its <code>Version:</code> must match the Stable tag, or sites keep being offered the update.</li><li><code>{wp}</code> in commit message templates: the package readme's \"Tested up to\" (a new preset, \"Tested up to WordPress {wp}\").</li><li>Releases: a <b>State</b> column on every version (Live, Not live, Replaced, or a ReleaseDock release that failed or is still running) and a <b>Size</b> column, marked when a version grew by a quarter or more. A tag's size is read once and kept, since released tags never change.</li><li>Files: a <b>Modified</b> column with when each file last changed on disk.</li><li>The commit sheet, the commit Review, Compare with Server and the full-size diff can be resized from their corner, and reopen at that size.</li></ul><h3>Fixed</h3><ul><li>Ending a resize drag (or a text selection) outside a sheet no longer closes it.</li></ul>"
+  },
+  {
     "version": "0.8.0",
     "channel": "",
     "notes": "See the ReleaseDock changelog for details.",
