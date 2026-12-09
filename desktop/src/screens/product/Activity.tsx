@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Linkify } from "../../components/Linkify";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { ActivityEntry, FeedItem, Product, productTabs, screenApi, ServerComparison } from "../../api";
-import { DiffView, parseDiff, WrapToggle } from "./DiffView";
+import { DiffView, parseDiff, WhitespaceToggle, WrapToggle } from "./DiffView";
 import { Ago, Blank, directoryLinks, Ic, Skel, useAsync } from "./shared";
 import { PaneSplitter } from "../../components/Resize";
 
@@ -207,6 +207,7 @@ function CommitDetail({ product, c, serverOnly, trac }: { product: Product; c: A
   const [split, setSplit] = useState(false);
   useEffect(() => setFile(undefined), [c.revision]);
   const shown = files.find((f) => f.path === file) ?? files[0];
+  const slug = directoryLinks(product.svnRepositoryURL)?.slug;
   const lines = (path: string) => files.find((f) => f.path.endsWith(path) || path.endsWith(f.path));
   return (
     <>
@@ -231,13 +232,14 @@ function CommitDetail({ product, c, serverOnly, trac }: { product: Product; c: A
         {diff.loading && !diff.data ? <p className="muted" style={{ marginTop: 10 }}><span className="spinner" /> Reading the change…</p>
           : diff.error ? <p className="selectable" style={{ color: "var(--red)", marginTop: 10 }}>{diff.error}</p>
           : shown ? <>
-            <div className="row-flex" style={{ marginTop: 10 }}><span className="spacer" /><WrapToggle /><div className="toggle2">
+            <div className="row-flex" style={{ marginTop: 10 }}><span className="spacer" /><WhitespaceToggle /><WrapToggle /><div className="toggle2">
               <button className={!split ? "on" : ""} onClick={() => setSplit(false)}>Inline</button><button className={split ? "on" : ""} onClick={() => setSplit(true)}>Split</button></div></div>
             <DiffView file={shown} split={split} />
           </> : <p className="muted" style={{ marginTop: 10 }}>No text changes to show (folders, copies or binary files).</p>}
         <div className="d-acts">
           <button className="btn sm" onClick={() => navigator.clipboard.writeText(`r${c.revision}`)}>Copy Revision</button>
           {trac && <button className="btn sm web" onClick={() => openUrl(`${trac}/changeset/${c.revision}`)}>Open in Trac ↗</button>}
+          {trac && slug && <button className="btn sm web" title="The product's files as they were after this commit" onClick={() => openUrl(`${trac}/browser/${slug}/?rev=${c.revision}`)}>Browse Files at r{c.revision} ↗</button>}
         </div>
       </div>
     </>

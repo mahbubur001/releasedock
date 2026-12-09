@@ -241,6 +241,13 @@ export function svnKind(error: unknown): string | undefined {
   return error && typeof error === "object" ? (error as CommandError).svnKind : undefined;
 }
 
+/** WordPress.org refused (or accepted) a product's SVN login during a commit: the sidebar marks the product until
+ *  a commit works or the product is saved again. Background checks read anonymously, so only commits can tell. */
+export const loginEvents = {
+  failed: (productId: string) => window.dispatchEvent(new CustomEvent("rd-login", { detail: { productId, failed: true } })),
+  ok: (productId: string) => window.dispatchEvent(new CustomEvent("rd-login", { detail: { productId, failed: false } })),
+};
+
 export function needsCredentials(error: unknown): boolean {
   return !!error && typeof error === "object" && (error as CommandError).needsCredentials === true;
 }
@@ -505,6 +512,10 @@ export const screenApi = {
   commitDiff: (productId: string, revision: number) => invoke<string>("commit_diff", { productId, revision }),
   tree: (productId: string) => invoke<{ exists: boolean; entries: TreeEntry[]; truncated: boolean }>("working_copy_tree", { productId }),
   fileDiff: (productId: string, path: string) => invoke<string>("file_diff", { productId, path }),
+  /** What Update would bring to one file (BASE → the server's latest). */
+  incomingDiff: (productId: string, path: string) => invoke<string>("incoming_diff", { productId, path }),
+  /** Every commit that changed one file, newest first. */
+  fileHistory: (productId: string, path: string, limit = 50) => invoke<ActivityEntry[]>("file_history", { productId, path, limit }),
   /** Commits chosen trunk files without releasing; returns the revision. */
   commitToTrunk: (productId: string, paths: string[], message: string) => invoke<number>("commit_to_trunk", { productId, paths, message }),
   /** Commits the chosen trunk/ and assets/ changes as one revision; returns it. */

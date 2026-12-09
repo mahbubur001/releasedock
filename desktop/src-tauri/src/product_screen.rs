@@ -655,6 +655,51 @@ fn inside(product: &Product, relative: &str) -> Result<PathBuf> {
     rd_support::path_safety::resolve(&parts, &wc).map_err(|_| "Invalid path.".into())
 }
 
+/// What Update would bring to one file: its diff from BASE to the server's latest revision.
+#[tauri::command]
+pub async fn incoming_diff(state: State<'_, AppState>, product_id: String, path: String) -> Result<String> {
+    let product = product(&state, &product_id)?;
+    let target = inside(&product, &path)?;
+    state
+        .svn
+        .diff_incoming(&target)
+        .await
+        .map_err(|e| CommandError::from(rd_pipeline::ReleaseError::Svn(e)))
+}
+
+/// The repository URL of a working-copy path such as `trunk/includes/a b.php`.
+fn file_url(repository: &str, path: &str) -> String {
+    let encoded: String = path
+        .chars()
+        .map(|c| match c {
+            ' ' => "%20".to_owned(),
+            '#' => "%23".to_owned(),
+            '%' => "%25".to_owned(),
+            '?' => "%3F".to_owned(),
+            c => c.to_string(),
+        })
+        .collect();
+    format!("{}/{}", repository.trim_end_matches('/'), encoded.trim_start_matches('/'))
+}
+
+/// Every commit that changed one file (or folder), newest first, as Activity shows them.
+#[tauri::command]
+pub async fn file_history(
+    state: State<'_, AppState>,
+    product_id: String,
+    path: String,
+    limit: Option<usize>,
+) -> Result<Vec<ActivityEntry>> {
+    let product = product(&state, &product_id)?;
+    inside(&product, &path)?;
+    let entries = state
+        .svn
+        .log(&file_url(&product.svn_repository_url, &path), limit.unwrap_or(50))
+        .await
+        .map_err(|e| CommandError::from(rd_pipeline::ReleaseError::Svn(e)))?;
+    Ok(activity_entries(entries, &product.svn_repository_url))
+}
+
 /// `svn diff` of one file or folder.
 #[tauri::command]
 pub async fn file_diff(state: State<'_, AppState>, product_id: String, path: String) -> Result<String> {
@@ -718,6 +763,15 @@ pub async fn file_image(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_file_url_joins_and_escapes_the_path() {
+        assert_eq!(
+            file_url("https://plugins.svn.wordpress.org/x/", "trunk/a b#1.php"),
+            "https://plugins.svn.wordpress.org/x/trunk/a%20b%231.php"
+        );
+        assert_eq!(file_url("file:///r/x", "assets/icon.png"), "file:///r/x/assets/icon.png");
+    }
 
     #[test]
     fn the_cache_lasts_an_hour_unless_refreshed() {

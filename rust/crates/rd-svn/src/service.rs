@@ -36,6 +36,8 @@ pub trait SvnServicing: Send + Sync {
     async fn update(&self, path: &Path, set_depth: Option<SvnDepth>) -> Result<i64, SvnError>;
     async fn status(&self, path: &Path, show_updates: bool) -> Result<Vec<SvnStatusEntry>, SvnError>;
     async fn diff(&self, path: &Path) -> Result<String, SvnError>;
+    /// What `svn update` would bring to one working-copy file: BASE against HEAD on the server.
+    async fn diff_incoming(&self, path: &Path) -> Result<String, SvnError>;
     async fn add(&self, paths: &[PathBuf]) -> Result<(), SvnError>;
     async fn delete(&self, paths: &[PathBuf]) -> Result<(), SvnError>;
     async fn copy(&self, source: &Path, destination: &Path) -> Result<(), SvnError>;
@@ -623,6 +625,19 @@ impl SvnServicing for SvnService {
         // Text diff only; binary files are reported by svn as "Cannot display".
         Ok(self
             .svn(vec!["diff".into(), "--internal-diff".into(), Self::path_target(path)])
+            .await?
+            .stdout())
+    }
+
+    async fn diff_incoming(&self, path: &Path) -> Result<String, SvnError> {
+        Ok(self
+            .svn(vec![
+                "diff".into(),
+                "--internal-diff".into(),
+                "-r".into(),
+                "BASE:HEAD".into(),
+                Self::path_target(path),
+            ])
             .await?
             .stdout())
     }

@@ -575,6 +575,9 @@ impl SvnServicing for FaultInjectingSvn {
     async fn diff(&self, path: &Path) -> Result<String, SvnError> {
         self.base.diff(path).await
     }
+    async fn diff_incoming(&self, path: &Path) -> Result<String, SvnError> {
+        self.base.diff_incoming(path).await
+    }
     async fn add(&self, paths: &[PathBuf]) -> Result<(), SvnError> {
         self.base.add(paths).await
     }

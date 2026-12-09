@@ -115,6 +115,8 @@ pub fn run() {
             product_screen::commit_diff,
             product_screen::commit_to_trunk,
             product_screen::commit_changes,
+            product_screen::incoming_diff,
+            product_screen::file_history,
             product_screen::revert_files,
             product_screen::delete_asset,
             product_screen::trash_file,

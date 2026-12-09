@@ -130,7 +130,7 @@ export function shortName(name: string): string {
   return name.split(/\s[–-]\s/)[0];
 }
 
-type RowMarks = { local: number; unread: number; behind: boolean; problem?: string; checking?: boolean; releasing?: { version?: string; state: string } };
+type RowMarks = { local: number; unread: number; behind: boolean; incoming?: number; loginFailed?: boolean; problem?: string; checking?: boolean; releasing?: { version?: string; state: string } };
 
 /** The row's second line while a release is under way (design-preview/release-identity.html). */
 function releasingText(r: { version?: string; state: string }) {
@@ -143,13 +143,14 @@ function releasingText(r: { version?: string; state: string }) {
 function Marks({ m }: { m?: RowMarks }) {
   if (m?.releasing && m.releasing.state !== "previewed" && m.releasing.state !== "recoveryRequired") return <span className="marks"><span className="spinner" title={releasingText(m.releasing)} /></span>;
   if (m?.checking) return <span className="marks"><span className="spinner" title="Checking WordPress.org…" aria-label="Checking WordPress.org" /></span>;
-  if (!m || (!m.local && !m.unread && !m.behind && !m.problem)) return null;
+  if (!m || (!m.local && !m.unread && !m.behind && !m.problem && !m.loginFailed)) return null;
   return (
     <span className="marks">
+      {m.loginFailed && <span className="mark red" title="WordPress.org refused the SVN login in the last commit. Edit the product to save the right password.">Login</span>}
       {m.problem && <span className="mark red" title={`Can't check WordPress.org: ${m.problem}`}>!</span>}
       {m.local > 0 && <span className="mark orange" title={`${m.local} local change(s) in the working copy`}>✎{m.local}</span>}
       {m.unread > 0 && <span className="mark blue" title={`${m.unread} new commit(s) made outside ReleaseDock. See Activity.`}>●{m.unread}</span>}
-      {m.behind && <span className="mark blue" title="WordPress.org has newer changes. Update the working copy from the product page.">↓</span>}
+      {m.behind && <span className="mark blue" title={m.incoming ? `${m.incoming} file${m.incoming === 1 ? "" : "s"} new on WordPress.org. Update the working copy from the product page.` : "WordPress.org has newer changes. Update the working copy from the product page."}>↓{m.incoming || ""}</span>}
     </span>
   );
 }

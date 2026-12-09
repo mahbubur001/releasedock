@@ -63,6 +63,7 @@ Every plugin or theme has four tabs.
 - readme.txt and directory-asset checks against WordPress.org's limits (Tested up to, 150-character description, 5 tags, 10 KB; banner and icon sizes; Live Preview blueprint).
 - **Commit only what you choose**: in *Changes*, tick files, folders or whole `trunk/` and `assets/` groups, then **Commit N Items…** or **Revert N Items…** (backed up first). Recent messages are remembered, and what you typed survives Cancel and a failed commit.
 - Delete an unused banner or screenshot from WordPress.org (one file in `assets/`, committed at once), and move files that aren't in SVN (like `.DS_Store`) to the Trash.
+- **Show History** for any file (every commit that changed it, with its diff), **Coming from WordPress.org** for files the server has changed, and a full-size diff on double-click or Return. Diffs can hide whitespace changes.
 - Update, Clean Up, Free Up Disk Space and Revert All. Diffs wrap long lines (or scroll sideways), and the panes and columns can be resized.
 
 <p align="center">

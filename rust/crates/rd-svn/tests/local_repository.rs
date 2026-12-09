@@ -470,3 +470,37 @@ async fn blame_names_each_lines_commit() {
     assert!(lines[0].author.is_some() && lines[0].date.is_some());
     assert_eq!(lines.last().unwrap().revision, None, "the local line has no commit");
 }
+
+#[tokio::test]
+async fn diffs_what_an_update_would_bring_to_one_file() {
+    let Some(repo) = LocalSvnRepository::new_or_skip() else {
+        return;
+    };
+    repo.create_plugin("sample-plugin", Some("1.0.0"), "Sample Plugin")
+        .unwrap();
+    let work = TempDir::new();
+    let svn = service();
+    let trunk = format!("{}/sample-plugin/trunk", repo.url());
+    let (mine, theirs) = (work.path("mine"), work.path("theirs"));
+    svn.checkout(&trunk, &mine, SvnDepth::Infinity).await.unwrap();
+    svn.checkout(&trunk, &theirs, SvnDepth::Infinity).await.unwrap();
+    let readme = theirs.join("readme.txt");
+    std::fs::write(
+        &readme,
+        std::fs::read_to_string(&readme).unwrap() + "Line from the server\n",
+    )
+    .unwrap();
+    svn.commit(std::slice::from_ref(&readme), "Server edit", None)
+        .await
+        .unwrap();
+    // A local edit elsewhere in the file doesn't show: only what the server has that BASE doesn't.
+    std::fs::write(mine.join("readme.txt"), "local\n").unwrap();
+
+    let diff = svn.diff_incoming(&mine.join("readme.txt")).await.unwrap();
+    assert!(
+        diff.lines()
+            .any(|l| l.starts_with('+') && l.ends_with("Line from the server")),
+        "{diff}"
+    );
+    assert!(!diff.lines().any(|l| l == "+local" || l == "-local"), "{diff}");
+}

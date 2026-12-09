@@ -15,6 +15,13 @@ Commit exactly the changes you choose, and tidy the working copy without leaving
 - **Wrap** in diffs (Files, Activity, the commit review): long lines wrap, or scroll sideways when it's off; on by default and remembered.
 - The Files tab shows **↑** local changes and **↓** files new on WordPress.org.
 - Drag the divider between a list and its detail pane, and the edges of the Files and Releases column headers; sizes are remembered, double-click resets.
+- **Show History** (right-click a file): every commit that changed it, newest first, with what each commit did to that file. j/k move; Open in Trac shows the file's Trac log.
+- **Coming from WordPress.org**: when the server has a newer version of a file, its detail shows the diff Update would apply.
+- Double-click a changed file, press Return or use **Expand** to see its changes full size; j/k or ↑/↓ move through the Files list, ← and → fold and open folders.
+- **Hide Spaces** in every diff: changes to spaces, tabs and blank lines are hidden; off by default and remembered.
+- **Copy SVN URL** and **Resolve Conflict ▸ Keep Mine / Use WordPress.org's** in a file's right-click menu.
+- Activity: **Browse Files at rN** opens Trac's file browser at that revision.
+- The sidebar's ↓ mark counts the files WordPress.org has that the working copy doesn't, and a red **Login** mark appears when WordPress.org refused the SVN login in a commit (until a commit works or the product is saved).
 
 ### Changed
 - Commit to Trunk… became **Commit…**, which opens Files → Changes. The editor's commit follows the same rules.

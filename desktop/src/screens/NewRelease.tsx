@@ -5,7 +5,7 @@ import { dropsClaimed, overSidebar } from "../components/dropGuard";
 import { open } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import {
-  AssetImage, CommitProgress, errorText, needsCredentials, PipelineEvent, PreviewChange, Product, productTabs, ReleaseKind, ReleaseMode, ReleaseRecord, ReleaseRow,
+  AssetImage, CommitProgress, errorText, loginEvents, needsCredentials, PipelineEvent, PreviewChange, Product, productTabs, ReleaseKind, ReleaseMode, ReleaseRecord, ReleaseRow,
   releases, ReviewDetails, swiftDate, UiTestRelease,
 } from "../api";
 import { ProductIcon } from "../components/ProductIcon";
@@ -227,7 +227,7 @@ export function NewRelease(props: Props) {
       return result;
     } catch (e) {
       if (wasCancelled(e)) setError(undefined);
-      else if (needsCredentials(e)) { setAskCredentials(true); setError(credentialsError(e)); } else setError(errorText(e));
+      else if (needsCredentials(e)) { loginEvents.failed(product.id); setAskCredentials(true); setError(credentialsError(e)); } else setError(errorText(e));
       setStage("package");
     } finally {
       onChanged();
@@ -240,10 +240,11 @@ export function NewRelease(props: Props) {
     setStage("publishing"); setError(undefined); beginRun("publish");
     try {
       show(await releases.approveAndPublish(target.id, automatic));
+      loginEvents.ok(target.productID);
     } catch (e) {
       // Cancelled before the commit: back to Package, as Cancel Release on Review does.
       if (wasCancelled(e)) { setStage("package"); setRecord(undefined); return; }
-      if (needsCredentials(e)) { setAskCredentials(true); setError(credentialsError(e)); } else setError(errorText(e));
+      if (needsCredentials(e)) { loginEvents.failed(target.productID); setAskCredentials(true); setError(credentialsError(e)); } else setError(errorText(e));
       // The record decides what comes next (it may now need recovery).
       const latest = await releases.get(target.id).catch(() => null);
       if (latest) show(latest); else setStage("review");

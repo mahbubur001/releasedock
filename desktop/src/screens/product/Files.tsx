@@ -4,7 +4,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { ago } from "../format";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
-import { api, errorText, IncomingChange, needsCredentials, Product, productTabs, screenApi, svnKind, TreeEntry, ValidationResult } from "../../api";
+import { api, errorText, IncomingChange, loginEvents, needsCredentials, Product, productTabs, screenApi, svnKind, TreeEntry, ValidationResult } from "../../api";
 import { useWorkingCopy } from "../ProductTabs";
 import { WaitingRows } from "../../components/OperationCard";
 import { ContextMenu, ContextMenuRequest, MenuSpec } from "../../components/ContextMenu";
@@ -14,7 +14,8 @@ import { BlameView } from "./BlameView";
 
 // The editor (CodeMirror and its languages) loads when a file is first opened for editing.
 const FileEditor = lazy(() => import("./FileEditor"));
-import { DiffView, parseDiff, WrapToggle } from "./DiffView";
+import { DiffView, parseDiff, WhitespaceToggle, WrapToggle } from "./DiffView";
+import { FileHistory } from "./FileHistory";
 import { Blank, Ic, Skel, useAsync } from "./shared";
 import { PaneSplitter, useColumnWidths } from "../../components/Resize";
 
@@ -29,6 +30,9 @@ const TRASH = /Win/.test(navigator.platform || navigator.userAgent) ? "Recycle B
 const CHANGED = ["modified", "added", "deleted", "replaced"];
 /** Where a work-in-progress commit may go (docs/research/SELECTIVE_COMMIT_RESEARCH.md §5.4). */
 const COMMIT_AREAS = ["trunk/", "assets/"];
+
+/** The repository URL of a working-copy path (spaces and the like escaped). */
+const svnUrl = (repository: string, path: string) => `${repository.replace(/\/+$/, "")}/${path.split("/").map(encodeURIComponent).join("/")}`;
 
 function readJson<T>(key: string, fallback: T): T {
   try { const v = localStorage.getItem(key); return v ? (JSON.parse(v) as T) : fallback; } catch { return fallback; }
@@ -69,6 +73,10 @@ export function FilesTabV3({ product, onChanged, onEdit, onNewRelease, onReadmeU
   /** The file shown with Show Authors (svn blame). */
   const [blaming, setBlaming] = useState<string>();
   const [reviewing, setReviewing] = useState<string>();
+  /** The file whose diff is open full size (double-click or Return). */
+  const [viewing, setViewing] = useState<string>();
+  /** The file shown with Show History. */
+  const [history, setHistory] = useState<string>();
   const [rowMenu, setRowMenu] = useState<ContextMenuRequest>();
   const [incoming, setIncoming] = useState<{ loading?: boolean; changes?: IncomingChange[]; error?: string }>();
   const [chip, setChip] = useState<Chip>("");
@@ -169,11 +177,13 @@ export function FilesTabV3({ product, onChanged, onEdit, onNewRelease, onReadmeU
     wc.setOp({ state: "running", title: `Committing ${path}`, command: <><b>svn commit</b> {path}</>, startedAt });
     try {
       const revision = await screenApi.commitToTrunk(product.id, [path], message);
+      loginEvents.ok(product.id);
       setEditMessages((m) => { const next = { ...m }; delete next[path]; return next; });
       wc.setOp({ state: "done", title: `Committed r${revision} to trunk`, command: message, startedAt, endedAt: Date.now(),
         detail: `Sites keep getting ${stable ?? "the Stable tag"} until you release a new version.`,
         actions: onNewRelease ? <button className="btn sm" onClick={onNewRelease}>Release as New Version…</button> : undefined });
     } catch (e) {
+      if (needsCredentials(e)) loginEvents.failed(product.id);
       wc.setOp({ state: "failed", title: `Couldn't commit ${path}`, detail: errorText(e), startedAt, endedAt: Date.now(),
         actions: needsCredentials(e) && onEdit ? <button className="btn sm" onClick={onEdit}>Save the SVN password…</button> : <button className="btn sm" onClick={() => setEditing(path)}>Open Again</button> });
     }
@@ -195,6 +205,18 @@ export function FilesTabV3({ product, onChanged, onEdit, onNewRelease, onReadmeU
       : false;
     return ["-", { text: asset ? "Delete from WordPress.org…" : "Delete…", icon: "remove", danger: true, off, run: () => setDeleting(e.path) }];
   };
+  /** Resolves one conflicted file from its menu; the core backs up both sides first. */
+  async function resolveOne(path: string, keeping: "mine" | "server") {
+    const startedAt = Date.now();
+    try {
+      const result = await productTabs.resolve(product.id, [path], keeping);
+      wc.setOp({ state: "done", title: keeping === "mine" ? `Kept your ${path}` : `Took WordPress.org's ${path}`, detail: "The conflict is resolved; both versions were backed up first.", startedAt, endedAt: Date.now(),
+        actions: result.backup ? <button className="btn sm" onClick={() => api.reveal(result.backup!).catch(() => {})}>{IS_MAC ? "Show Backup in Finder" : "Show Backup"}</button> : undefined });
+    } catch (e) {
+      wc.setOp({ state: "failed", title: `Couldn't resolve ${path}`, detail: errorText(e), startedAt, endedAt: Date.now() });
+    }
+    wc.load(); onChanged();
+  }
   async function trash(path: string) {
     setTrashing(undefined);
     const startedAt = Date.now();
@@ -259,12 +281,42 @@ export function FilesTabV3({ product, onChanged, onEdit, onNewRelease, onReadmeU
   }, [rows, grouped]);
   // Space ticks the focused change and ⌘A ticks every change, in the Changes view.
   useEffect(() => {
-    if (!commitView || editing || committing || reverting) return;
+    if (!commitView || editing || viewing || committing || reverting) return;
     const onKey = (ev: KeyboardEvent) => {
       const typing = ev.target instanceof HTMLElement && ev.target.closest("input, textarea, select, [contenteditable]");
       if (typing) return;
       if (ev.key === " " && current && !whyNot(current.path)) { ev.preventDefault(); toggleChecked([current.path]); }
       if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "a") { ev.preventDefault(); setDraft({ ...draft, checked: committable }); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+  // j/k or ↑/↓ move through the rows, ← / → fold and open folders, Return opens the file's diff (or a folder).
+  useEffect(() => {
+    if (editing || blaming || history || viewing || committing || reverting || deleting || trashing || rowMenu) return;
+    const onKey = (ev: KeyboardEvent) => {
+      if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+      if (ev.target instanceof HTMLElement && ev.target.closest("input, textarea, select, [contenteditable], .scrim")) return;
+      const order = lines.flatMap((l) => (l.kind === "row" ? [l.e] : []));
+      const at = order.findIndex((e) => e.path === current?.path);
+      const step = ev.key === "j" || ev.key === "ArrowDown" ? 1 : ev.key === "k" || ev.key === "ArrowUp" ? -1 : 0;
+      if (step) {
+        const next = order[Math.min(order.length - 1, Math.max(0, at < 0 ? 0 : at + step))];
+        if (!next) return;
+        ev.preventDefault();
+        setSelected(next.path);
+        document.querySelector(`tr[data-path="${CSS.escape(next.path)}"]`)?.scrollIntoView({ block: "nearest" });
+        return;
+      }
+      if (!current) return;
+      if (current.dir && !flat && (ev.key === "ArrowLeft" || ev.key === "ArrowRight")) {
+        if (collapsed.has(current.path) === (ev.key === "ArrowRight")) { ev.preventDefault(); toggle(current.path); }
+        return;
+      }
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        if (current.dir && !flat) toggle(current.path); else if (!current.dir) setViewing(current.path);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -292,6 +344,13 @@ export function FilesTabV3({ product, onChanged, onEdit, onNewRelease, onReadmeU
     );
   }
 
+  if (history) {
+    return (
+      <div className="pv3" style={{ height: "100%", overflow: "auto" }}>
+        <div className="pad"><FileHistory product={product} path={history} onClose={() => setHistory(undefined)} /></div>
+      </div>
+    );
+  }
   if (blaming) {
     return (
       <div className="pv3" style={{ height: "100%", overflow: "auto" }}>
@@ -365,16 +424,22 @@ export function FilesTabV3({ product, onChanged, onEdit, onNewRelease, onReadmeU
                   const status = local ? (local.isConflict || local.isTreeConflict ? "conflicted" : local.status) : e.status ?? undefined;
                   const letter = status ? LETTER[status] ?? "M" : undefined;
                   return (
-                    <tr key={e.path} className={current?.path === e.path ? "sel" : ""}
+                    <tr key={e.path} data-path={e.path} className={current?.path === e.path ? "sel" : ""}
                       onContextMenu={(ev) => {
                         if (e.dir) return;
                         ev.preventDefault(); setSelected(e.path);
                         setRowMenu({ x: ev.clientX, y: ev.clientY, items: [
                           { text: "Edit", icon: "edit", shortcut: IS_MAC ? "⌘E" : "Ctrl+E", off: !canEdit(e) && "Images open in Finder", run: () => setEditing(e.path) },
                           { text: "Show Authors", icon: "authors", off: (!canEdit(e) && "Images have no lines to show") || (statusOf.get(e.path)?.status === "unversioned" && "Not in SVN yet"), run: () => setBlaming(e.path) },
+                          { text: "Show History", icon: "history", off: (status === "unversioned" || status === "added") && "Not in SVN yet", run: () => setHistory(e.path) },
+                          ...(status === "conflicted" ? [{ text: "Resolve Conflict", icon: "compare", items: [
+                            { text: "Keep Mine", run: () => resolveOne(e.path, "mine") },
+                            { text: "Use WordPress.org's", run: () => resolveOne(e.path, "server") },
+                          ] } as MenuSpec] : []),
                           "-",
                           { text: IS_MAC ? "Show in Finder" : "Show in Folder", icon: "folder", run: () => reveal(e.path) },
                           { text: "Copy Path", icon: "copy", run: () => { writeText(e.path).catch(() => {}); } },
+                          { text: "Copy SVN URL", icon: "web", run: () => { writeText(svnUrl(product.svnRepositoryURL, e.path)).catch(() => {}); } },
                           "-",
                           { text: "Commit…", icon: "commit", off: whyNot(e.path), run: () => setCommitting([e.path]) },
                           { text: "Revert…", icon: "revert", off: !statusOf.has(e.path) && "No local changes", run: () => setReverting([e.path]) },
@@ -382,7 +447,7 @@ export function FilesTabV3({ product, onChanged, onEdit, onNewRelease, onReadmeU
                         ] });
                       }}
                       onClick={() => (e.dir && !flat ? toggle(e.path) : setSelected(e.path))}
-                      onDoubleClick={() => { if (status === "conflicted") wc.resolve(); else if (!e.dir) reveal(e.path); }}>
+                      onDoubleClick={() => { if (e.dir) return; if (status === "conflicted") wc.resolve(); else if (status || remote) setViewing(e.path); else reveal(e.path); }}>
                       <td className="name" style={{ paddingLeft: 10 + (flat ? line.indent * 18 : e.depth * 18) }} title={why || undefined}>
                         {commitView && <input type="checkbox" className="ck" aria-label={`Select ${e.path}`} checked={checked.has(e.path)} disabled={!!why}
                           onClick={(ev) => ev.stopPropagation()} onChange={() => toggleChecked([e.path])} />}
@@ -440,12 +505,26 @@ export function FilesTabV3({ product, onChanged, onEdit, onNewRelease, onReadmeU
       <PaneSplitter id="files" />
       <div className="detail" style={{ padding: "16px 18px" }}>
         {current && !current.dir
-          ? <FileDetail product={product} entry={current} status={statusOf.get(current.path)?.status} onReveal={() => reveal(current.path)} onEditFile={canEdit(current) ? () => setEditing(current.path) : undefined}
+          ? <FileDetail product={product} entry={current} status={statusOf.get(current.path)?.status} incoming={serverOf.get(current.path)?.status} onExpand={() => setViewing(current.path)}
+            onHistory={statusOf.get(current.path)?.status === "unversioned" || statusOf.get(current.path)?.status === "added" ? undefined : () => setHistory(current.path)} onReveal={() => reveal(current.path)} onEditFile={canEdit(current) ? () => setEditing(current.path) : undefined}
             onBlame={canEdit(current) && statusOf.get(current.path)?.status !== "unversioned" ? () => setBlaming(current.path) : undefined} />
           : <div className="blank"><p className="muted">Select a file to see its changes.</p></div>}
       </div>
       {wc.sheets}
       {rowMenu && <ContextMenu key={`${rowMenu.x},${rowMenu.y}`} request={rowMenu} onClose={() => setRowMenu(undefined)} />}
+      {viewing && (() => {
+        const e = entries.find((x) => x.path === viewing) ?? rows.find((x) => x.path === viewing);
+        return e ? (
+          <div className="scrim" style={{ paddingTop: 16, alignItems: "stretch" }} onClick={() => setViewing(undefined)} onKeyDown={(ev) => { if (ev.key === "Escape") setViewing(undefined); }}>
+            <div className="rv diff-sheet" role="dialog" aria-label={`Changes to ${e.path}`} tabIndex={-1} ref={(el) => el?.focus()} onClick={(ev) => ev.stopPropagation()}>
+              <div className="rv-body pv3">
+                <FileDetail product={product} entry={e} status={statusOf.get(e.path)?.status} incoming={serverOf.get(e.path)?.status} onReveal={() => reveal(e.path)}
+                  onHistory={() => { setViewing(undefined); setHistory(e.path); }} onClose={() => setViewing(undefined)} />
+              </div>
+            </div>
+          </div>
+        ) : null;
+      })()}
       {deleting && (
         <DeleteAssetSheet product={product} path={deleting} onClose={() => setDeleting(undefined)} onEdit={onEdit}
           onDone={(revision) => {
@@ -509,8 +588,8 @@ function DeleteAssetSheet({ product, path, onClose, onDone, onEdit }: { product:
   const copy = useAsync(() => screenApi.assetFolderCopy(product.id, path), `${product.id}:${path}`);
   async function remove() {
     setWorking(true); setError(undefined);
-    try { onDone(await screenApi.deleteAsset(product.id, path, message)); }
-    catch (e) { setError({ text: errorText(e), credentials: needsCredentials(e) }); setWorking(false); }
+    try { const revision = await screenApi.deleteAsset(product.id, path, message); loginEvents.ok(product.id); onDone(revision); }
+    catch (e) { if (needsCredentials(e)) loginEvents.failed(product.id); setError({ text: errorText(e), credentials: needsCredentials(e) }); setWorking(false); }
   }
   const folder = copy.data?.slice(0, -name.length - 1).replace(/^\/Users\/[^/]+/, "~");
   return (
@@ -572,8 +651,8 @@ function CommitSheet({ product, stable, paths, statusOf, message, onMessage, lef
   async function commit() {
     if (!ready) return;
     setWorking(true); setError(undefined);
-    try { onDone(await screenApi.commitChanges(product.id, paths, message.trim()), message.trim()); }
-    catch (e) { setError({ text: errorText(e), credentials: needsCredentials(e) }); setWorking(false); }
+    try { const revision = await screenApi.commitChanges(product.id, paths, message.trim()); loginEvents.ok(product.id); onDone(revision, message.trim()); }
+    catch (e) { if (needsCredentials(e)) loginEvents.failed(product.id); setError({ text: errorText(e), credentials: needsCredentials(e) }); setWorking(false); }
   }
   function openRecent(button: HTMLElement) {
     const recent = readJson<RecentMessage[]>(recentKey(product.id), []);
@@ -644,30 +723,49 @@ function RevertSheet({ product, paths, statusOf, onClose, onDone }: { product: P
   );
 }
 
-function FileDetail({ product, entry, status, onReveal, onEditFile, onBlame }: { product: Product; entry: TreeEntry; status?: string; onReveal: () => void; onEditFile?: () => void; onBlame?: () => void }) {
+/** One file's changes: here (against the last update) and, when WordPress.org has newer ones, what Update brings. */
+function FileDetail({ product, entry, status, incoming, onReveal, onEditFile, onBlame, onHistory, onExpand, onClose }: {
+  product: Product; entry: TreeEntry; status?: string; incoming?: string; onReveal: () => void; onEditFile?: () => void; onBlame?: () => void;
+  onHistory?: () => void; onExpand?: () => void; onClose?: () => void;
+}) {
   const isImage = IMAGE.test(entry.name);
   const [split, setSplit] = useState(false);
   const diff = useAsync(() => (status && !isImage && status !== "unversioned" ? screenApi.fileDiff(product.id, entry.path) : Promise.resolve("")), `${product.id}:${entry.path}:${status ?? ""}`);
   const file = useMemo(() => parseDiff(diff.data ?? "")[0], [diff.data]);
+  // Files the server added aren't here yet, so there's nothing to compare; everything else gets BASE→HEAD.
+  const showIncoming = !!incoming && incoming !== "added" && !isImage;
+  const inc = useAsync(() => (showIncoming ? screenApi.incomingDiff(product.id, entry.path) : Promise.resolve("")), `${product.id}:${entry.path}:in:${incoming ?? ""}`);
+  const incFile = useMemo(() => parseDiff(inc.data ?? "")[0], [inc.data]);
+  const anyDiff = !isImage && (!!file || !!incFile);
   const letter = status ? LETTER[status] ?? "M" : undefined;
   return (
     <>
       <div className="row-flex">
         {letter && <span className={`st ${letter === "U" ? "U" : letter}`}><i>{letter}</i></span>}
         <b className="mono ell" style={{ fontSize: 12 }}>{entry.path}</b><span className="spacer" />
-        {!isImage && file && <WrapToggle />}
-        {!isImage && file && <div className="toggle2"><button className={!split ? "on" : ""} onClick={() => setSplit(false)}>Inline</button><button className={split ? "on" : ""} onClick={() => setSplit(true)}>Split</button></div>}
+        {anyDiff && <><WhitespaceToggle /><WrapToggle /></>}
+        {anyDiff && <div className="toggle2"><button className={!split ? "on" : ""} onClick={() => setSplit(false)}>Inline</button><button className={split ? "on" : ""} onClick={() => setSplit(true)}>Split</button></div>}
       </div>
       <div className="muted" style={{ fontSize: 11.5, marginTop: 3 }}>{entry.revision ? `Last changed in r${entry.revision}` : status === "unversioned" ? "Not in SVN yet" : ""}{entry.size != null ? ` · ${kb(entry.size)}` : ""}</div>
       {isImage ? <ImageCompare product={product} path={entry.path} changed={!!status && status !== "unversioned" && status !== "added"} />
-        : !status ? <p className="muted" style={{ marginTop: 12 }}>No local changes.</p>
+        : !status ? (incoming ? null : <p className="muted" style={{ marginTop: 12 }}>No local changes.</p>)
         : status === "unversioned" ? <p className="muted" style={{ marginTop: 12 }}>A new file that isn't in SVN yet. A release adds it if it's part of the package.</p>
         : diff.loading && !diff.data ? <p className="muted" style={{ marginTop: 12 }}><span className="spinner" /> Reading the change…</p>
         : diff.error ? <p className="selectable" style={{ color: "var(--red)", marginTop: 12 }}>{diff.error}</p>
         : file ? <DiffView file={file} split={split} title={entry.path} /> : <p className="muted" style={{ marginTop: 12 }}>No text changes to show.</p>}
+      {incoming && <>
+        <div className="fd-sub"><span className="st S"><i>↓</i></span><b>Coming from WordPress.org</b><span className="muted">{LABEL[incoming] ?? incoming} there · Update brings it</span></div>
+        {!showIncoming ? <p className="muted">{incoming === "added" ? "A new file on WordPress.org; it isn't in your working copy yet." : "Images are compared after Update."}</p>
+          : inc.loading && !inc.data ? <p className="muted"><span className="spinner" /> Asking WordPress.org…</p>
+          : inc.error ? <p className="selectable" style={{ color: "var(--red)" }}>{inc.error}</p>
+          : incFile ? <DiffView file={incFile} split={split} title={`${entry.path} on WordPress.org`} /> : <p className="muted">No text changes to show.</p>}
+      </>}
       <div className="d-acts"><button className="btn sm" onClick={onReveal}>{IS_MAC ? "Show in Finder" : "Show in Folder"}</button>
+        {onHistory && <button className="btn sm" title="Every commit that changed this file" onClick={onHistory}>Show History</button>}
+        {onExpand && anyDiff && <button className="btn sm" title="Show the changes full size (double-click or Return)" onClick={onExpand}>Expand</button>}
         {onBlame && <button className="btn sm" title="Who changed each line, and in which commit (svn blame)" onClick={onBlame}>Show Authors</button>}
-        {onEditFile && <button className="btn sm blue" title={`Edit this file (${IS_MAC ? "⌘E" : "Ctrl+E"})`} onClick={onEditFile}>Edit</button>}</div>
+        {onEditFile && <button className="btn sm blue" title={`Edit this file (${IS_MAC ? "⌘E" : "Ctrl+E"})`} onClick={onEditFile}>Edit</button>}
+        {onClose && <button className="btn sm" style={{ marginLeft: "auto" }} onClick={onClose}>Close</button>}</div>
     </>
   );
 }

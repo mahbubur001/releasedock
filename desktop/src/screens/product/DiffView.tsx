@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { withoutWhitespace } from "./diffWhitespace";
 
 // A unified svn diff shown inline or side by side, file by file (Activity and Files tabs).
 
@@ -31,20 +32,35 @@ export function parseDiff(text: string): DiffFile[] {
 
 const MAX_LINES = 1500;
 
-const WRAP_KEY = "rd.diff.wrap", WRAP_EVENT = "rd-diff-wrap";
-/** Whether diffs wrap long lines: on unless turned off, remembered, and shared by every diff on screen. */
-export function useDiffWrap(): [boolean, (on: boolean) => void] {
-  const [wrap, setWrap] = useState(() => localStorage.getItem(WRAP_KEY) !== "off");
+const SETTING_EVENT = "rd-diff-setting";
+/** A diff display setting: remembered, and shared by every diff on screen. */
+function useDiffSetting(key: string, fallback: boolean): [boolean, (on: boolean) => void] {
+  const read = () => { const v = localStorage.getItem(key); return v == null ? fallback : v === "on"; };
+  const [on, setOn] = useState(read);
   useEffect(() => {
-    const sync = () => setWrap(localStorage.getItem(WRAP_KEY) !== "off");
-    window.addEventListener(WRAP_EVENT, sync);
-    return () => window.removeEventListener(WRAP_EVENT, sync);
-  }, []);
-  return [wrap, (on) => {
-    try { localStorage.setItem(WRAP_KEY, on ? "on" : "off"); } catch { /* not remembered, still switches */ }
-    setWrap(on);
-    window.dispatchEvent(new Event(WRAP_EVENT));
+    const sync = () => setOn(read());
+    window.addEventListener(SETTING_EVENT, sync);
+    return () => window.removeEventListener(SETTING_EVENT, sync);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return [on, (next) => {
+    try { localStorage.setItem(key, next ? "on" : "off"); } catch { /* not remembered, still switches */ }
+    setOn(next);
+    window.dispatchEvent(new Event(SETTING_EVENT));
   }];
+}
+/** Whether diffs wrap long lines: on unless turned off. */
+export const useDiffWrap = () => useDiffSetting("rd.diff.wrap", true);
+/** Whether diffs hide changes that only touch spaces, tabs and blank lines: off unless turned on. */
+export const useDiffWhitespace = () => useDiffSetting("rd.diff.hideWhitespace", false);
+
+/** The Hide Whitespace button beside Wrap. */
+export function WhitespaceToggle() {
+  const [hide, setHide] = useDiffWhitespace();
+  return (
+    <button className={`wrap-btn${hide ? " on" : ""}`} aria-pressed={hide} title={hide ? "Changes to spaces, tabs and blank lines are hidden" : "Hide changes to spaces, tabs and blank lines"} onClick={() => setHide(!hide)}>
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden><path d="M2 11.5h1.5M6 11.5h1.5M10 11.5h1.5M14 11.5h0M4 4.5h8M8 4.5v4" /></svg>Hide Spaces
+    </button>
+  );
 }
 
 /** The Wrap button beside Inline / Split (design-preview/files-delete-and-wrap.html, B). */
@@ -60,12 +76,15 @@ export function WrapToggle() {
 /** `title` replaces the path svn printed (absolute for local files). */
 export function DiffView({ file, split, title }: { file: DiffFile; split?: boolean; title?: string }) {
   const [wrap] = useDiffWrap();
+  const [hideSpaces] = useDiffWhitespace();
   const mode = wrap ? "wrap" : "nowrap";
-  const lines = file.lines.slice(0, MAX_LINES);
-  const more = file.lines.length - lines.length;
+  const shownFile = useMemo(() => (hideSpaces ? withoutWhitespace(file) : file), [file, hideSpaces]);
+  const onlySpaces = hideSpaces && (file.added > 0 || file.removed > 0) && shownFile.added === 0 && shownFile.removed === 0;
+  const lines = shownFile.lines.slice(0, MAX_LINES);
+  const more = shownFile.lines.length - lines.length;
   const head = (
     <div className="fh"><span className="mono ell" style={{ flex: 1 }}>{title ?? file.path}</span>
-      <span className="ln"><span className="a">+{file.added}</span> <span className="d">−{file.removed}</span></span></div>
+      <span className="ln">{onlySpaces ? <span className="muted">Only whitespace changed</span> : <><span className="a">+{shownFile.added}</span> <span className="d">−{shownFile.removed}</span></>}</span></div>
   );
   if (!split) {
     return (

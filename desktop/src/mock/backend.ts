@@ -188,7 +188,8 @@ const handlers: Record<string, Handler> = {
   incoming_changes: async () => { await wait(1500); return q.get("behind") ? [{ path: "trunk/readme.txt", status: "modified", local: false }, { path: "assets/banner-1544x500.png", status: "modified", local: false }, { path: "assets/banner-772x250-rtl.png", status: "added", local: false }] : []; },
   file_diff: (a) => `Index: ${a.path}\n===================================================================\n--- ${a.path}\t(revision ${REV})\n+++ ${a.path}\t(working copy)\n@@ -5,7 +5,7 @@\n namespace RT\\NewsTicker;\n \n final class Init {\n-\tconst VERSION = '1.0.5';\n+\tconst VERSION = '1.0.6';\n \n \tpublic static function boot(): void {\n`,
   file_image: () => null,
-  commits_between: () => [], commit_diff: () => "", compare_versions: () => [],
+  commits_between: () => [], compare_versions: () => [],
+  commit_diff: (a) => ["trunk/readme.txt", "trunk/app/Init.php"].map((f) => `Index: ${f}\n===================================================================\n--- ${f}\t(revision ${Number(a.revision) - 1})\n+++ ${f}\t(revision ${a.revision})\n@@ -1,4 +1,4 @@\n-old line in r${Number(a.revision) - 1}\n+new line in r${a.revision}\n   indented   line\n context\n`).join(""),
   // Working-copy actions, with svn's per-file progress
   update_working_copy: async (a) => { await wcProgress(String(a.productId), 14, "update"); return { exists: true, revision: REV + 46, changes: changed }; },
   clean_up_working_copy: async () => { await wait(900); },
@@ -224,6 +225,8 @@ const handlers: Record<string, Handler> = {
     { state: "ok", text: "Only this file is committed (trunk has 1 other local change)" },
   ]; },
   commit_to_trunk: async () => { await wait(1500); return REV + 98; },
+  incoming_diff: async (a) => { await wait(400); return `Index: ${a.path}\n===================================================================\n--- ${a.path}\t(working copy)\n+++ ${a.path}\t(revision ${REV + 46})\n@@ -3,7 +3,7 @@\n Tags: news ticker, elementor\n Requires at least: 6.8\n-Tested up to: 7.0\n+Tested up to: 7.1\n Requires PHP: 7.4\n Stable tag: 1.0.5\n License: GPLv2 or later\n`; },
+  file_history: async (a) => { await wait(300); return activity(8).map((e) => ({ ...e, paths: [{ action: "M", path: String(a.path) }] })); },
   commit_changes: async (a) => { await wait(1200); const paths = a.paths as string[]; changed = changed.filter((c) => !paths.includes(c.path)); return REV + 99; },
   revert_files: async (a) => { await wait(800); const paths = a.paths as string[]; changed = changed.filter((c) => !paths.includes(c.path)); return `${HOME}/Library/Application Support/ReleaseDock/ReleaseDockData/Backups/advanced-news-ticker-2026-12-09-revert.diff`; },
   delete_asset: async () => { await wait(1000); return REV + 100; },

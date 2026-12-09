@@ -347,17 +347,27 @@ export default function App() {
   const product = selection.kind === "product" ? products.find((p) => p.id === selection.id) : undefined;
   // The Files tab's ↑ local and ↓ incoming counts. Incoming needs `svn status --show-updates`, so the server is
   // only asked when the background check already says this working copy is behind, once per server revision.
+  // The sidebar's and Files tab's ↓ counts likewise, for every product that is behind.
   const [incomingCounts, setIncomingCounts] = useState<Record<string, { key: string; count: number }>>({});
-  const behindKey = product && server[product.id]?.behind ? `${server[product.id].localRevision}:${server[product.id].serverRevision}` : undefined;
+  const asking = useRef(new Set<string>());
+  const behindKeyOf = (id: string) => (server[id]?.behind ? `${server[id].localRevision}:${server[id].serverRevision}` : undefined);
+  const incomingOf = (id: string) => { const key = behindKeyOf(id); return key && incomingCounts[id]?.key === key ? incomingCounts[id].count : 0; };
   useEffect(() => {
-    if (!product || !behindKey || incomingCounts[product.id]?.key === behindKey) return;
-    const id = product.id;
-    productTabs.incoming(id).then((changes) => setIncomingCounts((old) => ({ ...old, [id]: { key: behindKey, count: changes.length } })), () => {});
-  }, [product?.id, behindKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const filesCounts = product ? {
-    out: releaseActive(product.id) ? 0 : localChanges[product.id] ?? 0,
-    in: behindKey && incomingCounts[product.id]?.key === behindKey ? incomingCounts[product.id].count : 0,
-  } : undefined;
+    for (const p of products) {
+      const key = behindKeyOf(p.id);
+      if (!key || incomingCounts[p.id]?.key === key || asking.current.has(`${p.id}:${key}`)) continue;
+      asking.current.add(`${p.id}:${key}`);
+      productTabs.incoming(p.id).then((changes) => setIncomingCounts((old) => ({ ...old, [p.id]: { key, count: changes.length } })), () => {});
+    }
+  }, [products, server]); // eslint-disable-line react-hooks/exhaustive-deps
+  const filesCounts = product ? { out: releaseActive(product.id) ? 0 : localChanges[product.id] ?? 0, in: incomingOf(product.id) } : undefined;
+  // Products whose SVN login WordPress.org refused in a commit (loginEvents).
+  const [loginFailed, setLoginFailed] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    const on = (e: Event) => { const { productId, failed } = (e as CustomEvent<{ productId: string; failed: boolean }>).detail; setLoginFailed((old) => ({ ...old, [productId]: failed })); };
+    window.addEventListener("rd-login", on);
+    return () => window.removeEventListener("rd-login", on);
+  }, []);
   // On a product (or a release of one), the line says how fresh the WordPress.org check is, and asks for a
   // refresh when it's old or failed (research feature #2): decisions made on stale SVN state are risky.
   const freshFor = product?.id ?? (selection.kind === "newRelease" ? selection.productId : undefined);
@@ -377,7 +387,7 @@ export default function App() {
         marks={(id) => {
           // A release under way names itself on the row; its staged files aren't shown as local changes.
           const active = releases.find((r) => r.productId === id && !TERMINAL.includes(r.state));
-          return { local: active ? 0 : localChanges[id] ?? 0, unread: unread[id] ?? 0, behind: !!server[id]?.behind, problem: server[id]?.problem, checking: (checking[id] ?? 0) > 0,
+          return { local: active ? 0 : localChanges[id] ?? 0, unread: unread[id] ?? 0, behind: !!server[id]?.behind, incoming: incomingOf(id), loginFailed: !!loginFailed[id], problem: server[id]?.problem, checking: (checking[id] ?? 0) > 0,
             releasing: active ? { version: active.version, state: active.state } : undefined };
         }} />
       <section className="main">
@@ -503,7 +513,7 @@ export default function App() {
       )}
       {sheet && (
         <ProductSheet key={sheet.kind === "edit" ? sheet.productId : "add"} request={sheet} platform={info?.platform}
-          onClose={() => setSheet(undefined)} onSaved={() => { setSheet(undefined); reload(); }} />
+          onClose={() => setSheet(undefined)} onSaved={() => { if (sheet.kind === "edit") setLoginFailed((old) => ({ ...old, [sheet.productId]: false })); setSheet(undefined); reload(); }} />
       )}
     </div>
   );

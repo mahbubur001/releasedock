@@ -720,3 +720,20 @@ a.lnk:hover { text-decoration: underline; }
 
 /* Files tab counts: ↑ local changes, ↓ new on WordPress.org. */
 .seg .tab-count { margin-left: 5px; font-size: 11px; color: var(--label-2); font-variant-numeric: tabular-nums; }
+
+/* Show History (design-preview/file-history-and-more.html, B): commits on the left, what each did to the file on the right. */
+.fhist .fh-body { display: grid; grid-template-columns: 290px minmax(0, 1fr); height: calc(100vh - 210px); min-height: 320px; }
+.fh-list { overflow: auto; border-right: .5px solid var(--separator); padding: 6px; outline: none; }
+.fh-row { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 7px 9px; border: 0; border-radius: 7px; background: transparent; color: inherit; text-align: left; font: inherit; font-size: 12px; }
+.fh-row + .fh-row { margin-top: 2px; }
+.fh-row.on { background: var(--fill-2); }
+.fh-row .fh-top { display: flex; align-items: center; gap: 6px; }
+.fh-row .fh-top b { font: 600 11.5px "SF Mono", ui-monospace, Menlo, monospace; }
+.fh-row .fh-msg { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--label); }
+.fh-detail { overflow: auto; padding: 14px 18px; }
+.fh-detail .fh-full { margin: 8px 0 0; color: var(--label-2); white-space: pre-wrap; font-size: 12.5px; }
+/* A file's changes: the "Coming from WordPress.org" part, and the full-size view. */
+.pv3 .fd-sub { display: flex; align-items: center; gap: 7px; margin: 16px 0 0; font-size: 12.5px; }
+.rv.diff-sheet { width: min(1100px, calc(100% - 40px)); height: auto; max-height: none; margin-bottom: 16px; outline: none; }
+.rv.diff-sheet .rv-body { flex: 1; overflow: auto; padding: 16px 18px; }
+.rv.diff-sheet .rv-body .diff { max-height: none; margin-top: 10px; }

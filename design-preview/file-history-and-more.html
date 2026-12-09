@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ReleaseDock — File history, incoming diffs and more</title>
+<style>
+body { margin: 0; font: 13px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; color: rgba(0,0,0,.86); background: #eef1f6; }
+.page { max-width: 1180px; margin: 0 auto; padding: 28px 24px 60px; }
+h1 { font-size: 18px; margin: 0 0 4px; } h2 { font-size: 14px; margin: 26px 0 8px; }
+p, li { color: rgba(0,0,0,.6); } ul { margin: 0; padding-left: 18px; }
+.card { background: #fff; border-radius: 12px; box-shadow: 0 0 0 .5px rgba(0,0,0,.1), 0 1px 2px rgba(0,0,0,.05); padding: 14px 18px; }
+img { width: 100%; border-radius: 10px; box-shadow: 0 0 0 .5px rgba(0,0,0,.15), 0 8px 24px rgba(0,0,0,.12); margin-top: 10px; }
+code { font: 12px ui-monospace, Menlo, monospace; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>File history, incoming diffs and more</h1>
+  <p>Built with the app's existing parts; screenshots are from the mock backend (<code>npm run mock</code>).</p>
+
+  <h2>A. A file's right-click menu</h2>
+  <div class="card"><ul>
+    <li><b>Show History</b> (new): every commit that changed the file. Off for files not in SVN yet.</li>
+    <li><b>Copy SVN URL</b> (new), next to Copy Path.</li>
+    <li><b>Resolve Conflict ▸ Keep Mine / Use WordPress.org's</b> (new, conflicted files only). Both sides are backed up first, as in the Conflicts sheet.</li>
+  </ul></div>
+
+  <h2>B. Show History</h2>
+  <div class="card">
+    <ul><li>Commits newest first on the left (revision, tag, when, message, author); what that commit did to this file on the right, with Hide Spaces, Wrap and Inline/Split.</li>
+      <li>j/k or ↑/↓ move, Escape closes, Load 50 More, Open in Trac (the file's Trac log).</li></ul>
+    <img src="img/file-history.png" alt="Show History">
+  </div>
+
+  <h2>C. What Update would bring, and the full-size diff</h2>
+  <div class="card">
+    <ul><li>When WordPress.org has a newer version of a file, its detail shows <b>Coming from WordPress.org</b> with the diff Update would apply (BASE → HEAD), below any local change.</li>
+      <li>Double-click a changed file, press Return, or use <b>Expand</b> to see its changes full size. Unchanged files still open in Finder.</li>
+      <li>Files keyboard: j/k or ↑/↓ move, ← / → fold and open folders, Return opens.</li></ul>
+    <img src="img/expanded-diff.png" alt="Full-size diff">
+  </div>
+
+  <div class="grid">
+    <div><h2>D. Hide Spaces</h2>
+      <div class="card"><p>A toggle beside Wrap in every diff (Files, Activity, Show History, the commit review). Lines that only changed spaces or tabs show as unchanged, and added or removed blank lines go; "Only whitespace changed" when that's all. Off by default, remembered.</p></div></div>
+    <div><h2>E. Sidebar and Activity</h2>
+      <div class="card"><ul>
+        <li>The ↓ mark counts the files WordPress.org has that the working copy doesn't (<code>↓3</code>).</li>
+        <li>A red <b>Login</b> mark when WordPress.org refused the SVN login in a commit; it goes when a commit works or the product is saved.</li>
+        <li>Activity's commit detail: <b>Browse Files at rN ↗</b> opens Trac's file browser at that revision.</li>
+      </ul></div></div>
+  </div>
+
+  <h2>Not built: a working-copy ignore list</h2>
+  <div class="card"><p>ReleaseDock creates and owns the SVN working copy; code comes from the development folder, whose files are already filtered by the product's exclusion patterns. Junk that lands in the working copy can go with <b>Move to Trash</b>. Hiding files from the working copy's changes would need the "any local change blocks a release" rule to bend, and release safety rules don't change.</p></div>
+</div>
+</body>
+</html>

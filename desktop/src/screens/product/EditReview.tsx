@@ -2,7 +2,7 @@
 // that fit it, and the commit message. Kept apart from FileEditor so CodeMirror loads only with the editor.
 import { useEffect, useMemo, useState } from "react";
 import { editApi, errorText, Product, screenApi } from "../../api";
-import { DiffView, parseDiff, WrapToggle } from "./DiffView";
+import { DiffView, parseDiff, WhitespaceToggle, WrapToggle } from "./DiffView";
 
 /** Review & Commit: the diff of this one file, the checks that fit it, and the commit message. */
 export function ReviewSheet({ product, path, stableTag, onBack, onCommit, message: kept, onMessage }: {
@@ -29,7 +29,7 @@ export function ReviewSheet({ product, path, stableTag, onBack, onCommit, messag
         <div className="rv-body pv3">
           {error ? <p className="selectable" style={{ color: "var(--red)" }}>{error}</p>
             : !diff ? <div className="waiting-rows"><div className="r"><span className="sk" style={{ width: "60%" }} /></div><div className="r"><span className="sk" style={{ width: "45%" }} /></div></div>
-            : file ? <><div className="row-flex"><span className="spacer" /><WrapToggle /></div><DiffView file={file} split={false} title={path} /></> : <p className="muted">No text changes to commit.</p>}
+            : file ? <><div className="row-flex"><span className="spacer" /><WhitespaceToggle /><WrapToggle /></div><DiffView file={file} split={false} title={path} /></> : <p className="muted">No text changes to commit.</p>}
           <div className="rv-checks">
             {!checks ? <span className="muted"><span className="spinner" /> Checking the file…</span>
               : checks.map((c, i) => <span key={i} className={`chk-${c.state}`}>{c.text}</span>)}
