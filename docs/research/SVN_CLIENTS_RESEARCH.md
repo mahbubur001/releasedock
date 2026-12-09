@@ -486,6 +486,7 @@ Effort scale: S = days, M = about a week, L = several weeks.
 - Branches, merge, switch, locks, changelists, externals editing, Revision Graph. WordPress.org doesn't use branches ("no longer created by default"), and none of these help publish a version.
 - A custom password store. Keep the macOS Keychain only; SmartSVN's master-password file is a known pain [S43].
 - Dockable multi-pane perspectives and a big labelled toolbar. These are the source of SmartSVN's "old fashioned" criticism [S61][S62].
+- Code signing, and the Finder Sync / Explorer extension that needs it (P3 #20): the owner won't use an Apple Developer ID or a Windows certificate (2026-12-09).
 - A working-copy ignore list (SnailSVN's "Add to ignore list", decided 2026-12-09). ReleaseDock owns the working copy and builds releases from the development folder, which the product's exclusion patterns already filter; stray files go with Move to Trash. Hiding files from the working copy's changes would bend the rule that any local change blocks a release.
 
 ---
