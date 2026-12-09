@@ -61,7 +61,9 @@ Every plugin or theme has four tabs.
 - The working copy as a tree or as just its changes, with filters and counts (*Changed*, *Unversioned*, *Conflicted*, *Missing*, *New on server*).
 - Code diffs inline or side by side; banners, icons and screenshots compared **2-up, swipe or onion skin** against the last committed version.
 - readme.txt and directory-asset checks against WordPress.org's limits (Tested up to, 150-character description, 5 tags, 10 KB; banner and icon sizes; Live Preview blueprint).
-- Update, Clean Up, Free Up Disk Space, Revert, and **Commit to Trunk** (see below).
+- **Commit only what you choose**: in *Changes*, tick files, folders or whole `trunk/` and `assets/` groups, then **Commit N Items…** or **Revert N Items…** (backed up first). Recent messages are remembered, and what you typed survives Cancel and a failed commit.
+- Delete an unused banner or screenshot from WordPress.org (one file in `assets/`, committed at once), and move files that aren't in SVN (like `.DS_Store`) to the Trash.
+- Update, Clean Up, Free Up Disk Space and Revert All. Diffs wrap long lines (or scroll sideways), and the panes and columns can be resized.
 
 <p align="center">
   <img src="docs/images/screen-files.png" width="760" alt="Files: changes in the working copy, readme and asset checks">
@@ -97,7 +99,7 @@ Right-click a product in the sidebar (or use the toolbar's **⋯**) for everythi
 
 **Small updates without a new version**
 - **Update Readme & Assets…** (plugins): raise *Tested up to*, fix the readme or replace banners and icons without a new version. The readme is updated in `trunk` and in the released tag in one commit; a package whose code differs from the released tag is refused.
-- **Commit to Trunk…**: save work in progress to `trunk` without releasing it. Sites keep getting the Stable tag; it is refused when the Stable tag is `trunk`, because then the commit would be a release.
+- **Commit…** (Files → Changes): save work in progress to `trunk` and changed banners, icons or screenshots to `assets/`, in one commit, without releasing it. Sites keep getting the Stable tag. It is refused when the Stable tag is `trunk` or not set, or when the committed readme.txt points the Stable tag at another version, because then the commit would be a release.
 - **Restore Older Version…**: when a release breaks sites, ReleaseDock ships an earlier version's code again as a new, higher version. WordPress.org never moves backwards, and released tags are never changed.
 
 **Built for the bad day**
@@ -202,7 +204,7 @@ Credentials are never stored here; they live only in the system credential store
 |---|---|
 | "svn unavailable" in the sidebar | Install Subversion (see Requirements), or set the path to `svn` in **Settings**. |
 | Authentication failed | Use your WordPress.org **username**, not your email address, and the **SVN password** from your profile. Nothing was committed; enter the credentials and approve again. |
-| Working copy has local changes | Look at them in **Files**, commit them with **Commit to Trunk…**, or **Revert All…**, which backs every changed file up first. |
+| Working copy has local changes | Look at them in **Files → Changes**: tick them and **Commit…** or **Revert…**, or use **Revert All…**. Reverting backs every changed file up first. |
 | The working copy is locked or damaged | **Files → Clean Up**; if that isn't enough, **Fresh Checkout…** from the product menu. |
 | Version is not newer / tag already exists | Released versions are permanent. Raise the version in your plugin header (and in `Stable tag`) and try again. |
 | Release shows *Recovery Required* | Click **Inspect Repository**. ReleaseDock checks whether the commit landed and either completes the release or tells you it's safe to publish again. |

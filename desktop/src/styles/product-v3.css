@@ -21,7 +21,9 @@
 .pv3 svg.i { width: 15px; height: 15px; flex: none; }
 .pv3 /* ---------- Overview ---------- */
 .hero-card { padding: 0; overflow: hidden; }
-.pv3 .hero-banner { height: 150px; background-size: cover; background-position: center; position: relative; }
+/* Capped and centred like a wordpress.org plugin page, so the banner stops growing on wide windows. */
+.pv3 .pad.overview { max-width: 1100px; margin: 0 auto; }
+.pv3 .hero-banner { aspect-ratio: 1544 / 500; background-size: cover; background-position: center; position: relative; }
 .pv3 .hero-banner::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 50%, rgba(0,0,0,.35)); }
 .pv3 .hero { display: flex; gap: 16px; align-items: center; padding: 14px 18px 12px; }
 .pv3 .hero img { width: 64px; height: 64px; border-radius: 15px; box-shadow: 0 0 0 .5px var(--separator), 0 2px 6px rgba(0,0,0,.15); margin-top: -40px; position: relative; z-index: 1; background: var(--card); }
@@ -83,7 +85,7 @@
 .pv3 /* ---------- Activity ---------- */
 .split { display: flex; height: 100%; }
 .pv3 .split .list { flex: 1; min-width: 0; overflow: auto; }
-.pv3 .split .detail { width: 400px; flex: none; border-left: .5px solid var(--separator); overflow: auto; background: var(--group); }
+.pv3 .split .detail { width: var(--detail-w, 400px); max-width: max(280px, calc(100% - 360px)); flex: none; border-left: .5px solid var(--separator); overflow: auto; background: var(--group); }
 .pv3 .feed-head { position: sticky; top: 0; z-index: 3; background: var(--content); padding: 12px 22px 10px; border-bottom: .5px solid var(--separator); display: flex; flex-direction: column; gap: 9px; }
 .pv3 .row-flex { display: flex; align-items: center; gap: 8px; }
 .pv3 .search { display: flex; align-items: center; gap: 6px; background: var(--fill); border-radius: 7px; padding: 4px 9px; width: 300px; color: var(--label-3); font-size: 12px; box-shadow: inset 0 0 0 .5px var(--separator); }
@@ -157,7 +159,19 @@
 .pv3 .diff .l.del { background: var(--del-bg); }
 .pv3 .diff .l.del code::before { content: "−"; color: var(--red); margin-right: 4px; }
 .pv3 .diff .l.ctx code::before { content: " "; margin-right: 4px; }
-.pv3 .diff.split2 .rows { display: grid; grid-template-columns: 1fr 1fr; }
+/* Wrap (design-preview/files-delete-and-wrap.html, B): wrapped lines, or the whole diff scrolls sideways. */
+.pv3 .diff .body { overflow-x: auto; }
+.pv3 .diff.wrap .l { white-space: pre-wrap; }
+.pv3 .diff.wrap .l code { overflow-wrap: anywhere; text-overflow: clip; }
+.pv3 .diff.nowrap .inner { width: max-content; min-width: 100%; }
+.pv3 .diff.nowrap .l code { overflow: visible; }
+.pv3 .diff.split2 .inner { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.pv3 .diff.split2.nowrap .inner { grid-template-columns: auto auto; }
+.pv3 .diff.split2 .rows { display: contents; }
+.pv3 .diff.split2 .hk { grid-column: 1 / -1; }
+.wrap-btn { border: 0; font: inherit; font-size: 11.5px; padding: 3px 8px; border-radius: 6px; background: var(--fill); color: var(--label-2); display: inline-flex; gap: 4px; align-items: center; }
+.wrap-btn.on { background: color-mix(in srgb, var(--blue) 18%, transparent); color: var(--blue); }
+.wrap-btn svg { width: 13px; height: 13px; }
 .pv3 .diff.split2 .l { grid-template-columns: 30px 1fr; }
 .pv3 /* ---------- Releases ---------- */
 .rel-top { display: grid; grid-template-columns: 1.35fr 1fr; gap: 14px; align-items: start; }
@@ -243,14 +257,14 @@
 .pv3 .wstats { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
 .pv3 .ov-grid > div { min-width: 0; }
 @media (max-width: 1180px) { .pv3 .ov-grid { grid-template-columns: 1fr; } .pv3 .rel-top { grid-template-columns: 1fr; } }
-@media (max-width: 1100px) { .pv3 .split .detail { width: 340px; } }
+@media (max-width: 1100px) { .pv3 .split .detail { width: var(--detail-w, 340px); } }
 /* Activity header: scrolls away, wraps on narrow windows; day headers stick to the top. */
 .pv3 .feed-head { position: static; }
 .pv3 .feed-head .row-flex { flex-wrap: wrap; }
 .pv3 .feed-head .search { flex: 1 1 200px; width: auto; min-width: 160px; }
 .pv3 .day { top: 0; }
 .pv3 .split .list { min-width: 0; }
-@media (max-width: 1180px) { .pv3 .weeks { display: none; } .pv3 .split .detail { width: 320px; } }
+@media (max-width: 1180px) { .pv3 .weeks { display: none; } .pv3 .split .detail { width: var(--detail-w, 320px); } }
 
 .pv3 .pipeline { grid-template-columns: repeat(3, 1fr); }
 
@@ -261,3 +275,34 @@
 .pv3 .wc-bar > .muted { min-width: 0; flex: 1 1 200px; }
 .pv3 .wc-bar .acts { flex-wrap: wrap; }
 @media (max-width: 1280px) { .pv3 .ftable .opt { display: none; } }
+/* Working-copy bar: each action shows its product-menu icon. */
+.pv3 .wc-bar .acts .btn { display: inline-flex; align-items: center; gap: 5px; }
+.pv3 .wc-bar .acts .btn svg { width: 13px; height: 13px; flex: none; }
+
+/* Changes view: tick changes to commit or revert (design-preview/selective-commit.html). */
+.pv3 .ftable .ck { width: 14px; height: 14px; margin: 0 6px 0 0; accent-color: var(--blue); flex: none; vertical-align: -2px; }
+.pv3 .ftable tr.grp td { background: var(--group); font-weight: 600; font-size: 12px; }
+.pv3 .ftable tr.fold td { font-weight: 500; }
+.pv3 .ftable tr.grp:hover td, .pv3 .ftable tr.fold:hover td { background: var(--group); }
+.pv3 .ftable .name-in { display: inline-flex; align-items: center; gap: 6px; }
+.pv3 .ftable .name-in small { font-weight: 400; margin-left: 4px; }
+.pv3 .ftable td.name .off { color: var(--label-3); }
+.pv3 .wc-bar.selbar { background: color-mix(in srgb, var(--blue) 9%, var(--group)); }
+.pv3 .wc-bar.selbar .acts .btn { display: inline-flex; align-items: center; gap: 5px; }
+.pv3 .wc-bar.selbar .acts .btn svg { width: 13px; height: 13px; flex: none; }
+.pv3 .files-list.chosen { margin: 10px 0; max-height: 200px; overflow: auto; border-radius: 8px; box-shadow: var(--card-ring); }
+.pv3 .files-list.chosen .gh { padding: 5px 10px; background: var(--group); font-size: 11.5px; font-weight: 600; color: var(--label-2); }
+.pv3 .files-list.chosen .f .ln { margin-left: auto; font-family: -apple-system, system-ui; }
+/* Commit message: label + Recent menu, a calm field, a hint row. */
+.pv3 .msg { margin-top: 4px; }
+.pv3 .msg-head { display: flex; align-items: center; margin-bottom: 5px; }
+.pv3 .msg-head label { font-size: 12px; font-weight: 600; }
+.pv3 .popbtn { display: inline-flex; align-items: center; gap: 5px; border: 0; font: inherit; font-size: 12px; padding: 2px 6px 2px 8px; border-radius: 6px; background: transparent; color: var(--label-2); }
+.pv3 .popbtn:hover, .pv3 .popbtn.open { background: var(--fill); color: var(--label); }
+.pv3 .popbtn svg { width: 13px; height: 13px; }
+.pv3 .popbtn .chev { width: 9px; height: 9px; opacity: .7; }
+.pv3 .msg-field { width: 100%; display: block; font: 13px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; padding: 8px 10px; border-radius: 8px; border: 0; background: var(--fill); box-shadow: inset 0 0 0 .5px var(--separator); color: var(--label); resize: none; outline: none; transition: box-shadow .15s; }
+.pv3 .msg-field::placeholder { color: var(--label-3); }
+.pv3 .msg-field:focus { background: var(--content); box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 35%, transparent), inset 0 0 0 1px var(--blue); }
+.pv3 .msg-foot { display: flex; justify-content: space-between; margin-top: 5px; font-size: 11px; color: var(--label-3); }
+.pv3 .msg-foot .long { color: var(--orange); }

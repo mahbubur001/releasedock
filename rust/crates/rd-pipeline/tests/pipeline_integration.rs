@@ -9,7 +9,7 @@
 mod common;
 
 use common::{CommitFault, Harness, StubGit, TempDir, fixtures, product};
-use rd_model::{ProductType, ReleaseMode, SwiftDate, ValidationCheckId, ValidationStatus};
+use rd_model::{ProductType, ReleaseMode, SvnItemStatus, SwiftDate, ValidationCheckId, ValidationStatus};
 use rd_pipeline::working_copy::local_changes;
 use rd_pipeline::{ReleaseError, ReleasePipelineService};
 use rd_records::{
@@ -579,6 +579,496 @@ async fn commit_to_trunk_is_refused_while_a_release_is_staged() {
     let error = h
         .pipeline
         .commit_to_trunk(product.id, &["trunk/readme.txt".into()], "WIP")
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("staged"), "{error}");
+}
+
+/// Puts `assets/<name>` on the server, the way an earlier release would have.
+fn server_asset(h: &Harness, name: &str) {
+    let file = h.work.write(&format!("server-assets/{name}"), "PNG");
+    let url = h.repo.url();
+    h.repo
+        .run(&[
+            "import",
+            file.to_str().unwrap(),
+            &format!("{url}/sample-plugin/assets/{name}"),
+            "-m",
+            "Add asset",
+        ])
+        .unwrap();
+}
+
+#[tokio::test]
+async fn delete_asset_removes_one_asset_and_commits_only_it() {
+    let h = harness!();
+    let product = h.plugin();
+    server_asset(&h, "screenshot-1.png");
+    server_asset(&h, "banner-772x250.png");
+    h.pipeline.update_working_copy(product.id).await.unwrap();
+    let wc = product.working_copy_dir();
+    fs::write(
+        wc.join("trunk/readme.txt"),
+        fs::read_to_string(wc.join("trunk/readme.txt")).unwrap() + "\nlocal note\n",
+    )
+    .unwrap();
+
+    let revision = h
+        .pipeline
+        .delete_asset(
+            product.id,
+            "assets/screenshot-1.png",
+            "Remove screenshot-1.png from assets",
+        )
+        .await
+        .unwrap();
+
+    let url = h.repo.url();
+    let listing = h.repo.run(&["ls", &format!("{url}/sample-plugin/assets")]).unwrap();
+    assert!(!listing.contains("screenshot-1.png"), "{listing}");
+    assert!(listing.contains("banner-772x250.png"), "{listing}");
+    assert!(!wc.join("assets/screenshot-1.png").exists());
+    let state = h.pipeline.working_copy_state(product.id).await.unwrap();
+    let left: Vec<&str> = state.changes.iter().map(|c| c.path.as_str()).collect();
+    assert_eq!(left, ["trunk/readme.txt"], "only the asset is committed");
+    let info = h
+        .repo
+        .run(&[
+            "info",
+            "--show-item",
+            "last-changed-revision",
+            &format!("{url}/sample-plugin/assets"),
+        ])
+        .unwrap();
+    assert_eq!(info.trim(), revision.to_string());
+}
+
+#[tokio::test]
+async fn delete_asset_only_takes_unchanged_files_in_assets() {
+    let h = harness!();
+    let product = h.plugin();
+    server_asset(&h, "screenshot-1.png");
+    server_asset(&h, "screenshot-2.png");
+    h.pipeline.update_working_copy(product.id).await.unwrap();
+    let wc = product.working_copy_dir();
+    fs::write(wc.join("assets/screenshot-2.png"), "PNG, edited").unwrap();
+    fs::write(wc.join("assets/new.png"), "PNG").unwrap();
+    for (path, expected) in [
+        ("trunk/readme.txt", "not inside assets/"),
+        ("tags/1.0.0/readme.txt", "not inside assets/"),
+        ("assets/../trunk/readme.txt", "not a valid path"),
+        ("assets", "not inside assets/"),
+        ("assets/missing.png", "isn't in the working copy"),
+        ("assets/screenshot-2.png", "has local changes"),
+        ("assets/new.png", "isn't in SVN"),
+    ] {
+        let error = h.pipeline.delete_asset(product.id, path, "Remove").await.unwrap_err();
+        assert!(error.to_string().contains(expected), "{path}: {error}");
+    }
+    assert!(
+        h.pipeline
+            .delete_asset(product.id, "assets/screenshot-1.png", "  ")
+            .await
+            .is_err()
+    );
+    assert_eq!(h.svn.commit_count(), 0);
+    let state = h.pipeline.working_copy_state(product.id).await.unwrap();
+    let mut left: Vec<&str> = state.changes.iter().map(|c| c.path.as_str()).collect();
+    left.sort_unstable();
+    assert_eq!(
+        left,
+        ["assets/new.png", "assets/screenshot-2.png"],
+        "nothing was scheduled"
+    );
+}
+
+#[tokio::test]
+async fn delete_asset_puts_the_file_back_when_the_commit_fails() {
+    let h = harness!();
+    let product = h.plugin();
+    server_asset(&h, "screenshot-1.png");
+    h.pipeline.update_working_copy(product.id).await.unwrap();
+    h.svn.set_commit_fault(CommitFault::NetworkFailureBeforeCommit);
+    assert!(
+        h.pipeline
+            .delete_asset(product.id, "assets/screenshot-1.png", "Remove")
+            .await
+            .is_err()
+    );
+    let wc = product.working_copy_dir();
+    assert!(wc.join("assets/screenshot-1.png").exists());
+    let state = h.pipeline.working_copy_state(product.id).await.unwrap();
+    assert!(state.changes.is_empty(), "{:?}", state.changes);
+}
+
+#[tokio::test]
+async fn delete_asset_is_refused_while_a_release_is_staged() {
+    let h = harness!();
+    let product = h.plugin();
+    let record = h.create(&product, h.zip("1.1.0"));
+    h.pipeline.prepare(record.id).await.unwrap();
+    let error = h
+        .pipeline
+        .delete_asset(product.id, "assets/screenshot-1.png", "Remove")
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("staged"), "{error}");
+}
+
+#[tokio::test]
+async fn trashable_file_is_only_a_file_not_in_svn() {
+    let h = harness!();
+    let product = h.plugin();
+    h.pipeline.update_working_copy(product.id).await.unwrap();
+    let wc = product.working_copy_dir();
+    fs::write(wc.join("trunk/.DS_Store"), "junk").unwrap();
+    fs::write(wc.join("trunk/notes.txt"), "draft").unwrap();
+
+    for path in ["trunk/.DS_Store", "trunk/notes.txt"] {
+        let file = h.pipeline.trashable_file(product.id, path).await.unwrap();
+        assert_eq!(file, wc.join(path));
+    }
+    for (path, expected) in [
+        ("trunk/readme.txt", "is in SVN"),
+        ("trunk/missing.txt", "isn't in the working copy"),
+        ("trunk/../../outside.txt", "not a valid path"),
+    ] {
+        let error = h.pipeline.trashable_file(product.id, path).await.unwrap_err();
+        assert!(error.to_string().contains(expected), "{path}: {error}");
+    }
+}
+
+#[tokio::test]
+async fn trashable_file_is_refused_while_a_release_is_staged() {
+    let h = harness!();
+    let product = h.plugin();
+    let record = h.create(&product, h.zip("1.1.0"));
+    h.pipeline.prepare(record.id).await.unwrap();
+    let error = h
+        .pipeline
+        .trashable_file(product.id, "trunk/.DS_Store")
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("staged"), "{error}");
+}
+
+fn status_of(state: &rd_records::WorkingCopyState, path: &str) -> Option<SvnItemStatus> {
+    state.changes.iter().find(|c| c.path == path).map(|c| c.status)
+}
+
+fn last_changed(h: &Harness, area: &str) -> String {
+    let url = h.repo.url();
+    h.repo
+        .run(&[
+            "info",
+            "--show-item",
+            "last-changed-revision",
+            &format!("{url}/sample-plugin/{area}"),
+        ])
+        .unwrap()
+        .trim()
+        .to_owned()
+}
+
+#[tokio::test]
+async fn commit_changes_commits_chosen_trunk_and_assets_files_in_one_revision() {
+    let h = harness!();
+    let product = h.plugin();
+    server_asset(&h, "screenshot-1.png");
+    h.pipeline.update_working_copy(product.id).await.unwrap();
+    let wc = product.working_copy_dir();
+    fs::write(wc.join("trunk/includes/class-sample.php"), "<?php // wip\n").unwrap();
+    fs::write(wc.join("assets/screenshot-1.png"), "PNG, new").unwrap();
+    fs::write(wc.join("assets/banner-772x250.png"), "PNG").unwrap();
+    fs::write(
+        wc.join("trunk/readme.txt"),
+        fs::read_to_string(wc.join("trunk/readme.txt")).unwrap() + "\nlocal note\n",
+    )
+    .unwrap();
+
+    let revision = h
+        .pipeline
+        .commit_changes(
+            product.id,
+            &[
+                "trunk/includes/class-sample.php".into(),
+                "assets/screenshot-1.png".into(),
+                "assets/banner-772x250.png".into(),
+            ],
+            "Work in progress",
+        )
+        .await
+        .unwrap();
+
+    let url = h.repo.url();
+    let assets = h.repo.run(&["ls", &format!("{url}/sample-plugin/assets")]).unwrap();
+    assert!(assets.contains("banner-772x250.png"), "{assets}");
+    let sample = h
+        .repo
+        .run(&["cat", &format!("{url}/sample-plugin/trunk/includes/class-sample.php")])
+        .unwrap();
+    assert!(sample.contains("// wip"));
+    let state = h.pipeline.working_copy_state(product.id).await.unwrap();
+    let left: Vec<&str> = state.changes.iter().map(|c| c.path.as_str()).collect();
+    assert_eq!(left, ["trunk/readme.txt"], "only the chosen files are committed");
+    assert_eq!(last_changed(&h, "trunk"), revision.to_string());
+    assert_eq!(last_changed(&h, "assets"), revision.to_string());
+}
+
+#[tokio::test]
+async fn commit_changes_takes_a_new_folder_as_one_item() {
+    let h = harness!();
+    let product = h.plugin();
+    h.pipeline.update_working_copy(product.id).await.unwrap();
+    let wc = product.working_copy_dir();
+    fs::create_dir_all(wc.join("trunk/blocks/ticker")).unwrap();
+    fs::write(wc.join("trunk/blocks/ticker/block.json"), "{}").unwrap();
+    fs::write(wc.join("trunk/blocks/ticker/render.php"), "<?php\n").unwrap();
+
+    let error = h
+        .pipeline
+        .commit_changes(product.id, &["trunk/blocks/ticker/render.php".into()], "WIP")
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("select the folder"), "{error}");
+
+    h.pipeline
+        .commit_changes(product.id, &["trunk/blocks".into()], "Add the ticker block")
+        .await
+        .unwrap();
+    let url = h.repo.url();
+    let listing = h
+        .repo
+        .run(&["ls", &format!("{url}/sample-plugin/trunk/blocks/ticker")])
+        .unwrap();
+    assert!(
+        listing.contains("block.json") && listing.contains("render.php"),
+        "{listing}"
+    );
+}
+
+#[tokio::test]
+async fn commit_changes_only_takes_committable_changes_in_trunk_or_assets() {
+    let h = harness!();
+    let product = h.plugin();
+    h.pipeline.update_working_copy(product.id).await.unwrap();
+    let wc = product.working_copy_dir();
+    fs::write(wc.join("trunk/.DS_Store"), "junk").unwrap();
+    fs::write(wc.join("tags/1.0.0/readme.txt"), "edited").unwrap();
+    for (path, expected) in [
+        ("tags/1.0.0/readme.txt", "Released versions don't change"),
+        ("trunk", "not inside trunk/ or assets/"),
+        ("../outside.txt", "not a valid path"),
+        ("trunk/.DS_Store", "ignored by SVN"),
+        ("trunk/readme.txt", "has no local changes"),
+    ] {
+        let error = h
+            .pipeline
+            .commit_changes(product.id, &[path.to_owned()], "WIP")
+            .await
+            .unwrap_err();
+        assert!(error.to_string().contains(expected), "{path}: {error}");
+    }
+    assert!(h.pipeline.commit_changes(product.id, &[], "WIP").await.is_err());
+    assert_eq!(h.svn.commit_count(), 0);
+}
+
+#[tokio::test]
+async fn commit_changes_checks_the_stable_tag_sites_will_see() {
+    let h = harness!();
+    let product = h.plugin();
+    h.pipeline.update_working_copy(product.id).await.unwrap();
+    let wc = product.working_copy_dir();
+    let readme = fs::read_to_string(wc.join("trunk/readme.txt")).unwrap();
+    // The server's trunk readme says trunk; the local copy (not chosen) says 1.0.0.
+    fs::write(
+        wc.join("trunk/readme.txt"),
+        readme.replace("Stable tag: 1.0.0", "Stable tag: Trunk"),
+    )
+    .unwrap();
+    h.repo
+        .run(&[
+            "commit",
+            "-m",
+            "Stable tag trunk",
+            wc.join("trunk/readme.txt").to_str().unwrap(),
+        ])
+        .unwrap();
+    fs::write(wc.join("trunk/readme.txt"), &readme).unwrap();
+    fs::write(wc.join("trunk/includes/class-sample.php"), "<?php // wip\n").unwrap();
+    let error = h
+        .pipeline
+        .commit_changes(product.id, &["trunk/includes/class-sample.php".into()], "WIP")
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("Stable tag is trunk"), "{error}");
+    assert_eq!(h.svn.commit_count(), 0);
+}
+
+#[tokio::test]
+async fn commit_changes_refuses_a_readme_that_moves_the_stable_tag() {
+    let h = harness!();
+    let product = h.plugin();
+    h.pipeline.update_working_copy(product.id).await.unwrap();
+    let wc = product.working_copy_dir();
+    let readme = fs::read_to_string(wc.join("trunk/readme.txt")).unwrap();
+    fs::write(
+        wc.join("trunk/readme.txt"),
+        readme.replace("Stable tag: 1.0.0", "Stable tag: 0.9.0"),
+    )
+    .unwrap();
+    let error = h
+        .pipeline
+        .commit_changes(product.id, &["trunk/readme.txt".into()], "Readme")
+        .await
+        .unwrap_err();
+    assert!(
+        error.to_string().contains("changes the Stable tag from 1.0.0 to 0.9.0"),
+        "{error}"
+    );
+    assert_eq!(h.svn.commit_count(), 0);
+
+    // The same tag in another case, or other readme edits, are fine.
+    fs::write(
+        wc.join("trunk/readme.txt"),
+        readme.replace("Stable tag: 1.0.0", "stable tag: 1.0.0") + "\nMore text.\n",
+    )
+    .unwrap();
+    h.pipeline
+        .commit_changes(product.id, &["trunk/readme.txt".into()], "Readme")
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn commit_changes_allows_assets_only_while_the_stable_tag_is_trunk() {
+    let h = harness!();
+    let product = h.plugin();
+    server_asset(&h, "icon-128x128.png");
+    h.pipeline.update_working_copy(product.id).await.unwrap();
+    let wc = product.working_copy_dir();
+    let readme = fs::read_to_string(wc.join("trunk/readme.txt")).unwrap();
+    fs::write(
+        wc.join("trunk/readme.txt"),
+        readme.replace("Stable tag: 1.0.0", "Stable tag: trunk"),
+    )
+    .unwrap();
+    fs::write(wc.join("trunk/includes/class-sample.php"), "<?php // wip\n").unwrap();
+    fs::write(wc.join("assets/icon-128x128.png"), "PNG, new").unwrap();
+
+    let error = h
+        .pipeline
+        .commit_changes(product.id, &["trunk/includes/class-sample.php".into()], "WIP")
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("Stable tag is trunk"), "{error}");
+    h.pipeline
+        .commit_changes(product.id, &["assets/icon-128x128.png".into()], "New icon")
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn commit_changes_leaves_nothing_scheduled_when_the_commit_fails() {
+    let h = harness!();
+    let product = h.plugin();
+    h.pipeline.update_working_copy(product.id).await.unwrap();
+    let wc = product.working_copy_dir();
+    fs::write(wc.join("trunk/new.php"), "<?php // new\n").unwrap();
+    fs::remove_file(wc.join("trunk/includes/class-sample.php")).unwrap();
+    h.svn.set_commit_fault(CommitFault::NetworkFailureBeforeCommit);
+    assert!(
+        h.pipeline
+            .commit_changes(
+                product.id,
+                &["trunk/new.php".into(), "trunk/includes/class-sample.php".into()],
+                "WIP",
+            )
+            .await
+            .is_err()
+    );
+    let state = h.pipeline.working_copy_state(product.id).await.unwrap();
+    assert_eq!(status_of(&state, "trunk/new.php"), Some(SvnItemStatus::Unversioned));
+    assert_eq!(
+        status_of(&state, "trunk/includes/class-sample.php"),
+        Some(SvnItemStatus::Missing)
+    );
+}
+
+#[tokio::test]
+async fn commit_changes_is_refused_while_a_release_is_staged() {
+    let h = harness!();
+    let product = h.plugin();
+    let record = h.create(&product, h.zip("1.1.0"));
+    h.pipeline.prepare(record.id).await.unwrap();
+    let error = h
+        .pipeline
+        .commit_changes(product.id, &["assets/x.png".into()], "WIP")
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("staged"), "{error}");
+}
+
+#[tokio::test]
+async fn revert_files_backs_up_and_reverts_only_the_chosen_changes() {
+    let h = harness!();
+    let product = h.plugin();
+    h.pipeline.update_working_copy(product.id).await.unwrap();
+    let wc = product.working_copy_dir();
+    let original = fs::read_to_string(wc.join("trunk/includes/class-sample.php")).unwrap();
+    fs::write(wc.join("trunk/includes/class-sample.php"), "<?php // wip\n").unwrap();
+    fs::write(wc.join("trunk/new.php"), "<?php // new\n").unwrap();
+    fs::write(
+        wc.join("trunk/readme.txt"),
+        fs::read_to_string(wc.join("trunk/readme.txt")).unwrap() + "\nlocal note\n",
+    )
+    .unwrap();
+
+    let backup = h
+        .pipeline
+        .revert_files(
+            product.id,
+            &["trunk/includes/class-sample.php".into(), "trunk/new.php".into()],
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(
+        fs::read_to_string(wc.join("trunk/includes/class-sample.php")).unwrap(),
+        original
+    );
+    assert!(!wc.join("trunk/new.php").exists());
+    let state = h.pipeline.working_copy_state(product.id).await.unwrap();
+    let left: Vec<&str> = state.changes.iter().map(|c| c.path.as_str()).collect();
+    assert_eq!(left, ["trunk/readme.txt"]);
+    let files = backup.with_extension("files");
+    assert_eq!(
+        fs::read_to_string(files.join("trunk/includes/class-sample.php")).unwrap(),
+        "<?php // wip\n"
+    );
+    assert!(files.join("trunk/new.php").exists());
+    assert!(
+        !files.join("trunk/readme.txt").exists(),
+        "only the chosen files are backed up"
+    );
+}
+
+#[tokio::test]
+async fn revert_files_refuses_unchanged_paths_and_staged_releases() {
+    let h = harness!();
+    let product = h.plugin();
+    h.pipeline.update_working_copy(product.id).await.unwrap();
+    let error = h
+        .pipeline
+        .revert_files(product.id, &["trunk/readme.txt".into()])
+        .await
+        .unwrap_err();
+    assert!(error.to_string().contains("has no local changes"), "{error}");
+    let record = h.create(&product, h.zip("1.1.0"));
+    h.pipeline.prepare(record.id).await.unwrap();
+    let error = h
+        .pipeline
+        .revert_files(product.id, &["trunk/readme.txt".into()])
         .await
         .unwrap_err();
     assert!(error.to_string().contains("staged"), "{error}");

@@ -106,7 +106,7 @@ export function ProductOverview({ product, releases, status, onCheckServer, chec
   const totalRatings = ratings.reduce((a, b) => a + b, 0);
 
   return (
-    <div className="pv3"><div className="pad">
+    <div className="pv3"><div className="pad overview">
       <div className="card hero-card">
         {banner && <div className="hero-banner" style={{ backgroundImage: `url(${banner})` }} />}
         <div className="hero">

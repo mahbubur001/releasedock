@@ -390,6 +390,69 @@ pub async fn commit_to_trunk(
     Ok(pipeline.commit_to_trunk(id, &paths, &message).await?)
 }
 
+/// Commits the chosen changes in trunk/ and assets/ as one revision (see the pipeline's checks).
+#[tauri::command]
+pub async fn commit_changes(
+    state: State<'_, AppState>,
+    product_id: String,
+    paths: Vec<String>,
+    message: String,
+) -> Result<i64> {
+    let id = Id::parse(&product_id).ok_or("Invalid product id")?;
+    let pipeline = state.pipeline.clone().ok_or("Releases are unavailable.")?;
+    Ok(pipeline.commit_changes(id, &paths, &message).await?)
+}
+
+/// Backs up the chosen changes and reverts only them; returns the backup's path.
+#[tauri::command]
+pub async fn revert_files(state: State<'_, AppState>, product_id: String, paths: Vec<String>) -> Result<String> {
+    let id = Id::parse(&product_id).ok_or("Invalid product id")?;
+    let pipeline = state.pipeline.clone().ok_or("Releases are unavailable.")?;
+    Ok(pipeline.revert_files(id, &paths).await?.to_string_lossy().into_owned())
+}
+
+/// Deletes one unchanged file from `assets/` and commits just that (see the pipeline's checks).
+#[tauri::command]
+pub async fn delete_asset(
+    state: State<'_, AppState>,
+    product_id: String,
+    path: String,
+    message: String,
+) -> Result<i64> {
+    let id = Id::parse(&product_id).ok_or("Invalid product id")?;
+    let pipeline = state.pipeline.clone().ok_or("Releases are unavailable.")?;
+    Ok(pipeline.delete_asset(id, &path, &message).await?)
+}
+
+/// Moves one working-copy file that isn't in SVN to the Trash. Nothing changes on WordPress.org.
+#[tauri::command]
+pub async fn trash_file(state: State<'_, AppState>, product_id: String, path: String) -> Result<()> {
+    let id = Id::parse(&product_id).ok_or("Invalid product id")?;
+    let pipeline = state.pipeline.clone().ok_or("Releases are unavailable.")?;
+    let file = pipeline.trashable_file(id, &path).await?;
+    let trash = crate::product_menu::TRASH;
+    tauri::async_runtime::spawn_blocking(move || trash::delete(&file))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| format!("{path} couldn't be moved to the {trash}: {e}").into())
+}
+
+/// The product's local assets folder copy of `assets/<name>`, if it has one: the next release
+/// mirrors that folder, so a file deleted only on the server would come back.
+#[tauri::command]
+pub fn asset_folder_copy(state: State<'_, AppState>, product_id: String, path: String) -> Result<Option<String>> {
+    let product = product(&state, &product_id)?;
+    let Some(folder) = product.assets_path.as_deref() else {
+        return Ok(None);
+    };
+    let Some(relative) = path.strip_prefix("assets/") else {
+        return Ok(None);
+    };
+    let parts = rd_support::path_safety::validate_relative_path(relative).map_err(|_| "Invalid path.")?;
+    let copy = rd_support::path_safety::resolve(&parts, Path::new(folder)).map_err(|_| "Invalid path.")?;
+    Ok(copy.is_file().then(|| copy.to_string_lossy().into_owned()))
+}
+
 // MARK: Files
 
 #[derive(Clone, Debug, PartialEq, Serialize)]

@@ -4,6 +4,28 @@ All notable changes to ReleaseDock are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+Commit exactly the changes you choose, and tidy the working copy without leaving the app.
+
+### Added
+- **Choose what to commit**: in Files → Changes, every change has a checkbox, with three-state boxes for folders, for `trunk/` and `assets/`, and for everything. Tick some, then **Commit N Items…** or **Revert N Items…** in the bar that appears. One commit holds trunk and assets changes together; nothing is released. A new folder is committed with everything in it, and shows how many files that is. Space ticks the focused change and ⌘A ticks all.
+- **Commit sheet**: lists what goes in by folder, remembers recent messages (**Recent**), keeps your message and ticks after Cancel, a failed commit or a restart, and warns about new files you didn't tick and changes that stay local (they still block New Release). ⌘↩ commits.
+- **Revert N Items…**: backs up just the chosen changes, then reverts only them. Right-click a change for **Commit…** or **Revert…** of that one file.
+- **Delete from WordPress.org…** (right-click a file in `assets/`): removes an unused banner, icon or screenshot in one commit; if the product's assets folder has the same file, the sheet says to delete it there too.
+- **Move to Trash…** (right-click a file that isn't in SVN, such as `.DS_Store`): nothing changes on WordPress.org.
+- **Wrap** in diffs (Files, Activity, the commit review): long lines wrap, or scroll sideways when it's off; on by default and remembered.
+- The Files tab shows **↑** local changes and **↓** files new on WordPress.org.
+- Drag the divider between a list and its detail pane, and the edges of the Files and Releases column headers; sizes are remembered, double-click resets.
+
+### Changed
+- Commit to Trunk… became **Commit…**, which opens Files → Changes. The editor's commit follows the same rules.
+- New Release and the History detail are centred in wide windows; the product Overview is capped at 1100 pixels and shows the full WordPress.org banner instead of a cropped strip.
+- The working-copy buttons show icons, and the readme card warns when the Stable tag is `trunk` or missing.
+
+### Fixed
+- A commit is now also refused when the committed readme.txt points the Stable tag at another version (that changes what sites get), and the Stable tag is compared without regard to case.
+- When a commit fails, files it had scheduled for adding or deleting are put back as they were.
+- Ignored files are no longer offered for a commit that would refuse them.
+
 ## [0.7.4] - 2026-12-03
 
 The original Mac-only ReleaseDock app (the Swift app, last version 0.3.1) is retired.

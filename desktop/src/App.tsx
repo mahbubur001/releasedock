@@ -345,6 +345,19 @@ export default function App() {
   }
 
   const product = selection.kind === "product" ? products.find((p) => p.id === selection.id) : undefined;
+  // The Files tab's ↑ local and ↓ incoming counts. Incoming needs `svn status --show-updates`, so the server is
+  // only asked when the background check already says this working copy is behind, once per server revision.
+  const [incomingCounts, setIncomingCounts] = useState<Record<string, { key: string; count: number }>>({});
+  const behindKey = product && server[product.id]?.behind ? `${server[product.id].localRevision}:${server[product.id].serverRevision}` : undefined;
+  useEffect(() => {
+    if (!product || !behindKey || incomingCounts[product.id]?.key === behindKey) return;
+    const id = product.id;
+    productTabs.incoming(id).then((changes) => setIncomingCounts((old) => ({ ...old, [id]: { key: behindKey, count: changes.length } })), () => {});
+  }, [product?.id, behindKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const filesCounts = product ? {
+    out: releaseActive(product.id) ? 0 : localChanges[product.id] ?? 0,
+    in: behindKey && incomingCounts[product.id]?.key === behindKey ? incomingCounts[product.id].count : 0,
+  } : undefined;
   // On a product (or a release of one), the line says how fresh the WordPress.org check is, and asks for a
   // refresh when it's old or failed (research feature #2): decisions made on stale SVN state are risky.
   const freshFor = product?.id ?? (selection.kind === "newRelease" ? selection.productId : undefined);
@@ -369,7 +382,7 @@ export default function App() {
         }} />
       <section className="main">
         <Toolbar title={title} subtitle={fresh} stale={stale}>
-          {product && <ProductTabs tab={tab} onChange={setTab} />}
+          {product && <ProductTabs tab={tab} onChange={setTab} filesCounts={filesCounts} />}
           <span className="spacer" data-tauri-drag-region />
           <UpdateToolbarButton status={updateStatus} />
           <div className="tb-group">

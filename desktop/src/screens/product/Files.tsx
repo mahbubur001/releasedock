@@ -1,19 +1,22 @@
 // The product's Files tab (design-preview/product-screen-v3.html): the working copy as a tree or as its changes, with
 // filters, what's new on the server, a diff or image compare for the selected file, readme and asset checks, and the
 // working-copy actions. Actions run through `useWorkingCopy`, so confirmations, backups and conflicts work as before.
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { ago } from "../format";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { api, errorText, IncomingChange, needsCredentials, Product, productTabs, screenApi, svnKind, TreeEntry, ValidationResult } from "../../api";
 import { useWorkingCopy } from "../ProductTabs";
 import { WaitingRows } from "../../components/OperationCard";
-import { ContextMenu, ContextMenuRequest } from "../../components/ContextMenu";
+import { ContextMenu, ContextMenuRequest, MenuSpec } from "../../components/ContextMenu";
+import { MenuIcon } from "../../components/menuIcons";
 import { ReviewSheet } from "./EditReview";
 import { BlameView } from "./BlameView";
 
 // The editor (CodeMirror and its languages) loads when a file is first opened for editing.
 const FileEditor = lazy(() => import("./FileEditor"));
-import { DiffView, parseDiff } from "./DiffView";
+import { DiffView, parseDiff, WrapToggle } from "./DiffView";
 import { Blank, Ic, Skel, useAsync } from "./shared";
+import { PaneSplitter, useColumnWidths } from "../../components/Resize";
 
 type Scope = "changes" | "all";
 type Chip = "" | "changed" | "unversioned" | "conflicted" | "missing" | "server";
@@ -22,7 +25,36 @@ const LETTER: Record<string, string> = { modified: "M", added: "A", deleted: "D"
 const LABEL: Record<string, string> = { modified: "Modified", added: "Added", deleted: "Deleted", replaced: "Replaced", unversioned: "Unversioned", missing: "Missing", conflicted: "Conflict", obstructed: "Obstructed", ignored: "Ignored" };
 const IMAGE = /\.(png|jpe?g|gif|svg|webp)$/i;
 const IS_MAC = /Mac/.test(navigator.platform || navigator.userAgent);
+const TRASH = /Win/.test(navigator.platform || navigator.userAgent) ? "Recycle Bin" : "Trash";
 const CHANGED = ["modified", "added", "deleted", "replaced"];
+/** Where a work-in-progress commit may go (docs/research/SELECTIVE_COMMIT_RESEARCH.md §5.4). */
+const COMMIT_AREAS = ["trunk/", "assets/"];
+
+function readJson<T>(key: string, fallback: T): T {
+  try { const v = localStorage.getItem(key); return v ? (JSON.parse(v) as T) : fallback; } catch { return fallback; }
+}
+function writeJson(key: string, value: unknown) {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* not remembered, still works */ }
+}
+/** The commit message and ticked changes, kept per product across Cancel, failures and restarts. */
+interface CommitDraft { message: string; checked: string[] }
+const draftKey = (id: string) => `rd.commitDraft.${id}`;
+interface RecentMessage { text: string; at: number }
+const recentKey = (id: string) => `rd.recentMessages.${id}`;
+function rememberMessage(id: string, text: string) {
+  const old = readJson<RecentMessage[]>(recentKey(id), []);
+  writeJson(recentKey(id), [{ text, at: Date.now() }, ...old.filter((m) => m.text !== text)].slice(0, 10));
+}
+const items = (n: number) => `${n} ${n === 1 ? "Item" : "Items"}`;
+
+/** A checkbox for a group of changes: ticked, empty or mixed (some ticked). */
+function TriBox({ paths, checked, onToggle, label }: { paths: string[]; checked: Set<string>; onToggle: (paths: string[]) => void; label: string }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const n = paths.filter((p) => checked.has(p)).length;
+  useEffect(() => { if (ref.current) ref.current.indeterminate = n > 0 && n < paths.length; });
+  return <input ref={ref} type="checkbox" className="ck" aria-label={label} checked={paths.length > 0 && n === paths.length} disabled={paths.length === 0}
+    onClick={(e) => e.stopPropagation()} onChange={() => onToggle(paths)} />;
+}
 
 function kb(bytes?: number | null) {
   if (bytes == null) return "";
@@ -40,6 +72,7 @@ export function FilesTabV3({ product, onChanged, onEdit, onNewRelease, onReadmeU
   const [rowMenu, setRowMenu] = useState<ContextMenuRequest>();
   const [incoming, setIncoming] = useState<{ loading?: boolean; changes?: IncomingChange[]; error?: string }>();
   const [chip, setChip] = useState<Chip>("");
+  const cols = useColumnWidths("files", 6);
   // The product menu's "Show Incoming Changes…" lands here: ask the server and show what it would bring.
   const wc = useWorkingCopy(product, onChanged, onEdit, () => { checkServer(); setChip("server"); });
   /** `svn status --show-updates`, reported in the operation card (design-preview/menu-action-progress.html §3). */
@@ -69,9 +102,13 @@ export function FilesTabV3({ product, onChanged, onEdit, onNewRelease, onReadmeU
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set(["tags"]));
   // On first load, sub-folders start closed unless something inside them changed.
   const [opened, setOpened] = useState(false);
-  const [committing, setCommitting] = useState(false);
-  // What you typed survives Cancel, Back and a failed commit (research feature #9); a commit that lands clears it.
-  const [trunkDraft, setTrunkDraft] = useState<{ message: string; chosen?: string[] }>({ message: "" });
+  const [draft, setDraftState] = useState<CommitDraft>(() => readJson(draftKey(product.id), { message: "", checked: [] }));
+  const setDraft = (next: CommitDraft) => { setDraftState(next); writeJson(draftKey(product.id), next); };
+  /** The changes in the open Commit and Revert sheets. */
+  const [committing, setCommitting] = useState<string[]>();
+  const [reverting, setReverting] = useState<string[]>();
+  const [deleting, setDeleting] = useState<string>();
+  const [trashing, setTrashing] = useState<string>();
   const [editMessages, setEditMessages] = useState<Record<string, string>>({});
   useEffect(() => {
     if (opened || !tree.data) return;
@@ -143,6 +180,95 @@ export function FilesTabV3({ product, onChanged, onEdit, onNewRelease, onReadmeU
     wc.load(); onChanged();
   }
   const canEdit = (e?: TreeEntry) => !!e && !e.dir && !IMAGE.test(e.name);
+  /** Delete (assets/, committed at once) or Move to Trash (not in SVN) (design-preview/files-delete-and-wrap.html, A). */
+  const deleteItems = (e: TreeEntry): MenuSpec[] => {
+    const status = statusOf.get(e.path)?.status ?? e.status ?? undefined;
+    const onDisk = entries.some((x) => x.path === e.path);
+    if (onDisk && (status === "unversioned" || status === "ignored" || (!status && !e.revision))) {
+      return ["-", { text: `Move to ${TRASH}…`, icon: "remove", danger: true, run: () => setTrashing(e.path) }];
+    }
+    const asset = product.type === "plugin" && e.path.startsWith("assets/");
+    const off = product.type !== "plugin" || e.path.startsWith("tags/") ? "Released versions don't change."
+      : !asset ? "Remove it from your package: New Release removes it from trunk."
+      : !onDisk ? "It isn't in the working copy yet. Update first."
+      : status ? "Revert or commit its changes first."
+      : false;
+    return ["-", { text: asset ? "Delete from WordPress.org…" : "Delete…", icon: "remove", danger: true, off, run: () => setDeleting(e.path) }];
+  };
+  async function trash(path: string) {
+    setTrashing(undefined);
+    const startedAt = Date.now();
+    try {
+      await screenApi.trashFile(product.id, path);
+      wc.setOp({ state: "done", title: `${path.split("/").pop()} moved to the ${TRASH}`, detail: "Nothing changed on WordPress.org.", startedAt, endedAt: Date.now() });
+    } catch (e) {
+      wc.setOp({ state: "failed", title: `Couldn't move ${path} to the ${TRASH}`, detail: errorText(e), startedAt, endedAt: Date.now() });
+    }
+    wc.load(); onChanged();
+  }
+  // Changes view: tick changes, then Commit or Revert them (design-preview/selective-commit.html).
+  const stableTag = health.data?.readmeFacts.stableTag ?? undefined;
+  const shipsTrunk = !!health.data && (!stableTag || stableTag.toLowerCase() === "trunk");
+  /** Why a change can't be ticked for a commit, or false. The core checks the same and more. */
+  const whyNot = (path: string): string | false => {
+    const c = statusOf.get(path);
+    if (product.type !== "plugin") return "Theme changes are released as a new version.";
+    if (!c) return "New on WordPress.org: Update brings it.";
+    if (c.isConflict || c.isTreeConflict) return "It has a conflict: resolve it first.";
+    if (path.startsWith("tags/")) return "Released versions don't change.";
+    if (!COMMIT_AREAS.some((a) => path.startsWith(a))) return "Only trunk/ and assets/ changes can be committed here.";
+    if (c.status === "ignored") return "Ignored by SVN.";
+    if (c.status === "obstructed" || c.status === "incomplete") return "Clean Up the working copy first.";
+    if (path.startsWith("trunk/") && shipsTrunk) return "The Stable tag is trunk: committing would release it. Use New Release.";
+    return false;
+  };
+  const commitView = scope === "changes";
+  const committable = changes.map((c) => c.path.replace(/\\/g, "/")).filter((p) => !whyNot(p));
+  const checked = new Set(draft.checked.filter((p) => committable.includes(p)));
+  const toggleChecked = (paths: string[]) => {
+    const open = paths.filter((p) => !whyNot(p));
+    const all = open.length > 0 && open.every((p) => checked.has(p));
+    const next = new Set(checked);
+    open.forEach((p) => (all ? next.delete(p) : next.add(p)));
+    setDraft({ ...draft, checked: [...next] });
+  };
+  type Line = { kind: "group" | "folder"; key: string; label: string; paths: string[]; indent: number } | { kind: "row"; e: TreeEntry; label?: string; indent: number };
+  // In plain Changes (no chip or filter), changes are grouped by trunk/ and assets/, then by folder.
+  const grouped = commitView && !chip && !q;
+  const lines: Line[] = useMemo(() => {
+    if (!grouped) return rows.map((e) => ({ kind: "row" as const, e, indent: 0 }));
+    const out: Line[] = [];
+    let area: string | undefined, folder = "";
+    // trunk, assets, tags first, as in the All Files tree.
+    const rank = (path: string) => { const i = ["trunk/", "assets/", "tags/"].findIndex((a) => path.startsWith(a)); return i < 0 ? 3 : i; };
+    for (const e of [...rows].sort((a, b) => rank(a.path) - rank(b.path) || a.path.localeCompare(b.path))) {
+      const parts = e.path.split("/");
+      const a = parts.length > 1 ? parts[0] : "";
+      const f = parts.slice(1, -1).join("/");
+      if (a !== area) {
+        area = a; folder = "";
+        out.push({ kind: "group", key: `g:${a}`, label: a ? `${a}/` : "Working copy", paths: rows.filter((r) => (a ? r.path.startsWith(`${a}/`) : !r.path.includes("/"))).map((r) => r.path), indent: 0 });
+      }
+      if (f && f !== folder) {
+        out.push({ kind: "folder", key: `f:${a}/${f}`, label: `${f}/`, paths: rows.filter((r) => r.path.startsWith(`${a}/${f}/`) && r.path.split("/").length === parts.length).map((r) => r.path), indent: 1 });
+      }
+      folder = f;
+      out.push({ kind: "row", e, label: parts[parts.length - 1], indent: f ? 2 : a ? 1 : 0 });
+    }
+    return out;
+  }, [rows, grouped]);
+  // Space ticks the focused change and ⌘A ticks every change, in the Changes view.
+  useEffect(() => {
+    if (!commitView || editing || committing || reverting) return;
+    const onKey = (ev: KeyboardEvent) => {
+      const typing = ev.target instanceof HTMLElement && ev.target.closest("input, textarea, select, [contenteditable]");
+      if (typing) return;
+      if (ev.key === " " && current && !whyNot(current.path)) { ev.preventDefault(); toggleChecked([current.path]); }
+      if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "a") { ev.preventDefault(); setDraft({ ...draft, checked: committable }); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
   // ⌘E edits the selected file.
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
@@ -215,10 +341,25 @@ export function FilesTabV3({ product, onChanged, onEdit, onNewRelease, onReadmeU
         <div style={{ flex: 1, overflow: "auto" }}>
           {tree.error ? <div className="pad"><div className="card problem"><p className="selectable">{tree.error}</p></div></div>
             : (chip === "server" && incoming?.loading) || (tree.loading && !tree.data) ? <div style={{ padding: "8px 8px 0" }}><WaitingRows count={4} /></div> : (
-            <table className="table ftable">
-              <thead><tr><th>Name</th><th>Here</th><th>On server</th><th className="opt">Revision</th><th className="opt">Size</th><th /></tr></thead>
+            <table ref={cols.ref} className={`table ftable${cols.sized ? " sized" : ""}`} style={cols.tableStyle}>
+              <thead><tr>{["Name", "Here", "On server", "Revision", "Size"].map((h, i) => <th key={h} className={i > 2 ? "opt" : undefined} style={cols.width(i)}>
+                {i === 0 && commitView && <TriBox paths={rows.map((r) => r.path).filter((p) => !whyNot(p))} checked={checked} onToggle={toggleChecked} label="Select all changes" />}{h}{cols.grip(i)}</th>)}<th /></tr></thead>
               <tbody>
-                {rows.map((e) => {
+                {lines.map((line) => {
+                  if (line.kind !== "row") {
+                    const open = line.paths.filter((p) => !whyNot(p));
+                    return (
+                      <tr key={line.key} className={line.kind === "group" ? "grp" : "fold"}>
+                        <td colSpan={6} style={{ paddingLeft: 10 + line.indent * 18 }}>
+                          <span className="name-in"><TriBox paths={open} checked={checked} onToggle={toggleChecked} label={`Select ${line.label}`} />
+                            {line.kind === "folder" && <Ic name="folder" className="ficon folder" />}{line.label}
+                            {line.kind === "group" && <small className="muted">{line.paths.length} change{line.paths.length === 1 ? "" : "s"}</small>}</span>
+                        </td>
+                      </tr>
+                    );
+                  }
+                  const e = line.e;
+                  const why = commitView ? whyNot(e.path) : false;
                   const local = statusOf.get(e.path);
                   const remote = serverOf.get(e.path);
                   const status = local ? (local.isConflict || local.isTreeConflict ? "conflicted" : local.status) : e.status ?? undefined;
@@ -234,14 +375,22 @@ export function FilesTabV3({ product, onChanged, onEdit, onNewRelease, onReadmeU
                           "-",
                           { text: IS_MAC ? "Show in Finder" : "Show in Folder", icon: "folder", run: () => reveal(e.path) },
                           { text: "Copy Path", icon: "copy", run: () => { writeText(e.path).catch(() => {}); } },
+                          "-",
+                          { text: "Commit…", icon: "commit", off: whyNot(e.path), run: () => setCommitting([e.path]) },
+                          { text: "Revert…", icon: "revert", off: !statusOf.has(e.path) && "No local changes", run: () => setReverting([e.path]) },
+                          ...deleteItems(e),
                         ] });
                       }}
                       onClick={() => (e.dir && !flat ? toggle(e.path) : setSelected(e.path))}
                       onDoubleClick={() => { if (status === "conflicted") wc.resolve(); else if (!e.dir) reveal(e.path); }}>
-                      <td className="name" style={{ paddingLeft: 10 + (flat ? 0 : e.depth * 18) }}>
+                      <td className="name" style={{ paddingLeft: 10 + (flat ? line.indent * 18 : e.depth * 18) }} title={why || undefined}>
+                        {commitView && <input type="checkbox" className="ck" aria-label={`Select ${e.path}`} checked={checked.has(e.path)} disabled={!!why}
+                          onClick={(ev) => ev.stopPropagation()} onChange={() => toggleChecked([e.path])} />}
                         <span className="tw">{e.dir && !flat ? (collapsed.has(e.path) ? "▸" : "▾") : ""}</span>
                         <Ic name={e.dir ? "folder" : IMAGE.test(e.name) ? "image" : "file"} className={`ficon ${e.dir ? "folder" : ""}`} />
-                        <span style={status === "unversioned" ? { fontStyle: "italic" } : undefined}>{flat ? e.path : e.name}</span>
+                        <span className={why ? "off" : undefined} style={status === "unversioned" ? { fontStyle: "italic" } : undefined}>{line.label ?? (flat ? e.path : e.name)}</span>
+                        {commitView && e.dir && status === "unversioned" && (() => { const n = entries.filter((x) => !x.dir && x.path.startsWith(`${e.path}/`)).length; return <small className="muted">{n} file{n === 1 ? "" : "s"}, committed together</small>; })()}
+                        {commitView && status === "conflicted" && <button className="link" onClick={(ev) => { ev.stopPropagation(); wc.resolve(); }}>Resolve…</button>}
                         {e.dir && e.changesInside && <span className="cdot" title="Contains local changes" />}
                         {!flat && e.depth === 1 && e.path.startsWith("tags/") ? null : null}
                       </td>
@@ -261,20 +410,34 @@ export function FilesTabV3({ product, onChanged, onEdit, onNewRelease, onReadmeU
           )}
           {health.data && product.type === "plugin" && <Lint readme={health.data.readme} facts={health.data.readmeFacts} assets={health.data.assets} behind={health.data.majorsBehind} current={health.data.currentWordpress} />}
         </div>
+        {commitView && checked.size > 0 && !busy ? (
+        <div className="wc-bar selbar">
+          <b>{checked.size} of {committable.length} selected</b>
+          {checked.size < committable.length && <button className="link" onClick={() => setDraft({ ...draft, checked: committable })}>Select All</button>}
+          <button className="link" onClick={() => setDraft({ ...draft, checked: [] })}>Clear</button>
+          <span className="acts">
+            <button className="btn sm danger" onClick={() => setReverting([...checked])}><MenuIcon name="revert" />Revert {items(checked.size)}…</button>
+            <button className="btn sm blue" onClick={() => setCommitting([...checked])}><MenuIcon name="commit" />Commit {items(checked.size)}…</button>
+          </span>
+        </div>
+        ) : (
         <div className="wc-bar">
           <span className="muted ell">{product.workingCopyPath.replace(/^\/Users\/[^/]+/, "~")}{wc.state?.revision ? ` · r${wc.state.revision}` : ""} · {changes.length ? `${changes.length} local change${changes.length === 1 ? "" : "s"}` : "clean"}</span>
           <span className="acts">
             {busy ? <span className="muted" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span className="spinner" /> {busy}…</span> : <>
-              <button className="btn sm" title="svn update: bring the working copy to the latest WordPress.org revision. Local changes are kept; collisions become conflicts." onClick={wc.update}>Update</button>
-              <button className="btn sm" title="svn cleanup: release the lock an interrupted svn command left" onClick={wc.cleanUp}>Clean Up</button>
-              <button className="btn sm" title="svn cleanup --vacuum-pristines: removes stored copies of file versions nothing uses any more. Your files don't change." onClick={wc.vacuum}>Free Up Disk Space</button>
-              {product.type === "plugin" && <button className="btn sm" disabled={!changes.some((c) => c.path.startsWith("trunk/") && !c.isConflict)}
-                title="Commit work in progress to trunk without releasing it. Sites keep getting the Stable tag." onClick={() => setCommitting(true)}>Commit to Trunk…</button>}
-              <button className="btn sm danger" disabled={changes.length === 0} title={changes.length === 0 ? "There are no local changes" : "Discard local changes and match the server. Everything changed is backed up first."} onClick={wc.askRevert}>Revert All…</button>
+              <button className="btn sm" title="svn update: bring the working copy to the latest WordPress.org revision. Local changes are kept; collisions become conflicts." onClick={wc.update}><MenuIcon name="update" />Update</button>
+              <button className="btn sm" title="svn cleanup: release the lock an interrupted svn command left" onClick={wc.cleanUp}><MenuIcon name="cleanUp" />Clean Up</button>
+              <button className="btn sm" title="svn cleanup --vacuum-pristines: removes stored copies of file versions nothing uses any more. Your files don't change." onClick={wc.vacuum}><MenuIcon name="disk" />Free Up Disk Space</button>
+              {product.type === "plugin" && <button className="btn sm" disabled={committable.length === 0}
+                title={committable.length === 0 ? "No changes in trunk/ or assets/ can be committed" : "Tick the changes to commit in the Changes view. Nothing is released: sites keep getting the Stable tag."}
+                onClick={() => setScope("changes")}><MenuIcon name="commit" />Commit…</button>}
+              <button className="btn sm danger" disabled={changes.length === 0} title={changes.length === 0 ? "There are no local changes" : "Discard local changes and match the server. Everything changed is backed up first."} onClick={wc.askRevert}><MenuIcon name="revert" />Revert All…</button>
             </>}
           </span>
         </div>
+        )}
       </div>
+      <PaneSplitter id="files" />
       <div className="detail" style={{ padding: "16px 18px" }}>
         {current && !current.dir
           ? <FileDetail product={product} entry={current} status={statusOf.get(current.path)?.status} onReveal={() => reveal(current.path)} onEditFile={canEdit(current) ? () => setEditing(current.path) : undefined}
@@ -283,64 +446,198 @@ export function FilesTabV3({ product, onChanged, onEdit, onNewRelease, onReadmeU
       </div>
       {wc.sheets}
       {rowMenu && <ContextMenu key={`${rowMenu.x},${rowMenu.y}`} request={rowMenu} onClose={() => setRowMenu(undefined)} />}
+      {deleting && (
+        <DeleteAssetSheet product={product} path={deleting} onClose={() => setDeleting(undefined)} onEdit={onEdit}
+          onDone={(revision) => {
+            setDeleting(undefined); setSelected(undefined);
+            wc.setOp({ state: "done", title: `Deleted ${deleting} in r${revision}`, detail: "WordPress.org no longer has it in assets/. No new version was released.", startedAt: Date.now(), endedAt: Date.now() });
+            wc.load(); onChanged();
+          }} />
+      )}
+      {trashing && (
+        <div className="scrim" onClick={() => setTrashing(undefined)}>
+          <div className="card sheet" style={{ width: 460 }} onClick={(ev) => ev.stopPropagation()}>
+            <h3>Move {trashing.split("/").pop()} to the {TRASH}?</h3>
+            <p className="muted">It isn't in SVN, so nothing changes on WordPress.org. You can put it back from the {TRASH}.</p>
+            <div className="files-list" style={{ margin: "12px 0" }}><div className="f"><span className="st U"><i>U</i></span><span className="ell">{trashing}</span></div></div>
+            <div className="actions">
+              <button className="btn" onClick={() => setTrashing(undefined)}>Cancel</button>
+              <button className="btn danger" onClick={() => trash(trashing)}>Move to {TRASH}</button>
+            </div>
+          </div>
+        </div>
+      )}
       {committing && (
-        <CommitToTrunkSheet product={product} stable={health.data?.readmeFacts.stableTag ?? undefined}
-          files={changes.filter((c) => c.path.startsWith("trunk/") && !c.isConflict && !c.isTreeConflict).map((c) => ({ path: c.path, status: c.status }))}
-          onClose={() => setCommitting(false)} onEdit={onEdit} draft={trunkDraft} onDraft={setTrunkDraft}
-          onDone={() => { setCommitting(false); setTrunkDraft({ message: "" }); wc.load(); onChanged(); }} />
+        <CommitSheet product={product} stable={stableTag} paths={committing} statusOf={statusOf} message={draft.message} onMessage={(message) => setDraft({ ...draft, message })} onEdit={onEdit}
+          left={changes.length - committing.length}
+          forgotten={committable.filter((p) => !committing.includes(p) && statusOf.get(p)?.status === "unversioned" && p.startsWith("trunk/"))}
+          onClose={() => setCommitting(undefined)}
+          onDone={(revision, message) => {
+            const toTrunk = committing.filter((p) => p.startsWith("trunk/")).length, toAssets = committing.length - toTrunk;
+            rememberMessage(product.id, message);
+            setDraft({ message: "", checked: draft.checked.filter((p) => !committing.includes(p)) });
+            setCommitting(undefined);
+            const now = Date.now();
+            wc.setOp({ state: "done", title: `Committed r${revision}`, command: message, startedAt: now, endedAt: now,
+              detail: `${[toTrunk && `${toTrunk} to trunk`, toAssets && `${toAssets} to assets`].filter(Boolean).join(", ")}. Nothing was released${toTrunk ? `: sites keep getting ${stableTag ?? "the Stable tag"}` : ""}.`,
+              actions: toTrunk && onNewRelease ? <button className="btn sm" onClick={onNewRelease}>Release as New Version…</button> : undefined });
+            wc.load(); onChanged();
+          }} />
+      )}
+      {reverting && (
+        <RevertSheet product={product} paths={reverting} statusOf={statusOf} onClose={() => setReverting(undefined)}
+          onDone={(backup) => {
+            const n = reverting.length;
+            setDraft({ ...draft, checked: draft.checked.filter((p) => !reverting.includes(p)) });
+            setReverting(undefined);
+            const now = Date.now();
+            wc.setOp({ state: "done", title: `Reverted ${n} ${n === 1 ? "item" : "items"}`, detail: "The changes were backed up first.", startedAt: now, endedAt: now,
+              actions: <button className="btn sm" onClick={() => api.reveal(backup).catch(() => {})}>{IS_MAC ? "Show Backup in Finder" : "Show Backup"}</button> });
+            wc.load(); onChanged();
+          }} />
       )}
     </div></div>
   );
 }
 
-function CommitToTrunkSheet({ product, stable, files, onClose, onDone, onEdit, draft, onDraft }: {
-  product: Product; stable?: string; files: { path: string; status: string }[];
-  onClose: () => void; onDone: () => void; onEdit?: () => void;
-  /** The message and choice from last time the sheet was open (kept after Cancel). */
-  draft: { message: string; chosen?: string[] }; onDraft: (draft: { message: string; chosen?: string[] }) => void;
-}) {
-  const [chosen, setChosenState] = useState<Set<string>>(() => new Set(draft.chosen ? files.map((f) => f.path).filter((p) => draft.chosen!.includes(p)) : files.map((f) => f.path)));
-  const [message, setMessageState] = useState(draft.message);
-  const setMessage = (m: string) => { setMessageState(m); onDraft({ message: m, chosen: [...chosen] }); };
-  const setChosen = (update: (c: Set<string>) => Set<string>) => setChosenState((c) => { const n = update(c); onDraft({ message, chosen: [...n] }); return n; });
+/** Deletes one assets/ file on WordPress.org in a single commit (design-preview/files-delete-and-wrap.html, A). */
+function DeleteAssetSheet({ product, path, onClose, onDone, onEdit }: { product: Product; path: string; onClose: () => void; onDone: (revision: number) => void; onEdit?: () => void }) {
+  const name = path.split("/").pop() ?? path;
+  const [message, setMessage] = useState(`Remove ${name} from assets`);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<{ text: string; credentials: boolean }>();
-  const [done, setDone] = useState<number>();
-  const toggle = (path: string) => setChosen((c) => { const n = new Set(c); if (n.has(path)) n.delete(path); else n.add(path); return n; });
-  const commit = async () => {
+  const copy = useAsync(() => screenApi.assetFolderCopy(product.id, path), `${product.id}:${path}`);
+  async function remove() {
     setWorking(true); setError(undefined);
-    try { setDone(await screenApi.commitToTrunk(product.id, [...chosen], message)); }
-    catch (e) { setError({ text: errorText(e), credentials: needsCredentials(e) }); }
-    finally { setWorking(false); }
-  };
-  if (done != null) {
-    return (
-      <div className="scrim" onClick={onDone}><div className="card sheet" onClick={(e) => e.stopPropagation()}>
-        <h3>Committed r{done} to trunk</h3>
-        <p className="muted">Nothing was released: sites keep getting {stable ?? "the Stable tag"}.</p>
-        <div className="actions"><button className="btn blue" onClick={onDone}>Done</button></div>
-      </div></div>
-    );
+    try { onDone(await screenApi.deleteAsset(product.id, path, message)); }
+    catch (e) { setError({ text: errorText(e), credentials: needsCredentials(e) }); setWorking(false); }
   }
+  const folder = copy.data?.slice(0, -name.length - 1).replace(/^\/Users\/[^/]+/, "~");
   return (
     <div className="scrim" onClick={() => !working && onClose()}>
-      <div className="card sheet" style={{ width: 560 }} onClick={(e) => e.stopPropagation()}>
-        <h3>Commit to trunk without releasing</h3>
-        <p className="muted">The chosen files go to trunk on WordPress.org. Sites keep getting {stable ? `the Stable tag ${stable}` : "the Stable tag"} until you release a new version.</p>
-        <div className="files-list" style={{ margin: "12px 0", maxHeight: 220, overflow: "auto" }}>
-          {files.map((f) => (
-            <label key={f.path} className="f" style={{ cursor: "default" }}>
-              <input type="checkbox" checked={chosen.has(f.path)} onChange={() => toggle(f.path)} />
-              <span className={`st ${LETTER[f.status] === "U" ? "U" : LETTER[f.status] ?? "M"}`}><i>{LETTER[f.status] ?? "M"}</i></span>
-              <span className="ell">{f.path}</span><span className="ln muted">{LABEL[f.status] ?? f.status}</span>
-            </label>
-          ))}
-        </div>
-        <textarea className="field" rows={3} style={{ width: "100%", resize: "vertical" }} placeholder="Commit message, e.g. Work in progress: booking holds" value={message} onChange={(e) => setMessage(e.target.value)} />
+      <div className="card sheet" style={{ width: 480 }} onClick={(e) => e.stopPropagation()}>
+        <h3>Delete {name} from WordPress.org?</h3>
+        <p className="muted">ReleaseDock removes it from <b>assets/</b> and commits only this file, right away. Nothing else in the working copy is committed, and no new version is released.</p>
+        <div className="files-list" style={{ margin: "12px 0" }}><div className="f"><span className="st D"><i>D</i></span><span className="ell">{path}</span></div></div>
+        <input className="field" style={{ width: "100%" }} value={message} onChange={(e) => setMessage(e.target.value)} aria-label="Commit message" />
+        {folder && <div className="banner orange" style={{ marginTop: 10 }}><Ic name="warn" /><span><b>{name}</b> is also in your assets folder <span className="mono">{folder}</span>. Delete it there too, or the next release puts it back.</span></div>}
         {error && <p className="selectable" style={{ color: "var(--red)", marginTop: 8 }}>{error.text}{error.credentials && onEdit && <> <button className="link" onClick={onEdit}>Save the SVN password…</button></>}</p>}
         <div className="actions">
           <button className="btn" disabled={working} onClick={onClose}>Cancel</button>
-          <button className="btn blue" disabled={working || chosen.size === 0 || !message.trim()} onClick={commit}>{working ? "Committing…" : `Commit ${chosen.size} File${chosen.size === 1 ? "" : "s"}`}</button>
+          <button className="btn danger" disabled={working || !message.trim()} onClick={remove}>{working ? "Deleting…" : "Delete and Commit"}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Lists the chosen changes by area, the way the commit and revert sheets show them. */
+function ChosenList({ paths, statusOf }: { paths: string[]; statusOf: Map<string, { status: string }> }) {
+  const areas = [...new Set(paths.map((p) => (p.includes("/") ? p.split("/")[0] : "")))];
+  return (
+    <div className="files-list chosen">
+      {areas.map((a) => {
+        const inArea = paths.filter((p) => (a ? p.startsWith(`${a}/`) : !p.includes("/")));
+        return [
+          <div key={`h:${a}`} className="gh">{a ? `${a}/` : "Working copy"} ({inArea.length})</div>,
+          ...inArea.map((p) => {
+            const status = statusOf.get(p)?.status ?? "modified";
+            const letter = LETTER[status] ?? "M";
+            return <div key={p} className="f"><span className={`st ${letter === "U" ? "U" : letter === "!" ? "C" : letter}`}><i>{letter}</i></span><span className="ell">{p}</span><span className="ln muted">{LABEL[status] ?? status}</span></div>;
+          }),
+        ];
+      })}
+    </div>
+  );
+}
+
+/** Commits the chosen trunk/ and assets/ changes as one revision (design-preview/selective-commit.html). */
+function CommitSheet({ product, stable, paths, statusOf, message, onMessage, left, forgotten, onClose, onDone, onEdit }: {
+  product: Product; stable?: string; paths: string[]; statusOf: Map<string, { status: string }>; message: string; onMessage: (message: string) => void;
+  left: number; forgotten: string[]; onClose: () => void; onDone: (revision: number, message: string) => void; onEdit?: () => void;
+}) {
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState<{ text: string; credentials: boolean }>();
+  const [recentMenu, setRecentMenu] = useState<ContextMenuRequest>();
+  const field = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => { field.current?.focus(); }, []);
+  const toTrunk = paths.some((p) => p.startsWith("trunk/"));
+  const toAssets = paths.some((p) => p.startsWith("assets/"));
+  const readme = paths.includes("trunk/readme.txt");
+  // What sites get now, and whether the committed readme would point them elsewhere (the core refuses that).
+  const live = product.currentVersion ?? undefined;
+  const movesStable = readme && !!stable && !!live && stable.toLowerCase() !== live.toLowerCase();
+  const firstLine = message.split("\n")[0].length;
+  const ready = !working && paths.length > 0 && !!message.trim() && !movesStable;
+  async function commit() {
+    if (!ready) return;
+    setWorking(true); setError(undefined);
+    try { onDone(await screenApi.commitChanges(product.id, paths, message.trim()), message.trim()); }
+    catch (e) { setError({ text: errorText(e), credentials: needsCredentials(e) }); setWorking(false); }
+  }
+  function openRecent(button: HTMLElement) {
+    const recent = readJson<RecentMessage[]>(recentKey(product.id), []);
+    const r = button.getBoundingClientRect();
+    setRecentMenu({ x: r.right - 300, y: r.bottom + 4, items: recent.length === 0 ? [{ head: "No recent messages yet" }] : [
+      { head: `Recent messages for ${product.name}` },
+      ...recent.map((m): MenuSpec => ({ text: m.text.split("\n")[0], note: ago(m.at), run: () => { onMessage(m.text); field.current?.focus(); } })),
+      "-",
+      { text: "Clear Recent Messages", run: () => writeJson(recentKey(product.id), []) },
+    ] });
+  }
+  return (
+    <div className="scrim" onClick={() => !working && onClose()}>
+      <div className="card sheet commit-sheet" style={{ width: 560 }} onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); commit(); } if (e.key === "Escape" && !working) onClose(); }}>
+        <h3>Commit {paths.length} {paths.length === 1 ? "item" : "items"} to WordPress.org</h3>
+        <p className="muted">{toTrunk
+          ? <>Nothing is released: sites keep getting {live ? <><b>{live}</b></> : "the Stable tag"} until you release a new version.{readme && stable && (!live || stable.toLowerCase() === live.toLowerCase()) && <> Your readme.txt keeps <b>Stable tag {stable}</b>.</>}</>
+          : <>Only <b>assets/</b>: the plugin page's images change; what sites install doesn't.</>}</p>
+        <ChosenList paths={paths} statusOf={statusOf} />
+        <div className="msg">
+          <div className="msg-head"><label htmlFor="commit-message">Message</label><span className="spacer" />
+            <button className={`popbtn${recentMenu ? " open" : ""}`} aria-haspopup="menu" onClick={(e) => openRecent(e.currentTarget)}>
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden><circle cx="8" cy="8" r="5.75" /><path d="M8 4.75V8l2.25 1.5" /></svg>Recent
+              <svg className="chev" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden><path d="M2 3.5l3 3 3-3" /></svg></button>
+          </div>
+          <textarea id="commit-message" ref={field} className="msg-field" rows={3} placeholder="What changed, e.g. Work in progress: ticker speed setting" value={message} onChange={(e) => onMessage(e.target.value)} />
+          <div className="msg-foot"><span>The first line is the summary shown in Activity and on Trac.</span><span className={firstLine > 72 ? "long" : undefined}>{firstLine} / 72</span></div>
+        </div>
+        {movesStable && <div className="banner red" style={{ marginTop: 10 }}><Ic name="warn" /><span>Your readme.txt changes the Stable tag from <b>{live}</b> to <b>{stable}</b>, which changes what sites get. Keep {live} to commit it here, or release with New Release.</span></div>}
+        {forgotten.length > 0 && <div className="banner blue" style={{ marginTop: 10 }}><Ic name="info" /><span><b>{forgotten.join(", ")}</b> {forgotten.length === 1 ? "is" : "are"} new and not selected. Tick {forgotten.length === 1 ? "it" : "them"} if this work needs {forgotten.length === 1 ? "it" : "them"}.</span></div>}
+        {toAssets && product.assetsPath && <div className="banner orange" style={{ marginTop: 8 }}><Ic name="warn" /><span>Your assets folder <span className="mono">{product.assetsPath.replace(/^\/Users\/[^/]+/, "~")}</span> is copied to assets/ at every release. Make the same change there, or the next release undoes it.</span></div>}
+        {left > 0 && <div className="banner orange" style={{ marginTop: 8 }}><Ic name="warn" /><span><b>{left} change{left === 1 ? "" : "s"} stay local.</b> New Release needs a clean working copy: commit or revert {left === 1 ? "it" : "them"} before releasing.</span></div>}
+        {error && <p className="selectable" style={{ color: "var(--red)", marginTop: 8 }}>{error.text}{error.credentials && onEdit && <> <button className="link" onClick={onEdit}>Save the SVN password…</button></>}</p>}
+        <div className="actions">
+          <span className="faint" style={{ marginRight: "auto", fontSize: 11.5 }}>{IS_MAC ? "⌘↩" : "Ctrl+Enter"} commits · your message is kept if you cancel</span>
+          <button className="btn" disabled={working} onClick={onClose}>Cancel</button>
+          <button className="btn blue" disabled={!ready} onClick={commit}>{working ? "Committing…" : `Commit ${items(paths.length)}`}</button>
+        </div>
+      </div>
+      {recentMenu && <div onClick={(e) => e.stopPropagation()}><ContextMenu request={recentMenu} onClose={() => setRecentMenu(undefined)} /></div>}
+    </div>
+  );
+}
+
+/** Backs up the chosen changes and reverts only them. */
+function RevertSheet({ product, paths, statusOf, onClose, onDone }: { product: Product; paths: string[]; statusOf: Map<string, { status: string }>; onClose: () => void; onDone: (backup: string) => void }) {
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState<string>();
+  async function revert() {
+    setWorking(true); setError(undefined);
+    try { onDone(await screenApi.revertFiles(product.id, paths)); }
+    catch (e) { setError(errorText(e)); setWorking(false); }
+  }
+  return (
+    <div className="scrim" onClick={() => !working && onClose()}>
+      <div className="card sheet" style={{ width: 540 }} onClick={(e) => e.stopPropagation()}>
+        <h3>Revert {paths.length} {paths.length === 1 ? "item" : "items"}?</h3>
+        <p className="muted">ReleaseDock copies them to the Backups folder first, then puts them back the way WordPress.org has them. New files are removed. <b>The revert itself can't be undone</b>: the backup is how you get these changes back.</p>
+        <ChosenList paths={paths} statusOf={statusOf} />
+        {error && <p className="selectable" style={{ color: "var(--red)", marginTop: 8 }}>{error}</p>}
+        <div className="actions">
+          <button className="btn" disabled={working} onClick={onClose}>Cancel</button>
+          <button className="btn danger" disabled={working} onClick={revert}>{working ? "Reverting…" : `Back Up and Revert ${items(paths.length)}`}</button>
         </div>
       </div>
     </div>
@@ -358,6 +655,7 @@ function FileDetail({ product, entry, status, onReveal, onEditFile, onBlame }: {
       <div className="row-flex">
         {letter && <span className={`st ${letter === "U" ? "U" : letter}`}><i>{letter}</i></span>}
         <b className="mono ell" style={{ fontSize: 12 }}>{entry.path}</b><span className="spacer" />
+        {!isImage && file && <WrapToggle />}
         {!isImage && file && <div className="toggle2"><button className={!split ? "on" : ""} onClick={() => setSplit(false)}>Inline</button><button className={split ? "on" : ""} onClick={() => setSplit(true)}>Split</button></div>}
       </div>
       <div className="muted" style={{ fontSize: 11.5, marginTop: 3 }}>{entry.revision ? `Last changed in r${entry.revision}` : status === "unversioned" ? "Not in SVN yet" : ""}{entry.size != null ? ` · ${kb(entry.size)}` : ""}</div>
@@ -418,7 +716,9 @@ function Lint({ readme, facts, assets, behind, current }: { readme: ValidationRe
       <div className="card checks"><b>readme.txt</b>
         <div style={{ marginTop: 6 }} />
         {facts.tested && row(behind != null && behind >= 3 ? "bad" : behind != null && behind >= 2 ? "warn" : "ok", `Tested up to ${facts.tested}${current ? ` · WordPress ${current.split(".").slice(0, 2).join(".")} is current` : ""}`, "tested")}
-        {facts.stableTag && row("ok", `Stable tag ${facts.stableTag}`, "stable")}
+        {!facts.stableTag ? row("bad", "No Stable tag: WordPress.org gives sites what is in trunk", "stable")
+          : facts.stableTag.toLowerCase() === "trunk" ? row("warn", "Stable tag trunk: every commit to trunk reaches sites", "stable")
+          : row("ok", `Stable tag ${facts.stableTag}`, "stable")}
         {facts.shortDescriptionLength != null && row(facts.shortDescriptionLength > 150 ? "warn" : "ok", `Short description ${facts.shortDescriptionLength} of 150 characters`, "short")}
         {row(facts.tags > 5 ? "warn" : "ok", `${facts.tags} of 5 tags${facts.bytes != null ? ` · ${kb(facts.bytes)} of 10 KB` : ""}`, "tags")}
         {problems(readme).map((r, i) => row(r.status === "failed" ? "bad" : "warn", r.message, `r${i}`))}

@@ -2401,21 +2401,36 @@ impl ReleasePipelineService {
         Ok(fresh)
     }
 
-    /// Commits chosen work-in-progress files to `trunk/` without releasing them (the Files tab's
-    /// "Commit to Trunk…"). Sites keep getting the Stable tag, so this is refused when the Stable
-    /// tag is trunk or not set (the commit would be a release), while a release is staged, for
-    /// paths outside trunk or without local changes, and for conflicts. Returns the revision.
+    /// Commits chosen work-in-progress files to `trunk/` without releasing them (the editor's
+    /// commit). The same rules as [`Self::commit_changes`], limited to trunk.
     pub async fn commit_to_trunk(&self, product_id: Id, paths: &[String], message: &str) -> Result<i64> {
         self.transcribed(
             "Commit to trunk",
             product_id,
             None,
-            self.commit_to_trunk_unscoped(product_id, paths, message),
+            self.commit_paths(product_id, paths, message, &["trunk"]),
         )
         .await
     }
 
-    async fn commit_to_trunk_unscoped(&self, product_id: Id, paths: &[String], message: &str) -> Result<i64> {
+    /// Commits the changes chosen in the Files tab, in `trunk/` and `assets/`, as one revision
+    /// without releasing them (docs/research/SELECTIVE_COMMIT_RESEARCH.md §5.4). Refused while a
+    /// release is staged; for tags, ignored or unchanged files, conflicts, and a file inside a new
+    /// folder without the folder; and for trunk files when sites would get trunk: the Stable tag
+    /// in the working copy's readme or in the readme trunk has after this commit is `trunk` or
+    /// not set. New files are added and missing ones deleted first; if the commit fails both are
+    /// undone. Returns the revision.
+    pub async fn commit_changes(&self, product_id: Id, paths: &[String], message: &str) -> Result<i64> {
+        self.transcribed(
+            "Commit changes",
+            product_id,
+            None,
+            self.commit_paths(product_id, paths, message, &["trunk", "assets"]),
+        )
+        .await
+    }
+
+    async fn commit_paths(&self, product_id: Id, paths: &[String], message: &str, areas: &[&str]) -> Result<i64> {
         let product = self.product(product_id)?;
         let refuse = |text: String| Err(ReleaseError::InvalidState(text));
         if product.product_type != ProductType::Plugin {
@@ -2430,29 +2445,49 @@ impl ReleasePipelineService {
         self.ensure_no_staged_release(&product)?;
         let _lock = self.lock_product(product.id)?;
         let wc = product.working_copy_dir();
-        // The working copy's trunk readme is what trunk will say after the commit.
-        let readme = fs::read_to_string(wc.join("trunk").join("readme.txt")).unwrap_or_default();
-        let stable = rd_versioning::readme::parse(&readme).stable_tag();
-        if stable.as_deref().is_none_or(|tag| tag == "trunk") {
-            return refuse(
-                "The Stable tag is trunk (or not set), so WordPress.org gives sites what is in trunk: committing would release it. Use New Release instead.".into(),
-            );
-        }
+        let inside = areas.iter().map(|a| format!("{a}/")).collect::<Vec<_>>().join(" or ");
         let status = self.svn().status(&wc, false).await?;
+        let entry_for = |path: &Path| {
+            status
+                .iter()
+                .find(|e| standardized(Path::new(&e.path)) == standardized(path))
+        };
         let (mut targets, mut adds, mut deletes) = (Vec::new(), Vec::new(), Vec::new());
+        let mut touched: Vec<&str> = Vec::new();
         for raw in paths {
             let parts = path_safety::validate_relative_path(raw)
                 .map_err(|_| ReleaseError::InvalidState(format!("{raw} is not a valid path.")))?;
-            if parts.len() < 2 || parts[0] != "trunk" {
-                return refuse(format!("{raw} is not inside trunk/."));
+            if parts.first().is_some_and(|p| p == "tags") {
+                return refuse(format!("{raw}: Released versions don't change."));
             }
+            let Some(area) = areas.iter().find(|a| parts.len() >= 2 && parts[0] == **a) else {
+                return refuse(format!("{raw} is not inside {inside}."));
+            };
             let full = path_safety::resolve(&parts, &wc)
                 .map_err(|_| ReleaseError::InvalidState(format!("{raw} is not a valid path.")))?;
-            let entry = status
-                .iter()
-                .find(|e| standardized(Path::new(&e.path)) == standardized(&full));
-            match entry {
+            // A new folder is committed as one item, with everything in it.
+            if let Some(folder) = full
+                .ancestors()
+                .skip(1)
+                .take_while(|p| standardized(p) != standardized(&wc))
+                .find(|p| {
+                    entry_for(p).is_some_and(|e| matches!(e.item, SvnItemStatus::Unversioned | SvnItemStatus::Added))
+                })
+            {
+                let folder = folder
+                    .strip_prefix(&wc)
+                    .unwrap_or(folder)
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                return refuse(format!(
+                    "{raw} is in the new folder {folder}: select the folder to commit it."
+                ));
+            }
+            match entry_for(&full) {
                 Some(e) if e.is_conflict() => return refuse(format!("{raw} has a conflict; resolve it first.")),
+                Some(e) if e.item == SvnItemStatus::Ignored => {
+                    return refuse(format!("{raw} is ignored by SVN, so it can't be committed."));
+                }
                 Some(e) if e.item == SvnItemStatus::Unversioned => adds.push(full.clone()),
                 Some(e) if e.item == SvnItemStatus::Missing => deletes.push(full.clone()),
                 Some(e)
@@ -2465,7 +2500,42 @@ impl ReleasePipelineService {
                     ) || e.props == SvnItemStatus::Modified => {}
                 _ => return refuse(format!("{raw} has no local changes.")),
             }
+            if !touched.contains(area) {
+                touched.push(area);
+            }
             targets.push(full);
+        }
+        let repo = trimming_trailing_slash(&product.svn_repository_url).to_owned();
+        if touched.contains(&"trunk") {
+            // Sites get trunk when the Stable tag is trunk or missing: then this commit would be a
+            // release. Both the working copy's readme and the readme trunk has after this commit count.
+            let readme = wc.join("trunk").join("readme.txt");
+            let local = fs::read_to_string(&readme).unwrap_or_default();
+            let server = String::from_utf8_lossy(
+                &self
+                    .svn()
+                    .cat(&format!("{repo}/trunk/readme.txt"))
+                    .await
+                    .unwrap_or_default(),
+            )
+            .into_owned();
+            let committing_readme = targets.iter().any(|t| standardized(t) == standardized(&readme));
+            let after = if committing_readme { &local } else { &server };
+            let stable = |text: &str| rd_versioning::readme::parse(text).stable_tag();
+            let ships_trunk = |text: &str| stable(text).is_none_or(|tag| tag.eq_ignore_ascii_case("trunk"));
+            if ships_trunk(&local) || ships_trunk(after) {
+                return refuse(
+                    "The Stable tag is trunk (or not set), so WordPress.org gives sites what is in trunk: committing would release it. Use New Release instead.".into(),
+                );
+            }
+            // A readme that points the Stable tag at another version changes what sites get: that's a release.
+            if let (true, Some(now), Some(next)) = (committing_readme, stable(&server), stable(&local)) {
+                if !now.eq_ignore_ascii_case(&next) {
+                    return refuse(format!(
+                        "trunk/readme.txt changes the Stable tag from {now} to {next}, which changes what sites get. Keep {now}, or use New Release."
+                    ));
+                }
+            }
         }
         let credentials = self.credentials(&product)?;
         if credentials.is_none() {
@@ -2478,21 +2548,229 @@ impl ReleasePipelineService {
             self.svn().add(&adds).await?;
         }
         if !deletes.is_empty() {
-            self.svn().delete(&deletes).await?;
+            if let Err(error) = self.svn().delete(&deletes).await {
+                self.unschedule(&adds).await;
+                self.unschedule_deletes(&deletes, &wc).await;
+                return Err(error.into());
+            }
         }
-        let revision = self
-            .svn()
-            .commit(&targets, message.trim(), credentials.as_ref())
-            .await?;
-        let trunk_url = format!("{}/trunk", trimming_trailing_slash(&product.svn_repository_url));
-        let last = self.svn().info(&trunk_url).await?.last_changed_revision;
+        let revision = match self.svn().commit(&targets, message.trim(), credentials.as_ref()).await {
+            Ok(revision) => revision,
+            Err(error) => {
+                // Leave the working copy as it was: nothing stays scheduled for adding or deleting.
+                self.unschedule(&adds).await;
+                self.unschedule_deletes(&deletes, &wc).await;
+                return Err(error.into());
+            }
+        };
+        for area in touched {
+            let last = self.svn().info(&format!("{repo}/{area}")).await?.last_changed_revision;
+            if last != Some(revision) {
+                return refuse(format!(
+                    "Committed revision {revision}, but {area} on the server last changed in {}. Look at Activity.",
+                    last.map_or("an unknown revision".to_owned(), |r| format!("r{r}"))
+                ));
+            }
+        }
+        Ok(revision)
+    }
+
+    /// Undoes `svn add` / `svn delete` on `paths`; a failure here must not hide the original error.
+    async fn unschedule(&self, paths: &[PathBuf]) {
+        for path in paths {
+            let _ = self.svn().revert(path).await;
+        }
+    }
+
+    /// Undoes `svn delete` on files that were missing: revert brings back SVN's copy, which
+    /// wasn't on disk before, so it goes again and the file is missing as it was.
+    async fn unschedule_deletes(&self, paths: &[PathBuf], wc: &Path) {
+        self.unschedule(paths).await;
+        for path in paths {
+            if file_exists(path) && path_safety::is_contained(path, wc) {
+                let _ = remove_item(path);
+            }
+        }
+    }
+
+    /// Backs up the chosen changes, then reverts only them (the Files tab's "Revert N Items…").
+    /// Like Revert All, new files are removed once they are in the backup. Refused while a
+    /// release is staged and for paths without local changes. Returns the backup.
+    pub async fn revert_files(&self, product_id: Id, paths: &[String]) -> Result<PathBuf> {
+        self.transcribed(
+            "Revert files",
+            product_id,
+            None,
+            self.revert_files_unscoped(product_id, paths),
+        )
+        .await
+    }
+
+    async fn revert_files_unscoped(&self, product_id: Id, paths: &[String]) -> Result<PathBuf> {
+        let product = self.product(product_id)?;
+        let refuse = |text: String| Err(ReleaseError::InvalidState(text));
+        if paths.is_empty() {
+            return refuse("Choose the files to revert.".into());
+        }
+        self.ensure_no_staged_release(&product)?;
+        let _lock = self.lock_product(product.id)?;
+        let wc = product.working_copy_dir();
+        let status = self.svn().status(&wc, false).await?;
+        let mut chosen: Vec<SvnStatusEntry> = Vec::new();
+        for raw in paths {
+            let parts = path_safety::validate_relative_path(raw)
+                .map_err(|_| ReleaseError::InvalidState(format!("{raw} is not a valid path.")))?;
+            let full = path_safety::resolve(&parts, &wc)
+                .map_err(|_| ReleaseError::InvalidState(format!("{raw} is not a valid path.")))?;
+            match status
+                .iter()
+                .find(|e| standardized(Path::new(&e.path)) == standardized(&full))
+            {
+                Some(e)
+                    if e.is_local_change() || matches!(e.item, SvnItemStatus::Unversioned | SvnItemStatus::Ignored) =>
+                {
+                    chosen.push(e.clone());
+                }
+                _ => return refuse(format!("{raw} has no local changes.")),
+            }
+        }
+        let name = format!("{}-{}-revert.diff", product.slug, file_stamp());
+        let copying = worth_backing_up(&chosen);
+        let backup = self.back_up(&status, &copying, &wc, &name).await?;
+        for entry in &chosen {
+            let path = Path::new(&entry.path);
+            let remove = matches!(
+                entry.item,
+                SvnItemStatus::Added | SvnItemStatus::Replaced | SvnItemStatus::Unversioned | SvnItemStatus::Ignored
+            );
+            if !matches!(entry.item, SvnItemStatus::Unversioned | SvnItemStatus::Ignored) {
+                self.svn().revert(path).await?;
+            }
+            if remove
+                && entry.item != SvnItemStatus::Replaced
+                && file_exists(path)
+                && path_safety::is_contained(path, &wc)
+            {
+                remove_item(path).map_err(io_error(path))?;
+            }
+        }
+        Ok(backup)
+    }
+
+    /// Deletes one unchanged file from `assets/` and commits just that deletion (the Files tab's
+    /// "Delete from WordPress.org…"). Done in one step so the working copy never keeps a pending
+    /// deletion, which would block New Release. Refused while a release is staged, outside
+    /// `assets/`, and for files with local changes or not in SVN. If the commit fails the file is
+    /// put back. Returns the revision.
+    pub async fn delete_asset(&self, product_id: Id, path: &str, message: &str) -> Result<i64> {
+        self.transcribed(
+            "Delete asset",
+            product_id,
+            None,
+            self.delete_asset_unscoped(product_id, path, message),
+        )
+        .await
+    }
+
+    async fn delete_asset_unscoped(&self, product_id: Id, path: &str, message: &str) -> Result<i64> {
+        let product = self.product(product_id)?;
+        let refuse = |text: String| Err(ReleaseError::InvalidState(text));
+        if product.product_type != ProductType::Plugin {
+            return refuse("Themes have no assets folder on WordPress.org.".into());
+        }
+        if message.trim().is_empty() {
+            return refuse("Write a commit message.".into());
+        }
+        let parts = path_safety::validate_relative_path(path)
+            .map_err(|_| ReleaseError::InvalidState(format!("{path} is not a valid path.")))?;
+        if parts.len() < 2 || parts[0] != "assets" {
+            return refuse(format!("{path} is not inside assets/."));
+        }
+        self.ensure_no_staged_release(&product)?;
+        let _lock = self.lock_product(product.id)?;
+        let wc = product.working_copy_dir();
+        let full = path_safety::resolve(&parts, &wc)
+            .map_err(|_| ReleaseError::InvalidState(format!("{path} is not a valid path.")))?;
+        if !full.is_file() {
+            return refuse(format!(
+                "{path} isn't in the working copy. Check for changes and try again."
+            ));
+        }
+        let status = self.svn().status(&wc, false).await?;
+        let entry = status
+            .iter()
+            .find(|e| standardized(Path::new(&e.path)) == standardized(&full));
+        match entry {
+            Some(e) if matches!(e.item, SvnItemStatus::Unversioned | SvnItemStatus::Ignored) => {
+                return refuse(format!(
+                    "{path} isn't in SVN, so there is nothing to delete on WordPress.org."
+                ));
+            }
+            Some(e) if e.is_local_change() => {
+                return refuse(format!("{path} has local changes. Revert or commit them first."));
+            }
+            _ => {}
+        }
+        let credentials = self.credentials(&product)?;
+        if credentials.is_none() {
+            let availability = self.authentication_availability(&product).await;
+            if availability != AuthenticationAvailability::CachedBySvn {
+                return Err(ReleaseError::CredentialsRequired);
+            }
+        }
+        let targets = [full.clone()];
+        self.svn().delete(&targets).await?;
+        let revision = match self.svn().commit(&targets, message.trim(), credentials.as_ref()).await {
+            Ok(revision) => revision,
+            Err(error) => {
+                // Put the file back so the working copy isn't left with a pending deletion.
+                let _ = self.svn().revert(&full).await;
+                return Err(error.into());
+            }
+        };
+        let assets_url = format!("{}/assets", trimming_trailing_slash(&product.svn_repository_url));
+        let last = self.svn().info(&assets_url).await?.last_changed_revision;
         if last != Some(revision) {
             return refuse(format!(
-                "Committed revision {revision}, but trunk on the server last changed in {}. Look at Activity.",
+                "Committed revision {revision}, but assets on the server last changed in {}. Look at Activity.",
                 last.map_or("an unknown revision".to_owned(), |r| format!("r{r}"))
             ));
         }
         Ok(revision)
+    }
+
+    /// The full path of a working-copy file that may go to the Trash (the Files tab's "Move to
+    /// Trash…"): only files that aren't in SVN, so nothing changes on WordPress.org. Refused while a
+    /// release is staged. The caller does the trashing; the core has no Trash.
+    pub async fn trashable_file(&self, product_id: Id, path: &str) -> Result<PathBuf> {
+        let product = self.product(product_id)?;
+        let refuse = |text: String| Err(ReleaseError::InvalidState(text));
+        let parts = path_safety::validate_relative_path(path)
+            .map_err(|_| ReleaseError::InvalidState(format!("{path} is not a valid path.")))?;
+        self.ensure_no_staged_release(&product)?;
+        let wc = product.working_copy_dir();
+        let full = path_safety::resolve(&parts, &wc)
+            .map_err(|_| ReleaseError::InvalidState(format!("{path} is not a valid path.")))?;
+        if !full.is_file() {
+            return refuse(format!("{path} isn't in the working copy."));
+        }
+        let status = self.svn().status(&wc, false).await?;
+        // A new file inside a new folder is listed only as its folder.
+        let not_in_svn = full
+            .ancestors()
+            .take_while(|p| standardized(p) != standardized(&wc))
+            .any(|p| {
+                status.iter().any(|e| {
+                    matches!(e.item, SvnItemStatus::Unversioned | SvnItemStatus::Ignored)
+                        && standardized(Path::new(&e.path)) == standardized(p)
+                })
+            });
+        if !not_in_svn {
+            return refuse(format!(
+                "{path} is in SVN, so it can only be removed from WordPress.org, not thrown away here."
+            ));
+        }
+        Ok(full)
     }
 
     pub async fn resolve_conflicts(

@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+
 // A unified svn diff shown inline or side by side, file by file (Activity and Files tabs).
 
 export interface DiffLine { kind: "hunk" | "add" | "del" | "ctx" | "note"; old?: number; new?: number; text: string }
@@ -29,8 +31,36 @@ export function parseDiff(text: string): DiffFile[] {
 
 const MAX_LINES = 1500;
 
+const WRAP_KEY = "rd.diff.wrap", WRAP_EVENT = "rd-diff-wrap";
+/** Whether diffs wrap long lines: on unless turned off, remembered, and shared by every diff on screen. */
+export function useDiffWrap(): [boolean, (on: boolean) => void] {
+  const [wrap, setWrap] = useState(() => localStorage.getItem(WRAP_KEY) !== "off");
+  useEffect(() => {
+    const sync = () => setWrap(localStorage.getItem(WRAP_KEY) !== "off");
+    window.addEventListener(WRAP_EVENT, sync);
+    return () => window.removeEventListener(WRAP_EVENT, sync);
+  }, []);
+  return [wrap, (on) => {
+    try { localStorage.setItem(WRAP_KEY, on ? "on" : "off"); } catch { /* not remembered, still switches */ }
+    setWrap(on);
+    window.dispatchEvent(new Event(WRAP_EVENT));
+  }];
+}
+
+/** The Wrap button beside Inline / Split (design-preview/files-delete-and-wrap.html, B). */
+export function WrapToggle() {
+  const [wrap, setWrap] = useDiffWrap();
+  return (
+    <button className={`wrap-btn${wrap ? " on" : ""}`} aria-pressed={wrap} title={wrap ? "Long lines wrap. Turn off to scroll sideways." : "Wrap long lines"} onClick={() => setWrap(!wrap)}>
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden><path d="M2 4h12M2 8h9a2.5 2.5 0 010 5H8m0 0l2-2m-2 2l2 2M2 12h3" /></svg>Wrap
+    </button>
+  );
+}
+
 /** `title` replaces the path svn printed (absolute for local files). */
 export function DiffView({ file, split, title }: { file: DiffFile; split?: boolean; title?: string }) {
+  const [wrap] = useDiffWrap();
+  const mode = wrap ? "wrap" : "nowrap";
   const lines = file.lines.slice(0, MAX_LINES);
   const more = file.lines.length - lines.length;
   const head = (
@@ -39,11 +69,13 @@ export function DiffView({ file, split, title }: { file: DiffFile; split?: boole
   );
   if (!split) {
     return (
-      <div className="diff">{head}
-        {lines.map((l, i) => l.kind === "hunk" || l.kind === "note"
-          ? <div key={i} className="hk">{l.text}</div>
-          : <div key={i} className={`l ${l.kind}`}><span>{l.old ?? ""}</span><span>{l.new ?? ""}</span><code>{l.text}</code></div>)}
-        {more > 0 && <div className="hk">… {more} more lines</div>}
+      <div className={`diff ${mode}`}>{head}
+        <div className="body"><div className="inner">
+          {lines.map((l, i) => l.kind === "hunk" || l.kind === "note"
+            ? <div key={i} className="hk">{l.text}</div>
+            : <div key={i} className={`l ${l.kind}`}><span>{l.old ?? ""}</span><span>{l.new ?? ""}</span><code>{l.text}</code></div>)}
+          {more > 0 && <div className="hk">… {more} more lines</div>}
+        </div></div>
       </div>
     );
   }
@@ -62,11 +94,13 @@ export function DiffView({ file, split, title }: { file: DiffFile; split?: boole
     ? <div className={`l ${l.kind}`}><span>{side === "old" ? l.old ?? "" : l.new ?? ""}</span><code>{l.text}</code></div>
     : <div className="l"><span /><code /></div>;
   return (
-    <div className="diff split2">{head}
-      {rows.map((r, i) => r.note != null
-        ? <div key={i} className="hk">{r.note}</div>
-        : <div key={i} className="rows">{cell(r.left, "old")}{cell(r.right, "new")}</div>)}
-      {more > 0 && <div className="hk">… {more} more lines</div>}
+    <div className={`diff split2 ${mode}`}>{head}
+      <div className="body"><div className="inner">
+        {rows.map((r, i) => r.note != null
+          ? <div key={i} className="hk">{r.note}</div>
+          : <div key={i} className="rows">{cell(r.left, "old")}{cell(r.right, "new")}</div>)}
+        {more > 0 && <div className="hk">… {more} more lines</div>}
+      </div></div>
     </div>
   );
 }

@@ -507,6 +507,16 @@ export const screenApi = {
   fileDiff: (productId: string, path: string) => invoke<string>("file_diff", { productId, path }),
   /** Commits chosen trunk files without releasing; returns the revision. */
   commitToTrunk: (productId: string, paths: string[], message: string) => invoke<number>("commit_to_trunk", { productId, paths, message }),
+  /** Commits the chosen trunk/ and assets/ changes as one revision; returns it. */
+  commitChanges: (productId: string, paths: string[], message: string) => invoke<number>("commit_changes", { productId, paths, message }),
+  /** Backs up the chosen changes and reverts only them; returns the backup's path. */
+  revertFiles: (productId: string, paths: string[]) => invoke<string>("revert_files", { productId, paths }),
+  /** Deletes one unchanged assets/ file and commits just that; returns the revision. */
+  deleteAsset: (productId: string, path: string, message: string) => invoke<number>("delete_asset", { productId, path, message }),
+  /** Moves a working-copy file that isn't in SVN to the Trash. */
+  trashFile: (productId: string, path: string) => invoke<void>("trash_file", { productId, path }),
+  /** The product's assets folder copy of an assets/ file, when it has one. */
+  assetFolderCopy: (productId: string, path: string) => invoke<string | null>("asset_folder_copy", { productId, path }),
   /** A data URL, or null when the image can't be read. */
   fileImage: (productId: string, path: string, base: boolean) => invoke<string | null>("file_image", { productId, path, base }),
 };

@@ -160,7 +160,7 @@ pub fn open_in_terminal(path: String) -> Result<()> {
 }
 
 /// What the system calls the place deleted files go.
-const TRASH: &str = if cfg!(windows) { "Recycle Bin" } else { "Trash" };
+pub(crate) const TRASH: &str = if cfg!(windows) { "Recycle Bin" } else { "Trash" };
 
 /// Moves a working copy to the Trash, but only a folder that is one (it has `.svn`).
 pub fn trash_working_copy(dir: &Path) -> std::result::Result<(), String> {

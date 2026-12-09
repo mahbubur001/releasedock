@@ -82,13 +82,25 @@ final class Init {
   "trunk/composer.json": `{\n\t"name": "radiustheme/advanced-news-ticker",\n\t"require": { "php": ">=7.4" }\n}\n`,
   "trunk/assets/js/scripts.min.js": `!function(t){"use strict";t(window).on("elementor/frontend/init",()=>{})}(jQuery);\n`,
 };
-const changed = q.get("changes") === "0" ? [] : [{ path: "trunk/app/Init.php", status: "modified", isConflict: false, isTreeConflict: false }];
+const change = (path: string, status: string, isConflict = false) => ({ path, status, isConflict, isTreeConflict: false });
+// `changes=many`: a mix for the Changes view (design-preview/selective-commit.html): trunk, assets, a new folder, a conflict and a tag edit.
+let changed = q.get("changes") === "0" ? [] : q.get("changes") === "many"
+  ? [change("trunk/app/Init.php", "modified"), change("trunk/readme.txt", "modified"), change("trunk/blocks", "unversioned"), change("trunk/composer.json", "modified", true),
+    change("assets/banner-1544x500.png", "modified"), change("assets/screenshot-3.png", "unversioned"), change("tags/1.0.5/readme.txt", "modified")]
+  : [change("trunk/app/Init.php", "modified")];
+const statusIn = (path: string) => changed.find((c) => c.path === path)?.status ?? null;
 const tree = () => {
   const dirs = ["assets", "tags", "tags/1.0.4", "tags/1.0.5", "trunk", "trunk/app", "trunk/assets", "trunk/assets/js"];
   const entries = [
     ...dirs.map((d) => ({ path: d, name: d.split("/").pop()!, depth: d.split("/").length - 1, dir: true, changesInside: d === "trunk" || d === "trunk/app", status: null, revision: REV })),
-    ...Object.keys(files).map((f) => ({ path: f, name: f.split("/").pop()!, depth: f.split("/").length - 1, dir: false, size: files[f].length, status: changed.find((c) => c.path === f)?.status ?? null, revision: 3278651, changesInside: false })),
-    { path: "assets/banner-1544x500.png", name: "banner-1544x500.png", depth: 1, dir: false, size: 204800, status: null, revision: 3278649, changesInside: false },
+    ...Object.keys(files).map((f) => ({ path: f, name: f.split("/").pop()!, depth: f.split("/").length - 1, dir: false, size: files[f].length, status: statusIn(f), revision: 3278651, changesInside: false })),
+    { path: "assets/banner-1544x500.png", name: "banner-1544x500.png", depth: 1, dir: false, size: 204800, status: statusIn("assets/banner-1544x500.png"), revision: 3278649, changesInside: false },
+    ...(q.get("changes") === "many" ? [
+      { path: "trunk/blocks", name: "blocks", depth: 1, dir: true, status: statusIn("trunk/blocks"), revision: null, changesInside: false },
+      ...["block.json", "render.php", "style.css"].map((f) => ({ path: `trunk/blocks/${f}`, name: f, depth: 2, dir: false, size: 400, status: statusIn("trunk/blocks") && null, revision: null, changesInside: false, keep: !!statusIn("trunk/blocks") })),
+      { path: "assets/screenshot-3.png", name: "screenshot-3.png", depth: 1, dir: false, size: 90112, status: statusIn("assets/screenshot-3.png"), revision: null, changesInside: false },
+      { path: "tags/1.0.5/readme.txt", name: "readme.txt", depth: 2, dir: false, size: 2048, status: statusIn("tags/1.0.5/readme.txt"), revision: 3841498, changesInside: false },
+    ].filter((e) => e.status || ("keep" in e && e.keep)) : []),
   ];
   return entries.sort((a, b) => a.path.localeCompare(b.path));
 };
@@ -168,7 +180,7 @@ const handlers: Record<string, Handler> = {
   directory_stats: () => ({ fetchedAt: Date.now(), data: { info: { name: "News Ticker for Elementor", version: "1.0.5", tested: "7.1", requires: "5.9", activeInstalls: 30, downloaded: 1460, rating: 0, numRatings: 0, ratings: [0, 0, 0, 0, 0], supportThreads: 0, supportThreadsResolved: 0, versions: ["1.0.4", "1.0.5"] },
     downloads: Array.from({ length: 60 }, (_, i) => ({ date: new Date(Date.now() - (60 - i) * 86_400_000).toISOString().slice(0, 10), count: 2 + (i % 7) })), summary: { today: 4, yesterday: 6, lastWeek: 31, allTime: 1460 }, versionShare: [], currentWordpress: "7.1" } }),
   directory_feed: () => ({ fetchedAt: Date.now(), data: [] }),
-  product_health: () => ({ release: [], readme: [], readmeFacts: { tested: "7.0", stableTag: "1.0.5", shortDescriptionLength: 92, tags: 3, bytes: 5200, changelog: ["Fixed: Improved search security."] }, assets: [], majorsBehind: 0, currentWordpress: "7.1" }),
+  product_health: () => ({ release: [], readme: [], readmeFacts: { tested: "7.0", stableTag: q.get("stable") ?? "1.0.5", shortDescriptionLength: 92, tags: 3, bytes: 5200, changelog: ["Fixed: Improved search security."] }, assets: [], majorsBehind: 0, currentWordpress: "7.1" }),
   has_stored_password: () => true,
   older_tags_downloaded: () => false,
   products_sharing_password: () => [],
@@ -212,6 +224,11 @@ const handlers: Record<string, Handler> = {
     { state: "ok", text: "Only this file is committed (trunk has 1 other local change)" },
   ]; },
   commit_to_trunk: async () => { await wait(1500); return REV + 98; },
+  commit_changes: async (a) => { await wait(1200); const paths = a.paths as string[]; changed = changed.filter((c) => !paths.includes(c.path)); return REV + 99; },
+  revert_files: async (a) => { await wait(800); const paths = a.paths as string[]; changed = changed.filter((c) => !paths.includes(c.path)); return `${HOME}/Library/Application Support/ReleaseDock/ReleaseDockData/Backups/advanced-news-ticker-2026-12-09-revert.diff`; },
+  delete_asset: async () => { await wait(1000); return REV + 100; },
+  trash_file: async (a) => { await wait(300); changed = changed.filter((c) => c.path !== a.path); },
+  asset_folder_copy: () => null,
   // Product sheet
   product_draft: (a) => { const p = productOf(a.productId); return { isNew: !a.productId, svnURLText: p.svnRepositoryURL, githubText: "", excludePatternsText: "", detectionMessage: null,
     product: { ...p, expectedHeaderName: p.name, validation: { blockOnWarnings: false, requireChangelogEntry: true, requireCleanGitTree: false, excludePatterns: [], disabledChecks: [], packageSizeWarningMB: 10 } } }; },

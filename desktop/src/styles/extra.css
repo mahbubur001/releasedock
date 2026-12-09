@@ -18,7 +18,7 @@
 .stats span:nth-child(3)::before { color: var(--gray); }
 
 /* New Release */
-.new-release { max-width: 960px; }
+.new-release { max-width: 960px; margin: 0 auto; }
 /* Kept for Product Sheet's number stepper, which it also styled before the step rail replaced it. */
 .stepper { display: flex; gap: 6px; margin-bottom: 18px; }
 /* Step rail (design-preview/release-progress.html, A1) */
@@ -352,7 +352,7 @@ details.card summary { cursor: default; font-weight: 600; }
 .history-head .meta { display: flex; align-items: center; gap: 6px; font-size: 11.5px; margin-top: 2px; }
 .history-head .spacer { flex: 1; }
 .history-head .btn { flex: none; white-space: nowrap; }
-.history-body { flex: 1; overflow: auto; padding: 20px 24px; max-width: 900px; }
+.history-body { flex: 1; overflow: auto; padding: 20px max(24px, calc((100% - 852px) / 2)); }
 .history .glyph { width: 26px; height: 26px; border-radius: 6px; background: var(--blue); flex: none; }
 .history .glyph.big { width: 36px; height: 36px; border-radius: 8px; }
 .rows.kv .k { width: 110px; flex: none; }
@@ -709,3 +709,14 @@ a.lnk:hover { text-decoration: underline; }
 .nav li.grp-head .tw { width: 12px; display: inline-grid; place-items: center; color: var(--label-3); transition: transform 150ms var(--ease-out); }
 .nav li.grp-head .tw.open { transform: rotate(90deg); }
 .nav li.grp-head .n { margin-left: auto; font-weight: 500; color: var(--label-3); }
+
+/* Resizable split pane and table columns (components/Resize.tsx). */
+.split > .pane-split { flex: none; width: 0; position: relative; z-index: 3; outline: none; }
+.pane-split::before { content: ""; position: absolute; top: 0; bottom: 0; left: -3px; width: 6px; cursor: col-resize; }
+.pane-split:focus-visible::after { content: ""; position: absolute; top: 0; bottom: 0; left: -1px; width: 2px; background: var(--blue); }
+.table th .col-grip { position: absolute; top: 0; bottom: 0; right: 0; width: 6px; cursor: col-resize; }
+.table thead:hover .col-grip::after { content: ""; position: absolute; top: 6px; bottom: 6px; right: 0; width: 1px; background: var(--separator); }
+.table.sized th, .table.sized td { overflow: hidden; text-overflow: ellipsis; }
+
+/* Files tab counts: ↑ local changes, ↓ new on WordPress.org. */
+.seg .tab-count { margin-left: 5px; font-size: 11px; color: var(--label-2); font-variant-numeric: tabular-nums; }

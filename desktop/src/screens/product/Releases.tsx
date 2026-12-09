@@ -6,6 +6,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { Product, productTabs, ReleaseRow, releases as releasesApi, screenApi, swiftDate, TagRow, ValidationResult } from "../../api";
 import { downloadVersion, Notice } from "../ProductActions";
 import { Ago, Blank, count, directoryLinks, Ic, Skel, useAsync } from "./shared";
+import { useColumnWidths } from "../../components/Resize";
 
 const TERMINAL = ["completed", "failed", "cancelled"];
 const COLORS = ["var(--blue)", "var(--teal)", "var(--indigo)", "var(--purple)", "var(--gray)"];
@@ -29,6 +30,7 @@ export function ReleasesTabV3({ product, releases, onRestore, onReadmeUpdate, on
   const [compare, setCompare] = useState<{ from: string; to: string }>();
   const [filter, setFilter] = useState("");
   const [selected, setSelected] = useState<string>();
+  const cols = useColumnWidths("releases", 6);
 
   const list = tags.data?.tags ?? [];
   const stable = tags.data?.stableTag ?? undefined;
@@ -107,9 +109,9 @@ export function ReleasesTabV3({ product, releases, onRestore, onReadmeUpdate, on
 
       <div className="h-sec">All versions <span className="muted" style={{ fontWeight: 400, fontSize: 12 }}>{list.length} tag{list.length === 1 ? "" : "s"} · newest first</span>
         <span className="more"><label className="search" style={{ width: 200 }}><Ic name="search" className="" /><input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter versions" /></label></span></div>
-      <div className="card" style={{ padding: 0, overflow: "hidden" }}>
-        <table className="table">
-          <thead><tr><th>Version</th><th>Released</th><th>Revision</th><th>By</th><th>Active installs</th><th /></tr></thead>
+      <div className="card" style={{ padding: 0, overflow: "auto" }}>
+        <table ref={cols.ref} className={`table${cols.sized ? " sized" : ""}`} style={cols.tableStyle}>
+          <thead><tr>{["Version", "Released", "Revision", "By", "Active installs"].map((h, i) => <th key={h} style={cols.width(i)}>{h}{cols.grip(i)}</th>)}<th /></tr></thead>
           <tbody>
             {shown.map((t, i) => {
               const share = shareOf(t);

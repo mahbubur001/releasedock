@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ReleaseDock — Choose what to commit (preview)</title>
+<style>
+:root {
+  --blue: #007aff; --green: #34c759; --orange: #ff9500; --red: #ff3b30; --purple: #af52de; --gray: #8e8e93;
+  --label: rgba(0,0,0,.86); --label-2: rgba(0,0,0,.54); --label-3: rgba(0,0,0,.30);
+  --separator: rgba(0,0,0,.09); --fill: rgba(0,0,0,.05); --hover: rgba(0,0,0,.045);
+  --content: #ffffff; --sidebar: #ececf0; --card: #ffffff; --group: #f5f5f7;
+  --card-ring: 0 0 0 .5px rgba(0,0,0,.10), 0 1px 2px rgba(0,0,0,.05);
+  --control: #ffffff; --control-ring: 0 0 0 .5px rgba(0,0,0,.16), 0 .5px 1.5px rgba(0,0,0,.10);
+  --menu: rgba(246,246,248,.86); --menu-ring: 0 0 0 .5px rgba(0,0,0,.22), 0 10px 30px rgba(0,0,0,.22);
+  --window-shadow: 0 0 0 .5px rgba(0,0,0,.22), 0 30px 80px rgba(0,0,0,.28), 0 8px 24px rgba(0,0,0,.12);
+  --wallpaper: radial-gradient(1200px 700px at 12% 8%, #8fb8ff 0%, transparent 60%), radial-gradient(900px 700px at 92% 18%, #f7a8d8 0%, transparent 55%), #dfe6f3;
+}
+.dark {
+  --blue: #0a84ff; --green: #30d158; --orange: #ff9f0a; --red: #ff453a; --purple: #bf5af2; --gray: #98989d;
+  --label: rgba(255,255,255,.90); --label-2: rgba(255,255,255,.56); --label-3: rgba(255,255,255,.28);
+  --separator: rgba(255,255,255,.09); --fill: rgba(255,255,255,.06); --hover: rgba(255,255,255,.06);
+  --content: #1e1e20; --sidebar: #29292d; --card: #2a2a2d; --group: #262629;
+  --card-ring: 0 0 0 .5px rgba(255,255,255,.08), 0 1px 2px rgba(0,0,0,.3);
+  --control: rgba(255,255,255,.12); --control-ring: 0 0 0 .5px rgba(255,255,255,.10), 0 .5px 1px rgba(0,0,0,.4);
+  --menu: rgba(44,44,48,.88); --menu-ring: 0 0 0 .5px rgba(0,0,0,.8), inset 0 0 0 .5px rgba(255,255,255,.14), 0 10px 30px rgba(0,0,0,.5);
+  --window-shadow: 0 0 0 .5px rgba(0,0,0,.8), inset 0 0 0 .5px rgba(255,255,255,.12), 0 30px 80px rgba(0,0,0,.55);
+  --wallpaper: radial-gradient(1200px 700px at 12% 8%, #1d3a78 0%, transparent 60%), radial-gradient(900px 700px at 92% 18%, #5a1f52 0%, transparent 55%), #101218;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 13px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; color: var(--label); background: var(--wallpaper); min-height: 100vh; cursor: default; }
+.page { max-width: 1240px; margin: 0 auto; padding: 28px 24px 60px; }
+.bar { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+.bar h1 { font-size: 17px; margin: 0 auto 0 0; }
+.seg { display: inline-flex; background: var(--fill); border-radius: 7px; padding: 2px; }
+.seg button { border: 0; background: none; color: var(--label); font: inherit; font-size: 12px; padding: 3px 10px; border-radius: 5px; }
+.seg button.on { background: var(--control); box-shadow: var(--control-ring); }
+.muted { color: var(--label-2); } .faint { color: var(--label-3); }
+.mono { font: 12px ui-monospace, Menlo, monospace; }
+
+.window { display: flex; height: 560px; border-radius: 12px; overflow: hidden; box-shadow: var(--window-shadow); background: var(--content); position: relative; }
+.list { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.fhead { padding: 10px 14px 8px; display: flex; flex-direction: column; gap: 8px; border-bottom: .5px solid var(--separator); }
+.row-flex { display: flex; gap: 8px; align-items: center; }
+.toggle2 { display: inline-flex; background: var(--fill); border-radius: 7px; padding: 2px; }
+.toggle2 button { border: 0; background: none; color: var(--label); font: inherit; font-size: 11.5px; padding: 2px 9px; border-radius: 5px; }
+.toggle2 button.on { background: var(--control); box-shadow: var(--control-ring); }
+.search { display: flex; align-items: center; gap: 6px; width: 200px; padding: 3px 8px; border-radius: 6px; background: var(--fill); color: var(--label-3); font-size: 12px; }
+.chip { border: 0; border-radius: 999px; padding: 3px 9px; font: 500 11px -apple-system, system-ui, sans-serif; background: var(--fill); color: var(--label); }
+.chip .n { color: var(--label-2); margin-left: 3px; }
+.spacer { flex: 1; }
+
+.tbl { flex: 1; overflow: auto; font-size: 12.5px; }
+.tr { display: grid; grid-template-columns: 30px minmax(0, 1fr) 110px; align-items: center; min-height: 29px; border-bottom: .5px solid var(--separator); }
+.tr.th { position: sticky; top: 0; background: var(--content); z-index: 1; font-size: 11.5px; color: var(--label-2); font-weight: 500; }
+.tr .ck { display: grid; place-items: center; }
+.tr input[type=checkbox] { width: 14px; height: 14px; accent-color: var(--blue); margin: 0; }
+.tr .nm { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tr.grp { background: var(--group); font-weight: 600; font-size: 12px; }
+.tr.grp .nm small { font-weight: 400; color: var(--label-2); }
+.tr.dir .nm { color: var(--label); font-weight: 500; }
+.tr.file:hover, .tr.dir:hover { background: var(--hover); }
+.tr.focus { background: color-mix(in srgb, var(--blue) 13%, transparent) !important; }
+.tr.off { color: var(--label-3); }
+.tr.off .why { font-size: 11px; color: var(--label-3); margin-left: 6px; }
+.tw { width: 12px; color: var(--label-3); font-size: 10px; text-align: center; flex: none; }
+.st { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--label-2); }
+.st i { font-style: normal; font-weight: 700; font-size: 10px; width: 14px; height: 14px; border-radius: 4px; display: grid; place-items: center; color: #fff; background: var(--blue); flex: none; }
+.st.A i { background: var(--green); } .st.D i { background: var(--red); } .st.U i { background: var(--gray); } .st.C i { background: var(--orange); } .st.I i { background: var(--label-3); } .st.miss i { background: var(--red); }
+
+/* Bottom bar: working copy, or the selection */
+.wcbar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: .5px solid var(--separator); background: var(--group); font-size: 12px; min-height: 42px; }
+.wcbar.sel { background: color-mix(in srgb, var(--blue) 9%, var(--group)); }
+.btn { border: 0; font: inherit; font-size: 12px; padding: 3px 11px; border-radius: 6px; background: var(--control); box-shadow: var(--control-ring); color: var(--label); white-space: nowrap; }
+.btn.blue { background: var(--blue); color: #fff; box-shadow: none; }
+.btn.red { color: var(--red); }
+.btn:disabled { opacity: .45; }
+.link { border: 0; background: none; color: var(--blue); font: inherit; font-size: 12px; padding: 0 2px; }
+
+.detail { width: 380px; flex: none; border-left: .5px solid var(--separator); background: var(--group); padding: 14px 16px; overflow: auto; }
+.diff { margin-top: 10px; border-radius: 9px; overflow: hidden; box-shadow: var(--card-ring); background: var(--card); font: 11.5px/1.55 "SF Mono", ui-monospace, Menlo, monospace; }
+.diff .fh { display: flex; padding: 6px 10px; border-bottom: .5px solid var(--separator); font: 12px -apple-system, system-ui; }
+.diff .fh span:last-child { margin-left: auto; }
+.g { color: var(--green); } .r { color: var(--red); }
+.diff .hk { color: var(--label-3); background: var(--fill); padding: 2px 10px; }
+.l { display: grid; grid-template-columns: 28px 28px 1fr; white-space: pre-wrap; overflow-wrap: anywhere; }
+.l span { color: var(--label-3); text-align: right; padding-right: 6px; }
+.l.add { background: color-mix(in srgb, var(--green) 16%, transparent); } .l.del { background: color-mix(in srgb, var(--red) 16%, transparent); }
+
+/* Sheets */
+.scrim { position: absolute; inset: 0; background: rgba(0,0,0,.28); display: none; align-items: flex-start; justify-content: center; padding-top: 30px; z-index: 60; }
+.scrim.open { display: flex; }
+.sheet { width: 540px; max-height: 500px; overflow: auto; background: var(--card); border-radius: 12px; padding: 18px 20px; box-shadow: var(--window-shadow); font-size: 13px; }
+.sheet h3 { margin: 0 0 4px; font-size: 14px; }
+.sheet p { margin: 0 0 8px; color: var(--label-2); }
+.flist { border-radius: 8px; box-shadow: var(--card-ring); margin: 8px 0 10px; overflow: hidden; }
+.flist .gh { padding: 5px 10px; background: var(--group); font-size: 11.5px; font-weight: 600; color: var(--label-2); }
+.flist .f { display: flex; align-items: center; gap: 8px; padding: 5px 10px; border-top: .5px solid var(--separator); font: 12px ui-monospace, Menlo, monospace; }
+.flist .f .lbl { margin-left: auto; font: 11.5px -apple-system, system-ui; color: var(--label-2); }
+/* Message: label + Recent pop-up button, a calm field, and a hint row. */
+.msg { margin-top: 4px; }
+.msg-head { display: flex; align-items: center; margin-bottom: 5px; }
+.msg-head label { font-size: 12px; font-weight: 600; }
+.msg-head .spacer { flex: 1; }
+.popbtn { display: inline-flex; align-items: center; gap: 5px; border: 0; font: inherit; font-size: 12px; padding: 2px 6px 2px 8px; border-radius: 6px; background: transparent; color: var(--label-2); }
+.popbtn:hover, .popbtn.open { background: var(--fill); color: var(--label); }
+.popbtn svg { width: 13px; height: 13px; }
+.popbtn .chev { width: 9px; height: 9px; opacity: .7; }
+.field { width: 100%; display: block; font: 13px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; padding: 8px 10px; border-radius: 8px; border: 0; background: var(--fill); box-shadow: inset 0 0 0 .5px var(--separator); color: var(--label); resize: none; outline: none; transition: box-shadow .15s; }
+.field::placeholder { color: var(--label-3); }
+.field:focus { background: var(--content); box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 35%, transparent), inset 0 0 0 1px var(--blue); }
+.msg-foot { display: flex; justify-content: space-between; margin-top: 5px; font-size: 11px; color: var(--label-3); }
+.msg-foot .count.long { color: var(--orange); }
+.recent { position: relative; }
+.recent .menu { position: absolute; right: 0; top: calc(100% + 4px); width: 340px; padding: 5px; border-radius: 9px; background: var(--menu); -webkit-backdrop-filter: blur(30px) saturate(1.6); backdrop-filter: blur(30px) saturate(1.6); box-shadow: var(--menu-ring); display: none; z-index: 5; }
+.recent .menu.open { display: block; }
+.recent .mi { display: flex; gap: 10px; align-items: baseline; padding: 4px 9px; border-radius: 5px; font-size: 12.5px; }
+.recent .mi span:first-child { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.recent .mi small { color: var(--label-3); font-size: 11px; flex: none; }
+.recent .mi:hover { background: var(--blue); color: #fff; } .recent .mi:hover small { color: rgba(255,255,255,.75); }
+.recent .mh { font-size: 11px; font-weight: 600; color: var(--label-3); padding: 2px 9px 3px; }
+.recent .sep { height: 1px; margin: 5px 9px; background: var(--separator); }
+.note { display: flex; gap: 8px; padding: 7px 10px; border-radius: 8px; font-size: 12px; margin-top: 8px; }
+.note.orange { background: color-mix(in srgb, var(--orange) 11%, transparent); box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--orange) 35%, transparent); }
+.note.blue { background: color-mix(in srgb, var(--blue) 10%, transparent); box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--blue) 35%, transparent); }
+.actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 14px; }
+.kbd { color: var(--label-3); font-size: 11.5px; margin-right: auto; }
+.opcard { position: absolute; left: 14px; right: 394px; bottom: 52px; background: var(--card); box-shadow: var(--window-shadow); border-radius: 10px; padding: 10px 12px; font-size: 12.5px; display: none; z-index: 40; }
+.opcard.open { display: flex; gap: 10px; align-items: center; }
+.opcard b { display: block; } .opcard small { color: var(--label-2); }
+
+.notes { margin-top: 18px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; }
+.card { background: var(--card); border-radius: 12px; box-shadow: var(--card-ring); padding: 14px 16px; }
+.card h2 { font-size: 13.5px; margin: 0 0 8px; }
+.card li { color: var(--label-2); margin: 3px 0; font-size: 12.5px; } .card ul { padding-left: 18px; margin: 0; }
+</style>
+</head>
+<body class="dark">
+<div class="page">
+  <div class="bar">
+    <h1>Files › Changes: choose what to commit — preview</h1>
+    <span class="muted">Product:</span>
+    <div class="seg" id="scen">
+      <button data-s="plugin" class="on">Plugin · Stable tag 1.0.5</button>
+      <button data-s="trunk">Plugin · Stable tag trunk</button>
+      <button data-s="theme">Theme</button>
+    </div>
+    <div class="seg" id="theme"><button data-t="light">Light</button><button data-t="dark" class="on">Dark</button></div>
+  </div>
+
+  <div class="window" id="win">
+    <div class="list">
+      <div class="fhead">
+        <div class="row-flex">
+          <div class="toggle2"><button class="on">Changes</button><button>All Files</button></div>
+          <div class="search">⌕ Filter by name</div><span class="spacer"></span>
+          <span class="muted" style="font-size:11.5px" id="countTxt"></span>
+        </div>
+        <div class="row-flex">
+          <button class="chip">Changed <span class="n">5</span></button><button class="chip">Unversioned <span class="n">2</span></button>
+          <button class="chip">Conflicted <span class="n">1</span></button><button class="chip" style="opacity:.55">Missing <span class="n">0</span></button>
+          <button class="chip">New on server <span class="n">?</span></button>
+        </div>
+      </div>
+      <div class="tbl" id="tbl"></div>
+      <div class="wcbar" id="wcbar"></div>
+    </div>
+    <div class="detail" id="detail"></div>
+
+    <div class="opcard" id="opcard"><span style="font-size:18px">✅</span><div><b id="opTitle"></b><small id="opDetail"></small></div><span class="spacer"></span><button class="btn" id="opRelease">Release as New Version…</button><button class="link" onclick="this.parentElement.classList.remove('open')">Close</button></div>
+
+    <div class="scrim" id="commitSheet"><div class="sheet">
+      <h3 id="cTitle"></h3>
+      <p id="cSites"></p>
+      <div class="flist" id="cList"></div>
+      <div class="msg">
+        <div class="msg-head"><label for="msg">Message</label><span class="spacer"></span>
+          <div class="recent"><button class="popbtn" id="recentBtn" aria-haspopup="menu">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="5.75"/><path d="M8 4.75V8l2.25 1.5"/></svg>Recent
+            <svg class="chev" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 3.5l3 3 3-3"/></svg></button>
+            <div class="menu" id="recentMenu" role="menu"><div class="mh">Recent messages for News Ticker for Elementor</div>
+              <div class="mi" role="menuitem"><span>Work in progress: ticker speed setting</span><small>2 days ago</small></div>
+              <div class="mi" role="menuitem"><span>Fix RTL arrows in the vertical layout</span><small>last week</small></div>
+              <div class="mi" role="menuitem"><span>Update banner and icon</span><small>Nov 28</small></div>
+              <div class="sep"></div><div class="mi" role="menuitem" data-clear-recent><span>Clear Recent Messages</span></div></div></div>
+        </div>
+        <textarea class="field" id="msg" rows="3" placeholder="What changed, e.g. Work in progress: ticker speed setting"></textarea>
+        <div class="msg-foot"><span>The first line is the summary shown in Activity and on Trac.</span><span class="count" id="msgCount">0 / 72</span></div>
+      </div>
+      <div id="cNotes"></div>
+      <div class="actions"><span class="kbd">⌘↩ commits · your message is kept if you cancel</span><button class="btn" data-close>Cancel</button><button class="btn blue" id="doCommit"></button></div>
+    </div></div>
+
+    <div class="scrim" id="revertSheet"><div class="sheet">
+      <h3 id="rTitle"></h3>
+      <p>ReleaseDock copies them to the Backups folder first, then puts them back the way WordPress.org has them. New files go to the Trash. <b>The revert itself can't be undone</b>: the backup is how you get these changes back.</p>
+      <div class="flist" id="rList"></div>
+      <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn red" id="doRevert"></button></div>
+    </div></div>
+  </div>
+
+  <div class="notes">
+    <div class="card"><h2>Choosing</h2><ul>
+      <li>Checkboxes only in <b>Changes</b>. Nothing ticked at first: there's no undo once it's on WordPress.org.</li>
+      <li>Header, group and folder boxes are three-state (all / some / none). Ticking a folder ticks the changes inside it.</li>
+      <li>Click a row to see its diff on the right; Space ticks the focused row; ⌘A ticks all.</li>
+      <li>A new folder is one item (its files go together).</li>
+    </ul></div>
+    <div class="card"><h2>What can't be ticked, and why</h2><ul>
+      <li>Conflict: "Resolve it first".</li>
+      <li>Ignored by SVN, and anything in <code>tags/</code>: "Released versions don't change."</li>
+      <li>Stable tag trunk: trunk files can't be committed (it would release them); assets still can.</li>
+      <li>Theme: nothing; theme changes are released as a new version.</li>
+    </ul></div>
+    <div class="card"><h2>Committing</h2><ul>
+      <li>The bar names the scope: <b>Commit 3 Items…</b>, <b>Revert 3 Items…</b> (a new folder counts as one item).</li>
+      <li>One commit, one revision, for trunk and assets together. The core commits exactly the ticked files, never whole folders.</li>
+      <li>The sheet warns about changes left behind (they still block New Release) and new files you didn't tick.</li>
+      <li>If the commit fails, nothing stays scheduled; the message and ticks are kept.</li>
+    </ul></div>
+  </div>
+</div>
+
+<script>
+// One item per change. dir: folder path the item sits in (for folder rows); group: trunk | assets | tags.
+const BASE = [
+  { id: 1, group: "trunk", dir: "trunk/includes", path: "trunk/includes/class-ticker.php", st: "M", label: "Modified" },
+  { id: 2, group: "trunk", dir: "trunk/includes", path: "trunk/includes/class-settings.php", st: "M", label: "Modified" },
+  { id: 3, group: "trunk", dir: "trunk", path: "trunk/readme.txt", st: "M", label: "Modified" },
+  { id: 4, group: "trunk", dir: "trunk", path: "trunk/blocks/ticker-v2/", st: "U", label: "New folder · 4 files", newDir: true },
+  { id: 5, group: "trunk", dir: "trunk", path: "trunk/assets/js/ticker.js", st: "C", label: "Conflict", off: "Resolve it first" },
+  { id: 6, group: "trunk", dir: "trunk", path: "trunk/debug.log", st: "I", label: "Ignored", off: "Ignored by SVN" },
+  { id: 7, group: "assets", dir: "assets", path: "assets/banner-1544x500.png", st: "M", label: "Modified" },
+  { id: 8, group: "assets", dir: "assets", path: "assets/screenshot-3.png", st: "U", label: "Unversioned" },
+];
+let items = [], checked = new Set(), focus = 3, scen = "plugin";
+const $ = (s) => document.querySelector(s);
+const offReason = (it) => {
+  if (scen === "theme") return "Theme changes are released as a new version";
+  if (it.off) return it.off;
+  if (scen === "trunk" && it.group === "trunk") return "Stable tag is trunk: committing would release it";
+  return "";
+};
+const selectable = () => items.filter((it) => !offReason(it));
+function boxState(list) {
+  const s = list.filter((it) => !offReason(it));
+  const n = s.filter((it) => checked.has(it.id)).length;
+  return { all: s.length > 0 && n === s.length, some: n > 0 && n < s.length, none: s.length === 0 };
+}
+function cb(list, key) {
+  const st = boxState(list);
+  return `<input type="checkbox" data-box="${key}" ${st.all ? "checked" : ""} ${st.none ? "disabled" : ""} data-mixed="${st.some ? 1 : 0}" aria-label="Select ${key}">`;
+}
+function render() {
+  const groups = [["trunk", "trunk/"], ["assets", "assets/"]];
+  let h = `<div class="tr th"><span class="ck">${cb(items, "all")}</span><span>Name</span><span>Here</span></div>`;
+  for (const [g, title] of groups) {
+    const gi = items.filter((it) => it.group === g);
+    if (!gi.length) continue;
+    h += `<div class="tr grp"><span class="ck">${cb(gi, "g:" + g)}</span><span class="nm">${title} <small>${gi.length} change${gi.length === 1 ? "" : "s"}</small></span><span></span></div>`;
+    const dirs = [...new Set(gi.map((it) => it.dir))];
+    for (const d of dirs) {
+      const di = gi.filter((it) => it.dir === d);
+      const sub = d !== g;
+      if (sub) h += `<div class="tr dir"><span class="ck">${cb(di, "d:" + d)}</span><span class="nm"><span class="tw">▾</span>📁 ${d.slice(g.length + 1)}/</span><span></span></div>`;
+      for (const it of di) {
+        const why = offReason(it);
+        const name = it.path.slice(d.length + 1);
+        h += `<div class="tr file ${why ? "off" : ""} ${focus === it.id ? "focus" : ""}" data-id="${it.id}" title="${why}">
+          <span class="ck"><input type="checkbox" data-id="${it.id}" ${checked.has(it.id) ? "checked" : ""} ${why ? "disabled" : ""} aria-label="Select ${it.path}"></span>
+          <span class="nm" style="padding-left:${sub ? 30 : 12}px">${it.newDir ? "📁 " : ""}${name}${why ? `<span class="why">— ${why}</span>` : ""}</span>
+          <span class="st ${it.st === "I" ? "I" : it.st}"><i>${it.st}</i>${it.label}</span></div>`;
+      }
+    }
+  }
+  $("#tbl").innerHTML = h;
+  document.querySelectorAll("input[data-mixed='1']").forEach((x) => (x.indeterminate = true));
+  const n = checked.size, total = selectable().length;
+  $("#countTxt").textContent = `${items.length} changes`;
+  const bar = $("#wcbar");
+  if (n === 0) {
+    bar.className = "wcbar";
+    bar.innerHTML = `<span class="muted">~/svn/advanced-news-ticker · r3841604 · ${items.length} local changes</span><span class="spacer"></span>
+      <button class="btn">Update</button><button class="btn">Clean Up</button><button class="btn red">Revert All…</button>`;
+  } else {
+    bar.className = "wcbar sel";
+    bar.innerHTML = `<b>${n} of ${total} selected</b>${n < total ? `<button class="link" data-all>Select All</button>` : ""}<button class="link" data-clear>Clear</button><span class="spacer"></span>
+      <button class="btn red" data-revert>Revert ${n} ${unit(n)}…</button><button class="btn blue" data-commit>Commit ${n} ${unit(n)}…</button>`;
+  }
+  renderDetail();
+}
+const unit = (n) => (n === 1 ? "Item" : "Items");
+function renderDetail() {
+  const it = items.find((x) => x.id === focus) ?? items[0];
+  if (!it) { $("#detail").innerHTML = `<p class="muted" style="text-align:center;margin-top:120px">No local changes.</p>`; return; }
+  const body = it.newDir
+    ? `<p class="muted" style="margin-top:10px">New folder, not in SVN yet:</p><div class="flist">${["block.json", "index.js", "style.css", "render.php"].map((f) => `<div class="f"><span class="st U"><i>U</i></span>${f}</div>`).join("")}</div>`
+    : it.st === "C" ? `<div class="note orange" style="margin-top:10px">⚠️ Changed here and on WordPress.org. Resolve it first.</div><button class="btn" style="margin-top:8px">Resolve…</button>`
+    : it.path.endsWith(".png") ? `<p class="muted" style="margin-top:10px">Image: before and after shown side by side.</p>`
+    : `<div class="diff"><div class="fh"><span class="mono">${it.path}</span><span><span class="g">+2</span> <span class="r">−1</span></span></div>
+        <div class="hk">@@ -41,6 +41,7 @@</div>
+        <div class="l"><span>41</span><span>41</span><code>  $speed = absint( $settings['speed'] );</code></div>
+        <div class="l del"><span>42</span><span></span><code>− $delay = 3000;</code></div>
+        <div class="l add"><span></span><span>42</span><code>+ $delay = max( 1000, $speed * 10 );</code></div>
+        <div class="l add"><span></span><span>43</span><code>+ $pause = ! empty( $settings['pause_on_hover'] );</code></div></div>`;
+  $("#detail").innerHTML = `<div class="row-flex"><span class="st ${it.st}"><i>${it.st}</i></span><b class="mono">${it.path}</b></div><div class="muted" style="font-size:11.5px;margin-top:3px">${it.label}</div>${body}`;
+}
+function idsFor(key) {
+  const scope = key === "all" ? items : key.startsWith("g:") ? items.filter((it) => it.group === key.slice(2)) : items.filter((it) => it.dir === key.slice(2));
+  return scope.filter((it) => !offReason(it)).map((it) => it.id);
+}
+$("#tbl").addEventListener("click", (e) => {
+  const box = e.target.closest("input[type=checkbox]");
+  if (box) {
+    if (box.dataset.id) { const id = +box.dataset.id; checked.has(id) ? checked.delete(id) : checked.add(id); }
+    else { const ids = idsFor(box.dataset.box); const all = ids.every((i) => checked.has(i)); ids.forEach((i) => (all ? checked.delete(i) : checked.add(i))); }
+    render(); return;
+  }
+  const row = e.target.closest(".tr.file");
+  if (row) { focus = +row.dataset.id; render(); }
+});
+document.addEventListener("keydown", (e) => {
+  if ($(".scrim.open")) { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") $("#commitSheet.open #doCommit")?.click(); if (e.key === "Escape") $(".scrim.open").classList.remove("open"); return; }
+  if (e.key === " " && document.activeElement?.tagName !== "TEXTAREA") { e.preventDefault(); const it = items.find((x) => x.id === focus); if (it && !offReason(it)) { checked.has(it.id) ? checked.delete(it.id) : checked.add(it.id); render(); } }
+  if ((e.metaKey || e.ctrlKey) && e.key === "a") { e.preventDefault(); selectable().forEach((it) => checked.add(it.id)); render(); }
+});
+$("#wcbar").addEventListener("click", (e) => {
+  if (e.target.dataset.all !== undefined) { selectable().forEach((it) => checked.add(it.id)); render(); }
+  if (e.target.dataset.clear !== undefined) { checked.clear(); render(); }
+  if (e.target.dataset.commit !== undefined) openCommit();
+  if (e.target.dataset.revert !== undefined) openRevert();
+});
+function listHtml(sel) {
+  return ["trunk", "assets"].map((g) => { const gi = sel.filter((it) => it.group === g); return gi.length ? `<div class="gh">${g}/ (${gi.length})</div>` + gi.map((it) => `<div class="f"><span class="st ${it.st}"><i>${it.st}</i></span>${it.path}<span class="lbl">${it.label}</span></div>`).join("") : ""; }).join("");
+}
+function openCommit() {
+  const sel = items.filter((it) => checked.has(it.id));
+  const n = sel.length, trunk = sel.some((it) => it.group === "trunk"), readme = sel.some((it) => it.path === "trunk/readme.txt");
+  $("#cTitle").textContent = `Commit ${n} ${n === 1 ? "item" : "items"} to WordPress.org`;
+  $("#cSites").innerHTML = trunk
+    ? `Nothing is released: sites keep getting the <b>Stable tag 1.0.5</b> until you release a new version.${readme ? " Your readme.txt still says <b>Stable tag: 1.0.5</b> after this commit." : ""}`
+    : `Only <b>assets/</b>: the plugin page's images change; what sites install doesn't.`;
+  $("#cList").innerHTML = listHtml(sel);
+  const left = items.filter((it) => !checked.has(it.id)).length;
+  const forgot = items.filter((it) => !checked.has(it.id) && it.st === "U" && !offReason(it) && it.group === "trunk");
+  let notes = "";
+  if (forgot.length) notes += `<div class="note blue">ℹ️ <span><b>${forgot.map((f) => f.path).join(", ")}</b> is new and not selected. Tick it if this work needs it.</span></div>`;
+  if (sel.some((it) => it.group === "assets")) notes += `<div class="note orange">⚠️ <span>Your assets folder <span class="mono">~/Dev/news-ticker/.wordpress-org</span> has an older <b>banner-1544x500.png</b>. Update it too, or the next release puts the old one back.</span></div>`;
+  if (left) notes += `<div class="note orange">⚠️ <span><b>${left} change${left === 1 ? "" : "s"} stay local.</b> New Release needs a clean working copy: commit or revert ${left === 1 ? "it" : "them"} before releasing.</span></div>`;
+  $("#cNotes").innerHTML = notes;
+  $("#doCommit").textContent = `Commit ${n} ${n === 1 ? "Item" : "Items"}`;
+  $("#commitSheet").classList.add("open"); $("#msg").focus();
+}
+function openRevert() {
+  const sel = items.filter((it) => checked.has(it.id)), n = sel.length;
+  $("#rTitle").textContent = `Revert ${n} ${n === 1 ? "item" : "items"}?`;
+  $("#rList").innerHTML = listHtml(sel);
+  $("#doRevert").textContent = `Back Up and Revert ${n} ${n === 1 ? "Item" : "Items"}`;
+  $("#revertSheet").classList.add("open");
+}
+const countMsg = () => { const first = $("#msg").value.split("\n")[0].length, c = $("#msgCount"); c.textContent = `${first} / 72`; c.classList.toggle("long", first > 72); };
+$("#msg").addEventListener("input", countMsg);
+$("#recentBtn").onclick = (e) => { e.stopPropagation(); $("#recentMenu").classList.toggle("open"); $("#recentBtn").classList.toggle("open", $("#recentMenu").classList.contains("open")); };
+document.addEventListener("click", () => { $("#recentMenu").classList.remove("open"); $("#recentBtn").classList.remove("open"); });
+$("#recentMenu").onclick = (e) => { const mi = e.target.closest(".mi"); if (!mi) return; if (mi.dataset.clearRecent === undefined) { $("#msg").value = mi.querySelector("span").textContent; countMsg(); $("#msg").focus(); } };
+document.querySelectorAll("[data-close]").forEach((b) => (b.onclick = () => b.closest(".scrim").classList.remove("open")));
+function done(title, detail, release) {
+  items = items.filter((it) => !checked.has(it.id)); checked.clear(); focus = items[0]?.id; render();
+  $("#opTitle").textContent = title; $("#opDetail").textContent = detail; $("#opRelease").style.display = release ? "" : "none";
+  $("#opcard").classList.add("open");
+}
+$("#doCommit").onclick = () => {
+  if (!$("#msg").value.trim()) { $("#msg").focus(); $("#msg").placeholder = "Write a commit message first"; return; }
+  const sel = items.filter((it) => checked.has(it.id)), t = sel.filter((it) => it.group === "trunk").length, a = sel.length - t;
+  $("#commitSheet").classList.remove("open");
+  done("Committed r3842001", [t && `${t} to trunk`, a && `${a} to assets`].filter(Boolean).join(", ") + ". Nothing was released.", t > 0);
+  $("#msg").value = "";
+};
+$("#doRevert").onclick = () => { const n = checked.size; $("#revertSheet").classList.remove("open"); done(`Reverted ${n} ${n === 1 ? "item" : "items"}`, "Backed up to Backups/advanced-news-ticker-2026-12-09-revert.", false); };
+document.querySelectorAll("#scen button").forEach((b) => (b.onclick = () => { document.querySelectorAll("#scen button").forEach((x) => x.classList.toggle("on", x === b)); scen = b.dataset.s; checked.clear(); render(); }));
+document.querySelectorAll("#theme button").forEach((b) => (b.onclick = () => { document.querySelectorAll("#theme button").forEach((x) => x.classList.toggle("on", x === b)); document.body.classList.toggle("dark", b.dataset.t === "dark"); }));
+items = BASE.map((x) => ({ ...x })); render();
+</script>
+</body>
+</html>

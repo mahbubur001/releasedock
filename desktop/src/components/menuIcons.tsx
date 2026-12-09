@@ -3,6 +3,8 @@
 const PATHS = {
   refresh: "M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3",
   update: "M8 2.5v7M5 6.5l3 3 3-3M2.5 10.5v2a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2",
+  // Update's arrow reversed: local work goes up to WordPress.org.
+  commit: "M8 9.5v-7M5 5.5l3-3 3 3M2.5 10.5v2a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2",
   release: "M14 2 7 9M14 2l-4.5 12L7 9 2 6.5z",
   restore: "M2.5 3v3.5H6M2.9 6.3A5.5 5.5 0 1 1 2.5 9",
   readme: "M4 2h5l3 3v9H4zM9 2v3h3M6 8.5h4M6 11h4",

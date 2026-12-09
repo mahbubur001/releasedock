@@ -2,12 +2,19 @@ import { useState } from "react";
 
 type Tab = "overview" | "activity" | "releases" | "files";
 
-export function ProductTabs({ tab, onChange }: { tab: Tab; onChange: (tab: Tab) => void }) {
+/** `filesCounts`: local changes (↑) and files new on WordPress.org (↓), each hidden at zero. */
+export function ProductTabs({ tab, onChange, filesCounts }: { tab: Tab; onChange: (tab: Tab) => void; filesCounts?: { out: number; in: number } }) {
   const tabs: [Tab, string][] = [["overview", "Overview"], ["activity", "Activity"], ["releases", "Releases"], ["files", "Files"]];
+  const out = filesCounts?.out ?? 0, incoming = filesCounts?.in ?? 0;
+  const tip = [out && `${out} local change${out === 1 ? "" : "s"}`, incoming && `${incoming} file${incoming === 1 ? "" : "s"} new on WordPress.org`].filter(Boolean).join(" · ");
   return (
     <div className="seg">
       {tabs.map(([key, label]) => (
-        <button key={key} className={tab === key ? "on" : ""} onClick={() => onChange(key)}>{label}</button>
+        <button key={key} className={tab === key ? "on" : ""} title={key === "files" && tip ? tip : undefined} onClick={() => onChange(key)}>
+          {label}
+          {key === "files" && out > 0 && <span className="tab-count">↑{out}</span>}
+          {key === "files" && incoming > 0 && <span className="tab-count">↓{incoming}</span>}
+        </button>
       ))}
     </div>
   );

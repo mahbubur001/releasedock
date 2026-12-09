@@ -4,8 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { Linkify } from "../../components/Linkify";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { ActivityEntry, FeedItem, Product, productTabs, screenApi, ServerComparison } from "../../api";
-import { DiffView, parseDiff } from "./DiffView";
+import { DiffView, parseDiff, WrapToggle } from "./DiffView";
 import { Ago, Blank, directoryLinks, Ic, Skel, useAsync } from "./shared";
+import { PaneSplitter } from "../../components/Resize";
 
 type Filter = "all" | "unreleased" | "server" | "mine" | "releases" | "wporg";
 type Row = { kind: "commit"; c: ActivityEntry; at: number } | { kind: "event"; e: FeedItem; at: number };
@@ -193,6 +194,7 @@ export function ActivityTabV3({ product, server, onRead, onNewRelease }: {
           <div style={{ marginTop: 8 }}>Showing the last {entries.length} commits to {product.slug} only</div>
         </div>
       </div>
+      <PaneSplitter id="activity" />
       <div className="detail">{current ? (current.kind === "commit" ? <CommitDetail product={product} c={current.c} serverOnly={isOnServerOnly(current.c)} trac={links?.trac} /> : <EventDetail e={current.e} />) : null}</div>
     </div></div>
   );
@@ -229,7 +231,7 @@ function CommitDetail({ product, c, serverOnly, trac }: { product: Product; c: A
         {diff.loading && !diff.data ? <p className="muted" style={{ marginTop: 10 }}><span className="spinner" /> Reading the change…</p>
           : diff.error ? <p className="selectable" style={{ color: "var(--red)", marginTop: 10 }}>{diff.error}</p>
           : shown ? <>
-            <div className="row-flex" style={{ marginTop: 10 }}><span className="spacer" /><div className="toggle2">
+            <div className="row-flex" style={{ marginTop: 10 }}><span className="spacer" /><WrapToggle /><div className="toggle2">
               <button className={!split ? "on" : ""} onClick={() => setSplit(false)}>Inline</button><button className={split ? "on" : ""} onClick={() => setSplit(true)}>Split</button></div></div>
             <DiffView file={shown} split={split} />
           </> : <p className="muted" style={{ marginTop: 10 }}>No text changes to show (folders, copies or binary files).</p>}

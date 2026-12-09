@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ReleaseDock — Files: Delete and Wrap (preview)</title>
+<style>
+:root {
+  --blue: #007aff; --green: #34c759; --orange: #ff9500; --red: #ff3b30; --purple: #af52de; --gray: #8e8e93;
+  --label: rgba(0,0,0,.86); --label-2: rgba(0,0,0,.54); --label-3: rgba(0,0,0,.30);
+  --separator: rgba(0,0,0,.09); --fill: rgba(0,0,0,.05); --hover: rgba(0,0,0,.045);
+  --content: #ffffff; --sidebar: #ececf0; --card: #ffffff; --group: #f5f5f7;
+  --card-ring: 0 0 0 .5px rgba(0,0,0,.10), 0 1px 2px rgba(0,0,0,.05);
+  --control: #ffffff; --control-ring: 0 0 0 .5px rgba(0,0,0,.16), 0 .5px 1.5px rgba(0,0,0,.10);
+  --menu: rgba(246,246,248,.86); --menu-ring: 0 0 0 .5px rgba(0,0,0,.22), 0 10px 30px rgba(0,0,0,.22);
+  --window-shadow: 0 0 0 .5px rgba(0,0,0,.22), 0 30px 80px rgba(0,0,0,.28), 0 8px 24px rgba(0,0,0,.12);
+  --wallpaper: radial-gradient(1200px 700px at 12% 8%, #8fb8ff 0%, transparent 60%), radial-gradient(900px 700px at 92% 18%, #f7a8d8 0%, transparent 55%), #dfe6f3;
+}
+.dark {
+  --blue: #0a84ff; --green: #30d158; --orange: #ff9f0a; --red: #ff453a; --purple: #bf5af2; --gray: #98989d;
+  --label: rgba(255,255,255,.90); --label-2: rgba(255,255,255,.56); --label-3: rgba(255,255,255,.28);
+  --separator: rgba(255,255,255,.09); --fill: rgba(255,255,255,.06); --hover: rgba(255,255,255,.06);
+  --content: #1e1e20; --sidebar: #29292d; --card: #2a2a2d; --group: #262629;
+  --card-ring: 0 0 0 .5px rgba(255,255,255,.08), 0 1px 2px rgba(0,0,0,.3);
+  --control: rgba(255,255,255,.12); --control-ring: 0 0 0 .5px rgba(255,255,255,.10), 0 .5px 1px rgba(0,0,0,.4);
+  --menu: rgba(44,44,48,.88); --menu-ring: 0 0 0 .5px rgba(0,0,0,.8), inset 0 0 0 .5px rgba(255,255,255,.14), 0 10px 30px rgba(0,0,0,.5);
+  --window-shadow: 0 0 0 .5px rgba(0,0,0,.8), inset 0 0 0 .5px rgba(255,255,255,.12), 0 30px 80px rgba(0,0,0,.55);
+  --wallpaper: radial-gradient(1200px 700px at 12% 8%, #1d3a78 0%, transparent 60%), radial-gradient(900px 700px at 92% 18%, #5a1f52 0%, transparent 55%), #101218;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 13px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; color: var(--label); background: var(--wallpaper); min-height: 100vh; cursor: default; }
+.page { max-width: 1180px; margin: 0 auto; padding: 28px 24px 60px; }
+.bar { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+.bar h1 { font-size: 17px; margin: 0 auto 0 0; }
+.seg { display: inline-flex; background: var(--fill); border-radius: 7px; padding: 2px; }
+.seg button { border: 0; background: none; color: var(--label); font: inherit; font-size: 12px; padding: 3px 10px; border-radius: 5px; }
+.seg button.on { background: var(--control); box-shadow: var(--control-ring); }
+h2.sec { font-size: 13px; margin: 26px 0 10px; color: var(--label); }
+h2.sec span { font-weight: 400; color: var(--label-2); }
+
+/* Files tab mock */
+.window { display: flex; height: 430px; border-radius: 12px; overflow: hidden; box-shadow: var(--window-shadow); background: var(--content); position: relative; }
+.list { flex: 1; min-width: 0; overflow: hidden; }
+.thead, .row { display: grid; grid-template-columns: 1fr 120px 90px 70px; align-items: center; }
+.thead { font-size: 11.5px; color: var(--label-2); font-weight: 500; padding: 6px 10px; border-bottom: .5px solid var(--separator); }
+.row { padding: 6px 10px; border-bottom: .5px solid var(--separator); font-size: 12.5px; }
+.row .n { display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+.row .muted, .muted { color: var(--label-2); }
+.row.sel { background: color-mix(in srgb, var(--blue) 14%, transparent); }
+.row.ctx { box-shadow: inset 0 0 0 2px var(--blue); border-radius: 4px; }
+.row.del { color: var(--label-2); text-decoration: line-through; }
+.st { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; }
+.st i { font-style: normal; font-weight: 700; font-size: 10px; width: 14px; height: 14px; border-radius: 4px; display: grid; place-items: center; color: #fff; background: var(--blue); }
+.st.U i { background: var(--gray); } .st.D i { background: var(--red); }
+.ic { width: 14px; text-align: center; color: var(--label-2); }
+.detail { width: 400px; flex: none; border-left: .5px solid var(--separator); background: var(--group); padding: 16px 18px; overflow: auto; }
+
+/* Native-style menu, as in product-context-menu.html */
+.menu { position: absolute; z-index: 50; min-width: 252px; padding: 5px; border-radius: 9px; background: var(--menu); -webkit-backdrop-filter: blur(30px) saturate(1.6); backdrop-filter: blur(30px) saturate(1.6); box-shadow: var(--menu-ring); font-size: 13px; color: var(--label); }
+.mi { display: flex; align-items: center; gap: 8px; height: 22px; padding: 0 10px 0 8px; border-radius: 5px; white-space: nowrap; }
+.mi .ic { width: 16px; font-size: 12px; }
+.mi .kb { margin-left: auto; padding-left: 24px; color: var(--label-3); }
+.mi:hover:not(.off) { background: var(--blue); color: #fff; } .mi:hover:not(.off) .ic, .mi:hover:not(.off) .kb { color: #fff; }
+.mi.off { color: var(--label-3); } .mi.off .ic { color: var(--label-3); }
+.mi.danger:not(.off) { color: var(--red); } .mi.danger:not(.off) .ic { color: var(--red); }
+.mi.danger:hover:not(.off) { background: var(--red); color: #fff; }
+.sep { height: 1px; margin: 5px 10px; background: var(--separator); }
+.tip { position: absolute; z-index: 51; font-size: 11.5px; padding: 4px 8px; border-radius: 6px; background: var(--card); box-shadow: var(--card-ring), 0 4px 12px rgba(0,0,0,.2); color: var(--label-2); max-width: 300px; }
+
+/* Sheets */
+.scrim { position: absolute; inset: 0; background: rgba(0,0,0,.25); display: none; align-items: flex-start; justify-content: center; padding-top: 50px; z-index: 60; }
+.scrim.open { display: flex; }
+.sheet { width: 460px; background: var(--card); border-radius: 12px; padding: 20px; box-shadow: var(--window-shadow); }
+.sheet h3 { margin: 0 0 6px; font-size: 14px; }
+.sheet p { margin: 0 0 10px; color: var(--label-2); }
+.file { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; background: var(--fill); font: 12px ui-monospace, Menlo, monospace; margin: 10px 0; }
+.field { width: 100%; font: inherit; padding: 6px 8px; border-radius: 6px; border: 0; background: var(--control); box-shadow: var(--control-ring); color: var(--label); }
+.warnbox { display: flex; gap: 8px; padding: 8px 10px; border-radius: 8px; font-size: 12px; margin-top: 10px; background: color-mix(in srgb, var(--orange) 11%, transparent); box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--orange) 35%, transparent); }
+.actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.btn { border: 0; font: inherit; padding: 4px 14px; border-radius: 6px; background: var(--control); box-shadow: var(--control-ring); color: var(--label); }
+.btn.sm { font-size: 12px; padding: 2px 9px; }
+.btn.blue { background: var(--blue); color: #fff; box-shadow: none; }
+.btn.danger { background: var(--red); color: #fff; box-shadow: none; }
+.toast { position: absolute; bottom: 16px; left: 50%; transform: translate(-50%, 10px); background: var(--card); box-shadow: var(--window-shadow); border-radius: 10px; padding: 9px 14px; opacity: 0; transition: .2s; z-index: 70; font-size: 12.5px; white-space: nowrap; }
+.toast.open { opacity: 1; transform: translate(-50%, 0); }
+
+/* Diff detail */
+.dhead { display: flex; align-items: center; gap: 8px; }
+.dhead b { font: 600 12.5px ui-monospace, Menlo, monospace; }
+.dhead .sp { flex: 1; }
+.toggle2 { display: inline-flex; background: var(--fill); border-radius: 7px; padding: 2px; }
+.toggle2 button { border: 0; background: none; color: var(--label); font: inherit; font-size: 11.5px; padding: 2px 9px; border-radius: 5px; }
+.toggle2 button.on { background: var(--control); box-shadow: var(--control-ring); }
+.wrapbtn { border: 0; font: inherit; font-size: 11.5px; padding: 3px 8px; border-radius: 6px; background: var(--fill); color: var(--label-2); display: inline-flex; gap: 4px; align-items: center; }
+.wrapbtn.on { background: color-mix(in srgb, var(--blue) 18%, transparent); color: var(--blue); }
+.wrapbtn svg { width: 13px; height: 13px; }
+.diff { margin-top: 10px; border-radius: 9px; overflow: hidden; box-shadow: var(--card-ring); background: var(--card); font: 11.5px/1.5 "SF Mono", ui-monospace, Menlo, monospace; }
+.diff .fh { display: flex; padding: 6px 10px; border-bottom: .5px solid var(--separator); }
+.diff .fh span:last-child { margin-left: auto; } .g { color: var(--green); } .r { color: var(--red); }
+.diff .rows { overflow-x: auto; }
+.diff .hunk { color: var(--label-3); background: var(--fill); padding: 2px 10px; }
+.l { display: grid; grid-template-columns: 30px 30px 14px 1fr; }
+.l .no { text-align: right; color: var(--label-3); padding-right: 4px; }
+.l .sg { text-align: center; }
+.l code { font: inherit; white-space: pre; }
+.diff.wrap .l code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.diff:not(.wrap) .rows .inner { width: max-content; min-width: 100%; }
+.l.add { background: color-mix(in srgb, var(--green) 16%, transparent); } .l.add .sg { color: var(--green); }
+.l.del { background: color-mix(in srgb, var(--red) 16%, transparent); } .l.del .sg { color: var(--red); }
+
+/* Notes */
+.notes { margin-top: 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.card { background: var(--card); border-radius: 12px; box-shadow: var(--card-ring); padding: 16px 18px; }
+.card h2 { font-size: 14px; margin: 0 0 10px; }
+.card p, .card li { color: var(--label-2); }
+.card ul { padding-left: 18px; margin: 0; } .card li { margin: 3px 0; }
+code.k { font: 11.5px ui-monospace, Menlo, monospace; }
+</style>
+</head>
+<body class="dark">
+<div class="page">
+  <div class="bar">
+    <h1>Files: Delete and Wrap — preview</h1>
+    <span class="muted">Right-click on:</span>
+    <div class="seg" id="scen">
+      <button data-s="asset" class="on">Asset</button>
+      <button data-s="asset-folder">Asset, also in assets folder</button>
+      <button data-s="unver">Unversioned</button>
+      <button data-s="trunk">Trunk file</button>
+      <button data-s="tag">Tag file</button>
+    </div>
+    <div class="seg" id="theme"><button data-t="light">Light</button><button data-t="dark" class="on">Dark</button></div>
+  </div>
+
+  <h2 class="sec">A. Delete in the Files context menu <span>· hover the disabled item to see why · click the red item to open its sheet</span></h2>
+  <div class="window" id="win">
+    <div class="list">
+      <div class="thead"><span>Name</span><span>Here</span><span>On server</span><span>Revision</span></div>
+      <div id="rows"></div>
+    </div>
+    <div class="detail"><p class="muted" style="text-align:center;margin-top:120px">Select a file to see its changes.</p></div>
+    <div class="menu" id="menu"></div>
+    <div class="tip" id="tip" style="display:none"></div>
+
+    <div class="scrim" id="delSheet"><div class="sheet">
+      <h3>Delete <span class="fname"></span> from WordPress.org?</h3>
+      <p>ReleaseDock removes it from <b>assets/</b> and commits only this file, right away. Nothing else in the working copy is committed, and no new version is released.</p>
+      <div class="file"><span class="st D"><i>D</i></span><span class="fpath"></span></div>
+      <input class="field" id="msg" value="">
+      <div class="warnbox" id="folderWarn"><span>⚠️</span><span><b class="fname"></b> is also in your assets folder <code class="k">~/Dev/news-ticker/.wordpress-org</code>. Delete it there too, or the next release puts it back.</span></div>
+      <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn danger" id="doDelete">Delete and Commit</button></div>
+    </div></div>
+
+    <div class="scrim" id="trashSheet"><div class="sheet">
+      <h3>Move .DS_Store to the Trash?</h3>
+      <p>It isn't in SVN, so nothing changes on WordPress.org. You can put it back from the Trash.</p>
+      <div class="file"><span class="st U"><i>U</i></span>trunk/.DS_Store</div>
+      <div class="actions"><button class="btn" data-close>Cancel</button><button class="btn danger" id="doTrash">Move to Trash</button></div>
+    </div></div>
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <div class="notes">
+    <div class="card"><h2>Which files can be deleted</h2><ul>
+      <li><b>assets/</b>: "Delete from WordPress.org…" deletes and commits that one file in a single step, so the working copy never sits with a pending deletion that would block New Release.</li>
+      <li><b>Unversioned</b> (not in SVN): "Move to Trash". Local only.</li>
+      <li><b>trunk/</b>: disabled. Remove the file from your package; New Release removes it from trunk with every safety check.</li>
+      <li><b>tags/</b>: disabled. Released versions don't change.</li>
+    </ul></div>
+    <div class="card"><h2>Safety rules for the asset delete</h2><ul>
+      <li>Refused while a release is staged, like Commit to Trunk.</li>
+      <li>Refused if the file has its own local changes: "Revert or commit its changes first."</li>
+      <li>Commits only <code class="k">assets/&lt;file&gt;</code>, then checks the server shows that revision.</li>
+      <li>Uses the saved SVN password; asks for it if it's missing.</li>
+      <li>If an assets folder is set and has the same file, the sheet says so (scenario 2).</li>
+    </ul></div>
+  </div>
+
+  <h2 class="sec">B. Wrap long lines in diffs <span>· the toggle works · same control in Files, Activity and the Review sheet</span></h2>
+  <div style="display:flex;gap:16px;align-items:flex-start">
+    <div class="window" style="width:420px;height:auto;flex:none"><div class="detail" style="width:100%;border:0">
+      <div class="dhead"><span class="st"><i>M</i></span><b>trunk/readme.txt</b><span class="sp"></span>
+        <button class="wrapbtn on" id="wrapBtn" title="Wrap long lines"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 4h12M2 8h9a2.5 2.5 0 010 5H8m0 0l2-2m-2 2l2 2M2 12h3"/></svg>Wrap</button>
+        <div class="toggle2"><button class="on">Inline</button><button>Split</button></div></div>
+      <div class="muted" style="font-size:11.5px;margin-top:3px">Last changed in r3841498 · 5 KB</div>
+      <div class="diff wrap" id="diff">
+        <div class="fh"><span>trunk/readme.txt</span><span><span class="g">+1</span> <span class="r">−1</span></span></div>
+        <div class="rows"><div class="inner">
+          <div class="hunk">@@ -20,7 +20,7 @@</div>
+          <div class="l"><span class="no">21</span><span class="no">21</span><span class="sg"></span><code>== 👉 Key Features ==</code></div>
+          <div class="l"><span class="no">22</span><span class="no">22</span><span class="sg"></span><code></code></div>
+          <div class="l del"><span class="no">23</span><span class="no"></span><span class="sg">−</span><code>- **8 Different Layouts:** Choose from eight professionally designed ticker layouts to match your site.</code></div>
+          <div class="l add"><span class="no"></span><span class="no">23</span><span class="sg">+</span><code>- **8 Different Layouts:** Choose from eight professionally designed ticker layouts to match any site style.</code></div>
+          <div class="l"><span class="no">24</span><span class="no">24</span><span class="sg"></span><code>- **General Settings:** Easily configure basic settings like speed, direction and pause on hover.</code></div>
+          <div class="l"><span class="no">25</span><span class="no">25</span><span class="sg"></span><code>- **Query Builder:** Advanced query options to filter posts by category, tag or author.</code></div>
+        </div></div>
+      </div>
+    </div></div>
+    <div class="card" style="flex:1"><h2>How Wrap behaves</h2><ul>
+      <li><b>On</b> (default): long lines wrap inside the pane; line numbers stay at the top of each line. Readme prose is readable without scrolling.</li>
+      <li><b>Off</b>: lines keep their shape and the diff scrolls sideways. Today lines are cut off with "…" and the change can't be seen at all.</li>
+      <li>The choice is remembered and shared by every diff: Files detail, Activity commit diff and the Review sheet.</li>
+      <li>Works in Split view too: each side wraps on its own.</li>
+    </ul></div>
+  </div>
+</div>
+
+<script>
+const ROWS = {
+  asset: [["▾ assets", "", "", ""], ["   banner-1544x500.png", "", "", "r3242063"], ["   screenshot-01.png", "", "", "r3242063", "ctx"], ["   screenshot-02.png", "", "", "r3242063"]],
+  unver: [["▾ trunk", "", "", ""], ["   readme.txt", "M", "", "r3841498"], ["   .DS_Store", "U", "", "", "ctx"], ["   index.php", "", "", "r3242590"]],
+  trunk: [["▾ trunk", "", "", ""], ["   includes/old-widget.php", "", "", "r3278651", "ctx"], ["   readme.txt", "M", "", "r3841498"], ["   index.php", "", "", "r3242590"]],
+  tag: [["▾ tags/1.0.5", "", "", ""], ["   readme.txt", "", "", "r3841498", "ctx"], ["   advanced-news-ticker.php", "", "", "r3841498"]],
+};
+ROWS["asset-folder"] = ROWS.asset;
+const MENUS = {
+  asset: [["✎", "Edit", "⌘E", "Images open in Finder"], ["👤", "Show Authors", "", "Images have no lines to show"], "-", ["📁", "Show in Finder"], ["⧉", "Copy Path"], "-", ["🗑", "Delete from WordPress.org…", "", null, "danger", "del"]],
+  unver: [["✎", "Edit", "⌘E"], ["👤", "Show Authors", "", "Not in SVN yet"], "-", ["📁", "Show in Finder"], ["⧉", "Copy Path"], "-", ["🗑", "Move to Trash…", "", null, "danger", "trash"]],
+  trunk: [["✎", "Edit", "⌘E"], ["👤", "Show Authors"], "-", ["📁", "Show in Finder"], ["⧉", "Copy Path"], "-", ["🗑", "Delete…", "", "Remove it from your package: New Release removes it from trunk.", "danger"]],
+  tag: [["✎", "Edit", "⌘E", "Released versions don't change."], ["👤", "Show Authors"], "-", ["📁", "Show in Finder"], ["⧉", "Copy Path"], "-", ["🗑", "Delete…", "", "Released versions don't change.", "danger"]],
+};
+MENUS["asset-folder"] = MENUS.asset;
+let scen = "asset";
+const $ = (s) => document.querySelector(s);
+function render() {
+  $("#rows").innerHTML = ROWS[scen].map(([n, here, srv, rev, c]) => `<div class="row ${c || ""}" ${c ? 'id="ctxRow"' : ""}><span class="n">${n.replace(/^ +/, (m) => "&nbsp;".repeat(m.length * 2))}</span><span>${here ? `<span class="st ${here}"><i>${here}</i>${here === "U" ? "Unversioned" : "Modified"}</span>` : ""}</span><span>${srv}</span><span class="muted">${rev}</span></div>`).join("");
+  const menu = $("#menu");
+  menu.innerHTML = MENUS[scen].map((m) => m === "-" ? '<div class="sep"></div>' : `<div class="mi ${m[3] ? "off" : ""} ${m[4] || ""}" data-off="${m[3] || ""}" data-act="${m[5] || ""}"><span class="ic">${m[0]}</span>${m[1]}${m[2] ? `<span class="kb">${m[2]}</span>` : ""}</div>`).join("");
+  const row = $("#ctxRow"), win = $("#win").getBoundingClientRect(), r = row.getBoundingClientRect();
+  menu.style.left = (r.left - win.left + 180) + "px"; menu.style.top = (r.bottom - win.top - 4) + "px";
+  $("#tip").style.display = "none";
+}
+$("#menu").addEventListener("mouseover", (e) => {
+  const mi = e.target.closest(".mi"), tip = $("#tip");
+  if (!mi || !mi.dataset.off) { tip.style.display = "none"; return; }
+  const win = $("#win").getBoundingClientRect(), r = mi.getBoundingClientRect();
+  tip.textContent = mi.dataset.off; tip.style.display = "block";
+  tip.style.left = (r.right - win.left + 6) + "px"; tip.style.top = (r.top - win.top) + "px";
+});
+$("#menu").addEventListener("click", (e) => {
+  const act = e.target.closest(".mi")?.dataset.act;
+  if (act === "del") {
+    const name = "screenshot-01.png";
+    document.querySelectorAll(".fname").forEach((x) => x.textContent = name);
+    $(".fpath").textContent = "assets/" + name;
+    $("#msg").value = "Remove " + name + " from assets";
+    $("#folderWarn").style.display = scen === "asset-folder" ? "flex" : "none";
+    $("#delSheet").classList.add("open");
+  }
+  if (act === "trash") $("#trashSheet").classList.add("open");
+});
+document.querySelectorAll("[data-close]").forEach((b) => b.onclick = () => b.closest(".scrim").classList.remove("open"));
+function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("open"); setTimeout(() => el.classList.remove("open"), 2600); }
+$("#doDelete").onclick = () => { $("#delSheet").classList.remove("open"); $("#ctxRow").classList.add("del"); $("#menu").style.display = "none"; toast("Committed r3842001: removed assets/screenshot-01.png"); setTimeout(() => { $("#menu").style.display = ""; render(); }, 2800); };
+$("#doTrash").onclick = () => { $("#trashSheet").classList.remove("open"); $("#ctxRow").style.display = "none"; $("#menu").style.display = "none"; toast(".DS_Store moved to the Trash"); setTimeout(() => { $("#menu").style.display = ""; render(); }, 2800); };
+document.querySelectorAll("#scen button").forEach((b) => b.onclick = () => { document.querySelectorAll("#scen button").forEach((x) => x.classList.toggle("on", x === b)); scen = b.dataset.s; render(); });
+document.querySelectorAll("#theme button").forEach((b) => b.onclick = () => { document.querySelectorAll("#theme button").forEach((x) => x.classList.toggle("on", x === b)); document.body.classList.toggle("dark", b.dataset.t === "dark"); });
+$("#wrapBtn").onclick = () => { const on = !$("#diff").classList.contains("wrap"); $("#diff").classList.toggle("wrap", on); $("#wrapBtn").classList.toggle("on", on); };
+render();
+</script>
+</body>
+</html>
