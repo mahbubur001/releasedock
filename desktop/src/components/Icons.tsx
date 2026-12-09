@@ -17,6 +17,9 @@ export const PlusIcon = (p: Props) => (
 export const GearIcon = (p: Props) => (
   <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.5} className={p.className}><circle cx="10" cy="10" r="2.6" /><circle cx="10" cy="10" r="5.4" /><path d="M10 1.8v2.1M10 16.1v2.1M18.2 10h-2.1M3.9 10H1.8M15.8 4.2l-1.5 1.5M5.7 14.3l-1.5 1.5M15.8 15.8l-1.5-1.5M5.7 5.7 4.2 4.2" /></svg>
 );
+export const SidebarIcon = (p: Props) => (
+  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} className={p.className}><rect x="2" y="3" width="12" height="10" rx="2" /><path d="M6 3v10" /></svg>
+);
 export const RefreshIcon = (p: Props) => (
   <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} className={p.className}><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" /></svg>
 );

@@ -438,17 +438,17 @@ button.guidance { border: 0; background: transparent; color: var(--blue); paddin
 .compare-list { max-height: 50vh; overflow: auto; margin-top: 8px; }
 
 /* Review diff: light syntax colouring (beta 8). */
-.diffbox .hl-c { color: var(--label-2); font-style: italic; }
-.diffbox .hl-s { color: #c4422b; }
-.diffbox .hl-n { color: #1c62c9; }
-.diffbox .hl-k { color: #9b2393; font-weight: 600; }
-.diffbox .hl-v { color: #3e7d8c; }
-.diffbox .hl-h { font-weight: 700; }
+.diffbox .hl-c, .pv3 .diff .hl-c { color: var(--label-2); font-style: italic; }
+.diffbox .hl-s, .pv3 .diff .hl-s { color: #c4422b; }
+.diffbox .hl-n, .pv3 .diff .hl-n { color: #1c62c9; }
+.diffbox .hl-k, .pv3 .diff .hl-k { color: #9b2393; font-weight: 600; }
+.diffbox .hl-v, .pv3 .diff .hl-v { color: #3e7d8c; }
+.diffbox .hl-h, .pv3 .diff .hl-h { font-weight: 700; }
 @media (prefers-color-scheme: dark) {
-  .diffbox .hl-s { color: #fc6a5d; }
-  .diffbox .hl-n { color: #d0bf69; }
-  .diffbox .hl-k { color: #fc5fa3; }
-  .diffbox .hl-v { color: #67b7a4; }
+  .diffbox .hl-s, .pv3 .diff .hl-s { color: #fc6a5d; }
+  .diffbox .hl-n, .pv3 .diff .hl-n { color: #d0bf69; }
+  .diffbox .hl-k, .pv3 .diff .hl-k { color: #fc5fa3; }
+  .diffbox .hl-v, .pv3 .diff .hl-v { color: #67b7a4; }
 }
 
 /* Running a release (design-preview/release-progress.html, B and C) */
@@ -737,3 +737,22 @@ a.lnk:hover { text-decoration: underline; }
 .rv.diff-sheet { width: min(1100px, calc(100% - 40px)); height: auto; max-height: none; margin-bottom: 16px; outline: none; }
 .rv.diff-sheet .rv-body { flex: 1; overflow: auto; padding: 16px 18px; }
 .rv.diff-sheet .rv-body .diff { max-height: none; margin-top: 10px; }
+
+/* Find Action (⌘K): a search field over every command for where you are. */
+.palette-scrim { position: fixed; inset: 0; z-index: 70; display: flex; justify-content: center; align-items: flex-start; padding-top: 12vh; background: rgba(0,0,0,.12); }
+.palette { width: min(600px, calc(100vw - 40px)); border-radius: 12px; background: var(--menu); -webkit-backdrop-filter: blur(30px) saturate(1.6); backdrop-filter: blur(30px) saturate(1.6); box-shadow: var(--menu-ring); overflow: hidden; }
+.palette-q { width: 100%; border: 0; outline: none; background: transparent; color: var(--label); font: 16px -apple-system, BlinkMacSystemFont, system-ui, sans-serif; padding: 14px 16px; border-bottom: .5px solid var(--separator); }
+.palette-list { max-height: min(420px, 55vh); overflow: auto; padding: 5px; }
+.pi { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 6px; font-size: 13px; }
+.pi.on { background: var(--blue); color: #fff; }
+.pi.off { color: var(--label-3); }
+.pi.on.off { background: var(--fill-2); color: var(--label-3); }
+.pi-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pi-group { color: var(--label-3); font-size: 11.5px; white-space: nowrap; }
+.pi.on .pi-group { color: rgba(255,255,255,.75); }
+.pi kbd { font: 11.5px -apple-system, system-ui; color: var(--label-3); }
+.pi.on kbd { color: rgba(255,255,255,.8); }
+.pi-empty { padding: 14px; color: var(--label-2); text-align: center; }
+.feed-head .search-state { font-size: 11.5px; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.wrap-btn { white-space: nowrap; flex: none; }
+.pv3 .diff-tools { margin-top: 8px; flex-wrap: wrap; row-gap: 6px; }

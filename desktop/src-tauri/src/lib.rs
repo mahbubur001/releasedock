@@ -5,6 +5,7 @@
 mod add_product;
 mod commands;
 mod file_edit;
+mod log_search;
 mod notifications;
 mod product_menu;
 mod product_screen;
@@ -117,6 +118,7 @@ pub fn run() {
             product_screen::commit_changes,
             product_screen::incoming_diff,
             product_screen::file_history,
+            log_search::activity_search,
             product_screen::revert_files,
             product_screen::delete_asset,
             product_screen::trash_file,

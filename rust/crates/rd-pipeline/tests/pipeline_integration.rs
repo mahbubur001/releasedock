@@ -1997,6 +1997,60 @@ async fn renamed_files_are_committed_as_moves() {
 }
 
 #[tokio::test]
+async fn a_renamed_and_edited_file_keeps_its_history() {
+    let h = harness!();
+    let product = h.register_plugin(ReleaseMode::Assisted, false, Some("1.0.0"), false);
+    let before = "<?php\n// Ticker settings.\nclass Ticker_Settings {\n\tpublic function speed() { return 5; }\n\tpublic function pause() { return true; }\n\tpublic function layout() { return 'grid'; }\n}\n";
+    let after = before.replace("return 5;", "return 8;");
+    let unrelated =
+        "<?php\n// Something else entirely.\nfunction other_a() {}\nfunction other_b() {}\nfunction other_c() {}\n";
+    for (version, files) in [
+        ("1.1.0", vec![("includes/old-settings.php", before.to_owned())]),
+        (
+            "1.2.0",
+            vec![
+                ("includes/settings.php", after.clone()),
+                ("includes/other.php", unrelated.to_owned()),
+            ],
+        ),
+    ] {
+        let files: Vec<(&str, &str)> = files.iter().map(|(p, c)| (*p, c.as_str())).collect();
+        let mut record = h.create(&product, h.zip_source(version, None, &files));
+        record = h.pipeline.prepare(record.id).await.unwrap();
+        h.pipeline.approve(record.id, ApprovalKind::User).await.unwrap();
+        record = h.pipeline.publish(record.id).await.unwrap();
+        assert_eq!(record.state, ReleaseState::Completed, "{version}: {:?}", record.errors);
+        assert_eq!(
+            record.verification.as_ref().map(|v| v.is_clean()),
+            Some(true),
+            "{:?}",
+            record.verification
+        );
+    }
+    let log = h
+        .repo
+        .run(&["log", "-v", "-l", "1", &format!("{}/sample-plugin", h.repo.url())])
+        .unwrap()
+        .replace("\r\n", "\n");
+    assert!(
+        log.contains(
+            "A /sample-plugin/trunk/includes/settings.php (from /sample-plugin/trunk/includes/old-settings.php:"
+        ),
+        "{log}"
+    );
+    assert!(
+        log.contains("A /sample-plugin/trunk/includes/other.php\n"),
+        "unrelated stays an add\n{log}"
+    );
+    let url = h.repo.url();
+    let committed = h
+        .repo
+        .run(&["cat", &format!("{url}/sample-plugin/trunk/includes/settings.php")])
+        .unwrap();
+    assert_eq!(committed, after, "the edited content is what's committed");
+}
+
+#[tokio::test]
 async fn a_file_moved_into_a_new_folder_keeps_its_history() {
     let h = harness!();
     let product = h.register_plugin(ReleaseMode::Assisted, false, Some("1.0.0"), false);

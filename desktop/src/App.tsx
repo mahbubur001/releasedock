@@ -4,11 +4,12 @@ import { listen } from "@tauri-apps/api/event";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { ReleaseKind } from "./api";
-import { api, AppInfo, bumpApi, directoryPage, errorText, Product, productMenuApi, productsApi, productTabs, ReleaseRow, restoreApi, ServerComparison, SvnStatus, UiTestRelease } from "./api";
+import { api, AppInfo, settingsApi, bumpApi, directoryPage, errorText, Product, productMenuApi, productsApi, productTabs, ReleaseRow, restoreApi, ServerComparison, SvnStatus, UiTestRelease } from "./api";
 import { Sidebar, shortName } from "./components/Sidebar";
 import { Toolbar } from "./components/Toolbar";
 import { MoreIcon, RefreshIcon, TerminalIcon, UpdateIcon } from "./components/Icons";
 import { bulkMenuItems, ProductAction, ProductMenuState, productMenuItems, rememberVersions } from "./components/productMenu";
+import { CommandPalette, flattenMenu, PaletteItem } from "./components/CommandPalette";
 import { ContextMenu, ContextMenuRequest } from "./components/ContextMenu";
 import { ChooseVersionSheet, downloadVersion, Notice, NoticeBar } from "./screens/ProductActions";
 import { CompareSheet } from "./screens/CompareSheet";
@@ -32,6 +33,7 @@ import { ago } from "./screens/format";
 
 /** Release states after which nothing more happens (History and New Release use the same list). */
 const TERMINAL = ["completed", "failed", "cancelled"];
+const IS_MAC_APP = /Mac/.test(navigator.platform || navigator.userAgent);
 
 export type Selection =
   | { kind: "overview" }
@@ -85,6 +87,15 @@ export default function App() {
   /** The open product menu, and the product it is for (outlined in the sidebar). */
   const [contextMenu, setContextMenu] = useState<ContextMenuRequest & { productId?: string }>();
   const closeContextMenu = useCallback(() => setContextMenu(undefined), []);
+  // The sidebar can be hidden (Swift's sidebar toggle); remembered between launches.
+  const [sidebarHidden, setSidebarHidden] = useState(() => localStorage.getItem("rd.sidebar.hidden") === "1");
+  const toggleSidebar = useCallback(() => setSidebarHidden((h) => {
+    try { localStorage.setItem("rd.sidebar.hidden", h ? "0" : "1"); } catch { /* not remembered */ }
+    return !h;
+  }), []);
+  const toggleSidebarRef = useRef(toggleSidebar);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  toggleSidebarRef.current = toggleSidebar;
   const openRelease = useCallback((id: string) => { setResumeId(id); setSelection({ kind: "newRelease" }); }, []);
 
   // How each working copy compares with WordPress.org: one read-only `svn info` per product, on launch and on request.
@@ -188,6 +199,26 @@ export default function App() {
     // Swift's menu shortcuts (Ctrl elsewhere): ⇧⌘N adds a product, ⌘N opens New Release,
     // ⌘1–⌘4 pick Overview, Products, New Release and History.
     const onKey = (e: KeyboardEvent) => {
+      // ⌃⌘S (Ctrl+Alt+S elsewhere) shows or hides the sidebar, as in Finder and Mail.
+      if (e.code === "KeyS" && !e.shiftKey && (IS_MAC_APP ? e.metaKey && e.ctrlKey && !e.altKey : e.ctrlKey && e.altKey && !e.metaKey)) {
+        e.preventDefault(); toggleSidebarRef.current(); return;
+      }
+      const onProduct = () => { const s = selectionRef.current; return s.kind === "product" ? productsRef.current.find((x) => x.id === s.id) : undefined; };
+      // ⌥⌘1–⌥⌘4 pick the product tabs; ⌥⌘0 shows or hides the transcript.
+      if ((e.metaKey || e.ctrlKey) && e.altKey && !e.shiftKey && /^Digit[0-4]$/.test(e.code) && onProduct()) {
+        e.preventDefault();
+        const n = Number(e.code.slice(5));
+        if (n === 0) setTranscriptOpen((o) => !o);
+        else setTab((["overview", "activity", "releases", "files"] as const)[n - 1]);
+        return;
+      }
+      // ⌘K: Find Action. ⌘D: Compare with Server for the product on screen.
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.code === "KeyK") { e.preventDefault(); setPaletteOpen((o) => !o); return; }
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.code === "KeyD") {
+        const p = onProduct();
+        if (p) { e.preventDefault(); setCompareFor(p); }
+        return;
+      }
       // ⌥⌘U: Update the working copy of the product on screen (research shortcut list).
       if ((e.metaKey || e.ctrlKey) && e.altKey && !e.shiftKey && e.code === "KeyU") {
         e.preventDefault(); window.dispatchEvent(new Event("rd-update-working-copy")); return;
@@ -380,18 +411,43 @@ export default function App() {
     : refreshedAt ? `Refreshed ${ago(refreshedAt)}` : "Loading…";
   const title = product ? shortName(product.name) : selection.kind === "history" ? "History" : selection.kind === "newRelease" ? releaseTitle ?? "New Release" : "Overview";
 
+  const mod = IS_MAC_APP ? "⌘" : "Ctrl+", opt = IS_MAC_APP ? "⌥⌘" : "Ctrl+Alt+";
+  const paletteItems = (): PaletteItem[] => {
+    const go = (id: string, text: string, run: () => void, shortcut?: string): PaletteItem => ({ id, text, group: "Go to", shortcut, run });
+    const items: PaletteItem[] = [
+      go("overview", "Overview", () => setSelection({ kind: "overview" }), `${mod}1`),
+      go("new", "New Release", () => setSelection((s) => ({ kind: "newRelease", productId: s.kind === "product" ? s.id : undefined })), `${mod}N`),
+      go("history", "History", () => setSelection({ kind: "history" }), `${mod}4`),
+      ...products.map((p) => go(`p:${p.id}`, p.name, () => { setSelection({ kind: "product", id: p.id }); setTab("overview"); })),
+      { id: "add", text: "Add Product", group: "App", shortcut: IS_MAC_APP ? "⇧⌘N" : "Ctrl+Shift+N", run: () => setAddProduct((a) => a ?? {}) },
+      { id: "refresh", text: "Refresh", group: "App", shortcut: `${mod}R`, run: () => { reload(); if (freshFor) checkProduct(freshFor, true); } },
+      { id: "sidebar", text: sidebarHidden ? "Show Sidebar" : "Hide Sidebar", group: "View", shortcut: IS_MAC_APP ? "⌃⌘S" : "Ctrl+Alt+S", run: toggleSidebar },
+      { id: "settings", text: "Settings", group: "App", run: () => { settingsApi.open().catch(() => {}); } },
+    ];
+    if (product) {
+      const name = shortName(product.name);
+      (["overview", "activity", "releases", "files"] as const).forEach((t, i) =>
+        items.push({ id: `tab:${t}`, text: `Show ${t[0].toUpperCase()}${t.slice(1)}`, group: name, shortcut: `${opt}${i + 1}`, run: () => setTab(t) }));
+      items.push({ id: "transcript", text: transcriptOpen ? "Hide Transcript" : "Show Transcript", group: name, shortcut: `${opt}0`, run: () => setTranscriptOpen((o) => !o) });
+      items.push(...flattenMenu(productMenuItems(product, menuState(product), (action) => runAction(product, action)), name)
+        .map((i) => (i.text.startsWith("Compare with Server") ? { ...i, shortcut: i.shortcut ?? `${mod}D` } : i)));
+    }
+    // The product menu repeats some app commands (Refresh, New Release): list each once.
+    return items.filter((i, n) => items.findIndex((x) => x.text === i.text && (x.group === "App" || x.group === "Go to" || x.group === i.group)) === n);
+  };
+
   return (
-    <div className={`window platform-${info?.platform ?? "unknown"}`}>
-      <Sidebar products={products} selection={selection} onSelect={(s) => { setSelection(s); setTab("overview"); setHistoryFocus(undefined); }} svn={svn} info={info} onAddProduct={() => setAddProduct({})}
+    <div className={`window platform-${info?.platform ?? "unknown"}${sidebarHidden ? " no-sidebar" : ""}`}>
+      {!sidebarHidden && <Sidebar products={products} selection={selection} onSelect={(s) => { setSelection(s); setTab("overview"); setHistoryFocus(undefined); }} svn={svn} info={info} onAddProduct={() => setAddProduct({})}
         releases={releases} onProductMenu={productMenu} menuTarget={contextMenu?.productId} multi={multi} onMultiChange={setMulti}
         marks={(id) => {
           // A release under way names itself on the row; its staged files aren't shown as local changes.
           const active = releases.find((r) => r.productId === id && !TERMINAL.includes(r.state));
           return { local: active ? 0 : localChanges[id] ?? 0, unread: unread[id] ?? 0, behind: !!server[id]?.behind, incoming: incomingOf(id), loginFailed: !!loginFailed[id], problem: server[id]?.problem, checking: (checking[id] ?? 0) > 0,
             releasing: active ? { version: active.version, state: active.state } : undefined };
-        }} />
+        }} />}
       <section className="main">
-        <Toolbar title={title} subtitle={fresh} stale={stale}>
+        <Toolbar title={title} subtitle={fresh} stale={stale} sidebar={{ hidden: sidebarHidden, toggle: toggleSidebar, shortcut: IS_MAC_APP ? "⌃⌘S" : "Ctrl+Alt+S" }}>
           {product && <ProductTabs tab={tab} onChange={setTab} filesCounts={filesCounts} />}
           <span className="spacer" data-tauri-drag-region />
           <UpdateToolbarButton status={updateStatus} />
@@ -515,6 +571,7 @@ export default function App() {
         <ProductSheet key={sheet.kind === "edit" ? sheet.productId : "add"} request={sheet} platform={info?.platform}
           onClose={() => setSheet(undefined)} onSaved={() => { if (sheet.kind === "edit") setLoginFailed((old) => ({ ...old, [sheet.productId]: false })); setSheet(undefined); reload(); }} />
       )}
+      {paletteOpen && <CommandPalette items={paletteItems()} onClose={() => setPaletteOpen(false)} />}
     </div>
   );
 }

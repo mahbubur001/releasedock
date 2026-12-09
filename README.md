@@ -76,6 +76,8 @@ Right-click a product in the sidebar (or use the toolbar's **⋯**) for everythi
   <img src="docs/images/screen-product-menu.png" width="560" alt="The product menu with its Working Copy submenu">
 </p>
 
+**Everywhere**: ⌘K finds any action or product; Activity searches every commit (words, "phrases", -exclusions); the sidebar can be hidden (⌃⌘S).
+
 ## Releasing
 
 **Release from anything**

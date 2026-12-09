@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Linkify } from "../../components/Linkify";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { ActivityEntry, FeedItem, Product, productTabs, screenApi, ServerComparison } from "../../api";
+import { ActivityEntry, errorText, FeedItem, LogSearch, Product, productTabs, screenApi, ServerComparison } from "../../api";
 import { DiffView, parseDiff, WhitespaceToggle, WrapToggle } from "./DiffView";
 import { Ago, Blank, directoryLinks, Ic, Skel, useAsync } from "./shared";
 import { PaneSplitter } from "../../components/Resize";
@@ -48,12 +48,24 @@ export function ActivityTabV3({ product, server, onRead, onNewRelease }: {
   const events = feed.data?.data ?? [];
 
   const q = query.trim().toLowerCase();
+  // A search looks through the whole history (kept locally, topped up with new commits), not just what's loaded.
+  const [found, setFound] = useState<{ query: string; result?: LogSearch; error?: string }>();
+  useEffect(() => {
+    if (!q) { setFound(undefined); return; }
+    setFound((f) => (f?.query === q ? f : { query: q }));
+    const timer = window.setTimeout(() => {
+      productTabs.searchActivity(product.id, q).then((result) => setFound({ query: q, result }), (e) => setFound({ query: q, error: errorText(e) }));
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [q, product.id]);
+  const searched = q && found?.query === q && found.result ? found.result : undefined;
+  const source = searched ? searched.entries : entries;
   const matches = (c: ActivityEntry) => !q || c.message.toLowerCase().includes(q) || (c.author ?? "").toLowerCase().includes(q)
     || `r${c.revision}` === q || String(c.revision) === q.replace(/^r/, "") || c.paths.some((p) => p.path.toLowerCase().includes(q));
   const rows: Row[] = useMemo(() => {
-    const commits: Row[] = entries
+    const commits: Row[] = source
       .filter((c) => {
-        if (!matches(c)) return false;
+        if (!searched && !matches(c)) return false;
         if (filter === "unreleased") return isUnreleased(c);
         if (filter === "server") return isOnServerOnly(c);
         if (filter === "mine") return !!product.svnUsername && c.author === product.svnUsername;
@@ -67,7 +79,7 @@ export function ActivityTabV3({ product, server, onRead, onNewRelease }: {
         .map((e) => ({ kind: "event", e, at: (e.date ?? 0) * 1000 }))
       : [];
     return [...commits, ...shownEvents].sort((a, b) => b.at - a.at);
-  }, [entries, events, filter, q, liveRevision, localRevision]);
+  }, [entries, source, searched, events, filter, q, liveRevision, localRevision]);
 
   const counts = {
     unreleased: entries.filter(isUnreleased).length,
@@ -126,7 +138,9 @@ export function ActivityTabV3({ product, server, onRead, onNewRelease }: {
       <div className="list">
         <div className="feed-head">
           <div className="row-flex">
-            <label className="search"><Ic name="search" className="" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search message, author, file or r123" /></label>
+            <label className="search"><Ic name="search" className="" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search all history: words, &quot;a phrase&quot;, -exclude, r123" title='Every commit is searched. Use "quotes" for a phrase and -word to leave matches out.' /></label>
+            {q && <span className="muted search-state">{searched ? `${searched.entries.length}${searched.truncated ? "+" : ""} of ${searched.searched} commits${searched.problem ? " (WordPress.org didn't answer; searched the kept history)" : ""}`
+              : found?.error ? <span style={{ color: "var(--red)" }}>{found.error}</span> : <><span className="spinner" /> Searching all history…</>}</span>}
             <div className="weeks" title="Commits per week, last 12 weeks">{weeks.map((n, i) => <i key={i} style={{ height: Math.max(2, (n / maxWeek) * 26) }} title={`${n} commit${n === 1 ? "" : "s"}`} />)}</div>
             <span className="spacer" />
             {unread.size > 0 && <button className="btn sm" onClick={markAllRead}>Mark All Read</button>}

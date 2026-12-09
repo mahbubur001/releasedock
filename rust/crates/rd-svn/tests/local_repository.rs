@@ -504,3 +504,24 @@ async fn diffs_what_an_update_would_bring_to_one_file() {
     );
     assert!(!diff.lines().any(|l| l == "+local" || l == "-local"), "{diff}");
 }
+
+#[tokio::test]
+async fn logs_only_the_commits_after_a_revision() {
+    let Some(repo) = LocalSvnRepository::new_or_skip() else {
+        return;
+    };
+    repo.create_plugin("sample-plugin", Some("1.0.0"), "Sample Plugin")
+        .unwrap();
+    let svn = service();
+    let url = format!("{}/sample-plugin", repo.url());
+    let all = svn.log(&url, 100).await.unwrap();
+    let newest = all.iter().map(|e| e.revision).max().unwrap();
+    assert!(all.len() >= 2, "{all:?}");
+
+    let since = svn.log_since(&url, newest - 1).await.unwrap();
+    assert_eq!(since.iter().map(|e| e.revision).collect::<Vec<_>>(), [newest]);
+    assert!(
+        svn.log_since(&url, newest).await.unwrap().is_empty(),
+        "nothing newer is not an error"
+    );
+}

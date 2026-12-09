@@ -578,6 +578,9 @@ impl SvnServicing for FaultInjectingSvn {
     async fn diff_incoming(&self, path: &Path) -> Result<String, SvnError> {
         self.base.diff_incoming(path).await
     }
+    async fn log_since(&self, url: &str, revision: i64) -> Result<Vec<SvnLogEntry>, SvnError> {
+        self.base.log_since(url, revision).await
+    }
     async fn add(&self, paths: &[PathBuf]) -> Result<(), SvnError> {
         self.base.add(paths).await
     }

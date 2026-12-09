@@ -22,6 +22,11 @@ Commit exactly the changes you choose, and tidy the working copy without leaving
 - **Copy SVN URL** and **Resolve Conflict ▸ Keep Mine / Use WordPress.org's** in a file's right-click menu.
 - Activity: **Browse Files at rN** opens Trac's file browser at that revision.
 - The sidebar's ↓ mark counts the files WordPress.org has that the working copy doesn't, and a red **Login** mark appears when WordPress.org refused the SVN login in a commit (until a commit works or the product is saved).
+- **Find Action** (⌘K): every command for where you are, filtered as you type: go to a product or screen, switch tabs, and everything in the product menu.
+- More shortcuts: ⌘D Compare with Server, ⌥⌘1–⌥⌘4 the product tabs, ⌥⌘0 the transcript, ⌃⌘S show or hide the sidebar (Ctrl+Alt on Windows and Linux).
+- **Search all history** in Activity: every commit is searched, not just the ones loaded. The history is kept and topped up with only the new commits; use "quotes" for a phrase and -word to leave matches out.
+- **Hide the sidebar** with the toolbar's sidebar button (the Swift app's toggle).
+- Syntax colouring in every diff (PHP, JavaScript, CSS, JSON and readme headings).
 
 ### Changed
 - Commit to Trunk… became **Commit…**, which opens Files → Changes. The editor's commit follows the same rules.
@@ -29,6 +34,8 @@ Commit exactly the changes you choose, and tidy the working copy without leaving
 - The working-copy buttons show icons, and the readme card warns when the Stable tag is `trunk` or missing.
 
 ### Fixed
+- A file renamed and edited in the same release keeps its history: when it is clearly the most alike to a removed file of the same kind, it's committed as a move (only history changes; the committed content is the same).
+- Screen readers name every field and switch in Edit Product, and keyboard focus always shows a ring.
 - A commit is now also refused when the committed readme.txt points the Stable tag at another version (that changes what sites get), and the Stable tag is compared without regard to case.
 - When a commit fails, files it had scheduled for adding or deleting are put back as they were.
 - Ignored files are no longer offered for a commit that would refuse them.

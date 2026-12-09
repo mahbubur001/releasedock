@@ -7,7 +7,7 @@ use rd_model::{Id, Product};
 use rd_records::{ConflictResolution, WorkingCopyState};
 use rd_store::ProductRepository;
 use rd_svn::{SvnServicing, SvnTranscribing, TranscriptEntry};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use tauri::{AppHandle, State};
 
@@ -26,26 +26,26 @@ fn millis(date: Option<&str>) -> Option<f64> {
 /// The ReleaseDock commit marker, as written by the pipeline.
 const MARKER: &str = "ReleaseDock-Release-ID:";
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChangedPath {
-    action: String,
+    pub(crate) action: String,
     /// Relative to the product root, e.g. `trunk/readme.txt`.
-    path: String,
+    pub(crate) path: String,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ActivityEntry {
-    revision: i64,
-    author: Option<String>,
-    date: Option<f64>,
+    pub(crate) revision: i64,
+    pub(crate) author: Option<String>,
+    pub(crate) date: Option<f64>,
     /// The summary, without ReleaseDock's release-ID line.
-    message: String,
-    paths: Vec<ChangedPath>,
+    pub(crate) message: String,
+    pub(crate) paths: Vec<ChangedPath>,
     /// `1.2.0` when the commit created `tags/1.2.0`.
-    tag: Option<String>,
-    by_release_dock: bool,
+    pub(crate) tag: Option<String>,
+    pub(crate) by_release_dock: bool,
 }
 
 /// Recent commits to this product only (never the whole shared repository).

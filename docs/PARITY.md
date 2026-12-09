@@ -54,7 +54,7 @@ Status: ✅ present · 🔶 partial · ❌ missing. Swift paths are under `App/S
 ## Cosmetic
 
 22. ✅ Overview headlines, the svn problem tooltip, Quit on the startup error, and the backup shown in the file
-    manager after Revert or resolving conflicts. 🔶 Not done: the sidebar toggle (layout v2 keeps the sidebar fixed).
+    manager after Revert or resolving conflicts. The sidebar toggle is back: the toolbar's sidebar button or ⌃⌘S (Ctrl+Alt+S on Windows and Linux).
 
 ## Already at parity
 

@@ -58,7 +58,8 @@ pub async fn schedule_adds_and_deletes(target: &Path, svn: &dyn SvnServicing) ->
     Ok(())
 }
 
-/// Research feature #15: a file that went missing and a new file with exactly the same content are a rename.
+/// Research feature #15: a file that went missing and a new file with exactly the same content are a rename; so
+/// is a pair that is clearly the most alike (`similar_pairs`), for files renamed and edited in one release.
 /// Each such pair is scheduled as `svn move` (history follows the file on Trac) instead of a delete and an add.
 /// Only unambiguous pairs count: the content must be non-empty and appear once among the missing files and once
 /// among the new ones. The new file's bytes are put back after the move, so the commit is unchanged otherwise.
@@ -86,6 +87,7 @@ pub async fn record_renames(status: &[rd_svn::SvnStatusEntry], svn: &dyn SvnServ
     }
     // Content → paths, for the missing files (their last committed content) and the new ones.
     let mut gone: BTreeMap<String, Vec<PathBuf>> = BTreeMap::new();
+    let mut gone_text: Vec<(PathBuf, Vec<u8>)> = Vec::new();
     for path in &missing {
         // Directories and unreadable files are left to the delete step.
         let Ok(bytes) = svn.cat_base(Path::new(path)).await else {
@@ -95,6 +97,7 @@ pub async fn record_renames(status: &[rd_svn::SvnStatusEntry], svn: &dyn SvnServ
             gone.entry(hashing::sha256(&bytes))
                 .or_default()
                 .push(PathBuf::from(path));
+            gone_text.push((PathBuf::from(path), bytes));
         }
     }
     let mut added: BTreeMap<String, Vec<PathBuf>> = BTreeMap::new();
@@ -105,7 +108,7 @@ pub async fn record_renames(status: &[rd_svn::SvnStatusEntry], svn: &dyn SvnServ
             }
         }
     }
-    let pairs: Vec<(PathBuf, PathBuf)> = gone
+    let mut pairs: Vec<(PathBuf, PathBuf)> = gone
         .iter()
         .filter_map(
             |(sha, from)| match (from.as_slice(), added.get(sha).map(Vec::as_slice)) {
@@ -114,6 +117,19 @@ pub async fn record_renames(status: &[rd_svn::SvnStatusEntry], svn: &dyn SvnServ
             },
         )
         .collect();
+    // Then files renamed and edited in the same release: clearly the most alike text files of the same kind.
+    let left_gone: Vec<(PathBuf, Vec<u8>)> = gone_text
+        .into_iter()
+        .filter(|(p, _)| !pairs.iter().any(|(from, _)| from == p))
+        .collect();
+    let left_added: Vec<(PathBuf, Vec<u8>)> = added
+        .values()
+        .flatten()
+        .filter(|p| !pairs.iter().any(|(_, to)| to == *p))
+        .filter(|p| fs::metadata(p).is_ok_and(|m| m.len() <= SIMILAR_MAX_BYTES))
+        .filter_map(|p| fs::read(p).ok().map(|bytes| (p.clone(), bytes)))
+        .collect();
+    pairs.extend(similar_pairs(&left_gone, &left_added));
     let aside = std::env::temp_dir().join(format!("releasedock-moves-{}", rd_model::Id::new()));
     fs::create_dir_all(&aside).map_err(io_error(&aside))?;
     let mut added_roots: HashSet<PathBuf> = HashSet::new();
@@ -140,6 +156,124 @@ pub async fn record_renames(status: &[rd_svn::SvnStatusEntry], svn: &dyn SvnServ
     .await;
     let _ = fs::remove_dir_all(&aside);
     result
+}
+
+/// Files larger than this aren't compared line by line.
+const SIMILAR_MAX_BYTES: u64 = 512 * 1024;
+/// Share of lines two files must have in common to count as one renamed file.
+const SIMILAR_MIN: f64 = 0.6;
+/// The best match must beat the next best by this much, either way round.
+const SIMILAR_MARGIN: f64 = 0.15;
+/// Files with fewer distinct lines are too small to tell apart.
+const SIMILAR_MIN_LINES: usize = 4;
+
+/// How alike two texts are: lines in common (counted with repeats) over all lines, from 0 to 1.
+fn similarity(a: &str, b: &str) -> f64 {
+    let mut counts: std::collections::HashMap<&str, i64> = std::collections::HashMap::new();
+    let (mut total_a, mut total_b, mut common) = (0usize, 0usize, 0usize);
+    for line in a.lines().map(str::trim_end) {
+        *counts.entry(line).or_default() += 1;
+        total_a += 1;
+    }
+    for line in b.lines().map(str::trim_end) {
+        total_b += 1;
+        if let Some(n) = counts.get_mut(line).filter(|n| **n > 0) {
+            *n -= 1;
+            common += 1;
+        }
+    }
+    if total_a + total_b == 0 {
+        return 0.0;
+    }
+    (2 * common) as f64 / (total_a + total_b) as f64
+}
+
+/// Renamed-and-edited files: pairs of a missing and a new text file with the same extension whose contents are
+/// mostly the same, where each is clearly the other's best match. Anything doubtful stays a delete and an add.
+fn similar_pairs(gone: &[(PathBuf, Vec<u8>)], added: &[(PathBuf, Vec<u8>)]) -> Vec<(PathBuf, PathBuf)> {
+    let text = |bytes: &[u8]| {
+        std::str::from_utf8(bytes)
+            .ok()
+            .filter(|t| t.lines().collect::<HashSet<_>>().len() >= SIMILAR_MIN_LINES)
+            .map(str::to_owned)
+    };
+    let extension = |p: &Path| p.extension().map(|e| e.to_ascii_lowercase());
+    let gone: Vec<(&PathBuf, String)> = gone.iter().filter_map(|(p, b)| text(b).map(|t| (p, t))).collect();
+    let added: Vec<(&PathBuf, String)> = added.iter().filter_map(|(p, b)| text(b).map(|t| (p, t))).collect();
+    let score = |g: usize, a: usize| {
+        if extension(gone[g].0) == extension(added[a].0) {
+            similarity(&gone[g].1, &added[a].1)
+        } else {
+            0.0
+        }
+    };
+    let scores: Vec<Vec<f64>> = (0..gone.len())
+        .map(|g| (0..added.len()).map(|a| score(g, a)).collect())
+        .collect();
+    // The best score in a list, and whether it beats every other entry by the margin.
+    let clear_best = |values: &[f64]| -> Option<usize> {
+        let (best, value) = values.iter().enumerate().max_by(|x, y| x.1.total_cmp(y.1))?;
+        let runner_up = values
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| *i != best)
+            .map(|(_, v)| *v)
+            .fold(0.0, f64::max);
+        (*value >= SIMILAR_MIN && value - runner_up >= SIMILAR_MARGIN).then_some(best)
+    };
+    let mut pairs = Vec::new();
+    for (g, row) in scores.iter().enumerate() {
+        let Some(a) = clear_best(row) else { continue };
+        let column: Vec<f64> = scores.iter().map(|r| r[a]).collect();
+        if clear_best(&column) == Some(g) {
+            pairs.push((gone[g].0.clone(), added[a].0.clone()));
+        }
+    }
+    pairs
+}
+
+#[cfg(test)]
+mod similarity_tests {
+    use super::*;
+
+    fn lines(n: usize, tag: &str) -> String {
+        (0..n).map(|i| format!("line {i} {tag}\n")).collect()
+    }
+
+    #[test]
+    fn similarity_counts_shared_lines() {
+        assert!((similarity("a\nb\nc\nd\n", "a\nb\nc\nd\n") - 1.0).abs() < 1e-9);
+        assert!((similarity("a\nb\nc\nd\n", "a\nb\nx\ny\n") - 0.5).abs() < 1e-9);
+        assert!(similarity("", "") < 1e-9);
+    }
+
+    #[test]
+    fn an_edited_rename_pairs_only_when_clear() {
+        let base = lines(10, "same");
+        let edited = base.replace("line 3 same", "line 3 changed");
+        let gone = vec![(PathBuf::from("old.php"), base.clone().into_bytes())];
+        let added = vec![
+            (PathBuf::from("new.php"), edited.clone().into_bytes()),
+            (PathBuf::from("other.php"), lines(10, "different").into_bytes()),
+            (PathBuf::from("new.txt"), base.clone().into_bytes()),
+        ];
+        assert_eq!(
+            similar_pairs(&gone, &added),
+            vec![(PathBuf::from("old.php"), PathBuf::from("new.php"))]
+        );
+
+        // Two equally good candidates: no pair.
+        let tied = vec![
+            (PathBuf::from("a.php"), edited.clone().into_bytes()),
+            (PathBuf::from("b.php"), edited.into_bytes()),
+        ];
+        assert!(similar_pairs(&gone, &tied).is_empty());
+
+        // Tiny files are never paired.
+        let small = vec![(PathBuf::from("index.php"), b"<?php\n// Silence is golden.\n".to_vec())];
+        let small_new = vec![(PathBuf::from("index2.php"), b"<?php\n// Silence is golden\n".to_vec())];
+        assert!(similar_pairs(&small, &small_new).is_empty());
+    }
 }
 
 fn collect_files(path: &Path, into: &mut Vec<PathBuf>) {

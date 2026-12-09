@@ -742,11 +742,13 @@ function FileDetail({ product, entry, status, incoming, onReveal, onEditFile, on
     <>
       <div className="row-flex">
         {letter && <span className={`st ${letter === "U" ? "U" : letter}`}><i>{letter}</i></span>}
-        <b className="mono ell" style={{ fontSize: 12 }}>{entry.path}</b><span className="spacer" />
+        <b className="mono ell" style={{ fontSize: 12 }} title={entry.path}>{entry.path}</b>
+      </div>
+      <div className="muted" style={{ fontSize: 11.5, marginTop: 3 }}>{entry.revision ? `Last changed in r${entry.revision}` : status === "unversioned" ? "Not in SVN yet" : ""}{entry.size != null ? ` · ${kb(entry.size)}` : ""}</div>
+      <div className="row-flex diff-tools"><span className="spacer" />
         {anyDiff && <><WhitespaceToggle /><WrapToggle /></>}
         {anyDiff && <div className="toggle2"><button className={!split ? "on" : ""} onClick={() => setSplit(false)}>Inline</button><button className={split ? "on" : ""} onClick={() => setSplit(true)}>Split</button></div>}
       </div>
-      <div className="muted" style={{ fontSize: 11.5, marginTop: 3 }}>{entry.revision ? `Last changed in r${entry.revision}` : status === "unversioned" ? "Not in SVN yet" : ""}{entry.size != null ? ` · ${kb(entry.size)}` : ""}</div>
       {isImage ? <ImageCompare product={product} path={entry.path} changed={!!status && status !== "unversioned" && status !== "added"} />
         : !status ? (incoming ? null : <p className="muted" style={{ marginTop: 12 }}>No local changes.</p>)
         : status === "unversioned" ? <p className="muted" style={{ marginTop: 12 }}>A new file that isn't in SVN yet. A release adds it if it's part of the package.</p>

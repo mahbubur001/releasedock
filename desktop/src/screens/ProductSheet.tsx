@@ -1,6 +1,6 @@
 // Add Product and Edit Product (design-preview/product-sheet.html), ported from the Swift app's
 // AddProductView and ProductEditorView. Messages are copied from Swift.
-import { KeyboardEvent, ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { KeyboardEvent, ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { checkSvnUsername } from "../components/svnUsername";
 import { useSvnUsername } from "../components/useSvnUsername";
@@ -528,8 +528,8 @@ function Editor({ editor, mac }: { editor: EditorState; mac: boolean }) {
             </Row>
           );
         })}
-        <div className="row"><div className="lbl wide">Exclusion patterns (one per line, .distignore syntax)</div></div>
-        <div className="row"><textarea className="field" rows={3} spellCheck={false} value={d.excludePatternsText} onChange={(e) => editor.update((x) => ({ ...x, excludePatternsText: e.target.value }))} /></div>
+        <div className="row"><div className="lbl wide" id="exclusion-patterns-label">Exclusion patterns (one per line, .distignore syntax)</div></div>
+        <div className="row"><textarea className="field" rows={3} aria-labelledby="exclusion-patterns-label" spellCheck={false} value={d.excludePatternsText} onChange={(e) => editor.update((x) => ({ ...x, excludePatternsText: e.target.value }))} /></div>
       </div>
 
       {editor.issues.length > 0 && (
@@ -565,10 +565,18 @@ function SecTitle({ icon, children }: { icon?: ReactNode; children: ReactNode })
   );
 }
 
+/** A labelled row. Its fields and switches are named by the label for screen readers (aria-labelledby). */
 function Row({ label, wide, title, children }: { label: string; wide?: boolean; title?: string; children: ReactNode }) {
+  const id = useId();
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.querySelectorAll("input, textarea, select, [role=switch]").forEach((el) => {
+      if (!el.hasAttribute("aria-label") && !el.hasAttribute("aria-labelledby")) el.setAttribute("aria-labelledby", id);
+    });
+  });
   return (
-    <div className="row" title={title}>
-      <div className={`lbl ${wide ? "wide" : ""}`}>{label}</div>
+    <div className="row" title={title} ref={ref}>
+      <div className={`lbl ${wide ? "wide" : ""}`} id={id}>{label}</div>
       <div className="val">{children}</div>
     </div>
   );

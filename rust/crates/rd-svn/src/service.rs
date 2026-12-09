@@ -71,6 +71,8 @@ pub trait SvnServicing: Send + Sync {
         credentials: Option<&SvnCredentials>,
     ) -> Result<i64, SvnError>;
     async fn log(&self, url: &str, limit: usize) -> Result<Vec<SvnLogEntry>, SvnError>;
+    /// Every commit newer than `revision`, newest first; empty when there is none.
+    async fn log_since(&self, url: &str, revision: i64) -> Result<Vec<SvnLogEntry>, SvnError>;
     async fn export(&self, url: &str, path: &Path) -> Result<(), SvnError>;
     /// Whether svn has cached credentials whose realm matches the repository host.
     async fn has_cached_credentials(&self, repository_url: &str) -> Result<bool, SvnError>;
@@ -640,6 +642,23 @@ impl SvnServicing for SvnService {
             ])
             .await?
             .stdout())
+    }
+
+    async fn log_since(&self, url: &str, revision: i64) -> Result<Vec<SvnLogEntry>, SvnError> {
+        let args = vec![
+            "log".into(),
+            "--xml".into(),
+            "--verbose".into(),
+            "-r".into(),
+            format!("HEAD:{}", revision + 1),
+            Self::target(url),
+        ];
+        match self.svn(args).await {
+            Ok(result) => Ok(Self::parse_log(&Self::xml(&result)?)),
+            // E160006 "No such revision": nothing was committed after `revision`.
+            Err(error) if error.to_string().contains("E160006") => Ok(Vec::new()),
+            Err(error) => Err(error),
+        }
     }
 
     async fn log(&self, url: &str, limit: usize) -> Result<Vec<SvnLogEntry>, SvnError> {

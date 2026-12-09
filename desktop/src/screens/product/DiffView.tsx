@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { withoutWhitespace } from "./diffWhitespace";
+import { highlight, langOf } from "../../components/syntax";
 
 // A unified svn diff shown inline or side by side, file by file (Activity and Files tabs).
 
@@ -78,6 +79,7 @@ export function DiffView({ file, split, title }: { file: DiffFile; split?: boole
   const [wrap] = useDiffWrap();
   const [hideSpaces] = useDiffWhitespace();
   const mode = wrap ? "wrap" : "nowrap";
+  const lang = langOf(file.path || title || "");
   const shownFile = useMemo(() => (hideSpaces ? withoutWhitespace(file) : file), [file, hideSpaces]);
   const onlySpaces = hideSpaces && (file.added > 0 || file.removed > 0) && shownFile.added === 0 && shownFile.removed === 0;
   const lines = shownFile.lines.slice(0, MAX_LINES);
@@ -92,7 +94,7 @@ export function DiffView({ file, split, title }: { file: DiffFile; split?: boole
         <div className="body"><div className="inner">
           {lines.map((l, i) => l.kind === "hunk" || l.kind === "note"
             ? <div key={i} className="hk">{l.text}</div>
-            : <div key={i} className={`l ${l.kind}`}><span>{l.old ?? ""}</span><span>{l.new ?? ""}</span><code>{l.text}</code></div>)}
+            : <div key={i} className={`l ${l.kind}`}><span>{l.old ?? ""}</span><span>{l.new ?? ""}</span><code>{highlight(l.text, lang)}</code></div>)}
           {more > 0 && <div className="hk">… {more} more lines</div>}
         </div></div>
       </div>
@@ -110,7 +112,7 @@ export function DiffView({ file, split, title }: { file: DiffFile; split?: boole
     for (let k = 0; k < Math.max(dels.length, adds.length); k++) rows.push({ left: dels[k], right: adds[k] });
   }
   const cell = (l: DiffLine | undefined, side: "old" | "new") => l
-    ? <div className={`l ${l.kind}`}><span>{side === "old" ? l.old ?? "" : l.new ?? ""}</span><code>{l.text}</code></div>
+    ? <div className={`l ${l.kind}`}><span>{side === "old" ? l.old ?? "" : l.new ?? ""}</span><code>{highlight(l.text, lang)}</code></div>
     : <div className="l"><span /><code /></div>;
   return (
     <div className={`diff split2 ${mode}`}>{head}

@@ -309,6 +309,16 @@ export interface WorkingCopyState {
 }
 
 /** How a working copy compares with the server (`compare_working_copy_with_server`). */
+/** A search through a product's whole history (`activity_search`). */
+export interface LogSearch {
+  entries: ActivityEntry[];
+  /** How many commits were searched. */
+  searched: number;
+  truncated: boolean;
+  /** WordPress.org couldn't be asked for new commits, so only the kept history was searched. */
+  problem?: string | null;
+}
+
 export interface ServerComparison {
   localRevision?: number;
   /** The last revision that changed this product on the server. */
@@ -403,6 +413,8 @@ export const productTabs = {
   vacuum: (productId: string) => invoke<{ before: number; after: number }>("vacuum_working_copy", { productId }),
   /** What Update would bring (`svn status --show-updates`). */
   incoming: (productId: string) => invoke<IncomingChange[]>("incoming_changes", { productId }),
+  /** Every commit to the product matching a search, newest first (words, "phrases", -exclusions, r123). */
+  searchActivity: (productId: string, query: string) => invoke<LogSearch>("activity_search", { productId, query }),
   compareWithServer: (productId: string) => invoke<ServerComparison>("compare_working_copy_with_server", { productId }),
   resolve: (productId: string, paths: string[], keeping: "server" | "mine") =>
     invoke<WorkingCopyState & { backup?: string }>("resolve_conflicts", { productId, paths, keeping }),
