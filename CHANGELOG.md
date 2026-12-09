@@ -4,7 +4,9 @@ All notable changes to ReleaseDock are documented here. The format follows [Keep
 
 ## [Unreleased]
 
-Commit exactly the changes you choose, and tidy the working copy without leaving the app.
+## [0.8.0] - 2026-12-09
+
+Commit exactly the changes you choose, see any file's history, search every commit, and find any action with ⌘K.
 
 ### Added
 - **Choose what to commit**: in Files → Changes, every change has a checkbox, with three-state boxes for folders, for `trunk/` and `assets/`, and for everything. Tick some, then **Commit N Items…** or **Revert N Items…** in the bar that appears. One commit holds trunk and assets changes together; nothing is released. A new folder is committed with everything in it, and shows how many files that is. Space ticks the focused change and ⌘A ticks all.
