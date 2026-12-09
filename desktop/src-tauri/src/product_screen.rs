@@ -254,11 +254,19 @@ pub async fn product_health(state: State<'_, AppState>, product_id: String) -> R
             }
             None => None,
         };
+        let tag_main = match stable
+            .as_deref()
+            .filter(|t| *t != "trunk" && tags.iter().any(|x| x == t))
+        {
+            Some(tag) => tag_main_file(&state, &product, tag).await,
+            None => None,
+        };
         health.release = release_checks(&ReleaseFacts {
             stable_tag: stable.as_deref(),
             tags: &tags,
             trunk_readme: trunk_readme.as_deref(),
             tag_readme: tag_readme.as_deref(),
+            tag_main_file: tag_main.as_ref().map(|(file, version)| (file.as_str(), version.as_str())),
             tested: health.readme_facts.tested.as_deref(),
             current_wordpress: health.current_wordpress.as_deref(),
             majors_behind: health.majors_behind,
@@ -375,6 +383,37 @@ pub async fn commit_diff(state: State<'_, AppState>, product_id: String, revisio
         diff.push_str("\n… (cut: the change is too large to show here)\n");
     }
     Ok(diff)
+}
+
+/// The main plugin file of `tags/<tag>` on WordPress.org and its `Version:` header: the configured main file, or
+/// the top-level PHP file with a `Plugin Name:` header (the one named after the slug when several have one).
+async fn tag_main_file(state: &AppState, product: &Product, tag: &str) -> Option<(String, String)> {
+    let base = format!("{}/tags/{tag}", product.svn_repository_url.trim_end_matches('/'));
+    let mut files: Vec<String> = match &product.main_plugin_file {
+        Some(file) => vec![file.clone()],
+        None => state
+            .svn
+            .list(&base, false)
+            .await
+            .ok()?
+            .into_iter()
+            .filter(|e| e.kind == SvnNodeKind::File && e.name.to_lowercase().ends_with(".php"))
+            .map(|e| e.name)
+            .collect(),
+    };
+    let slug_file = format!("{}.php", product.slug);
+    files.sort_by_key(|f| *f != slug_file);
+    for file in files.into_iter().take(15) {
+        let Ok(bytes) = state.svn.cat(&format!("{base}/{file}")).await else {
+            continue;
+        };
+        let text = String::from_utf8_lossy(&bytes);
+        let headers = rd_versioning::headers::parse(&text, rd_versioning::headers::PLUGIN_HEADERS);
+        if headers.contains_key("Plugin Name") {
+            return headers.get("Version").map(|v| (file, v.clone()));
+        }
+    }
+    None
 }
 
 /// Commits chosen work-in-progress files to trunk without releasing them (see the pipeline's checks).

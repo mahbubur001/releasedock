@@ -4,6 +4,9 @@ All notable changes to ReleaseDock are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+### Added
+- The product's health checks the released tag's main plugin file: its `Version:` must match the Stable tag, or sites keep being offered the update.
+
 ## [0.8.0] - 2026-12-09
 
 Commit exactly the changes you choose, see any file's history, search every commit, and find any action with ⌘K.

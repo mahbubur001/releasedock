@@ -16,6 +16,8 @@ pub struct ReleaseFacts<'a> {
     pub trunk_readme: Option<&'a str>,
     /// readme.txt of `tags/<stable tag>`, when that tag exists.
     pub tag_readme: Option<&'a str>,
+    /// The main plugin file of `tags/<stable tag>` and its `Version:` header.
+    pub tag_main_file: Option<(&'a str, &'a str)>,
     /// `Tested up to` and the current WordPress release, with how many majors apart they are.
     pub tested: Option<&'a str>,
     pub current_wordpress: Option<&'a str>,
@@ -49,6 +51,20 @@ pub fn release_checks(f: &ReleaseFacts<'_>) -> Vec<ValidationResult> {
                     format!("tags/{tag}/readme.txt differs from trunk; the directory shows the tag's copy"),
                 )),
                 _ => {}
+            }
+            // Sites compare the main file's Version with the Stable tag: if they differ, the update never ends.
+            if let Some((file, version)) = f.tag_main_file {
+                results.push(if version.trim() == tag {
+                    ValidationResult::pass(CHECK, format!("tags/{tag}/{file} says Version {tag}"))
+                } else {
+                    ValidationResult::fail(
+                        CHECK,
+                        format!(
+                            "tags/{tag}/{file} says Version {}, not {tag}: sites keep being offered the update. Release a new version whose Version and Stable tag match",
+                            version.trim()
+                        ),
+                    )
+                });
             }
         }
     }
@@ -103,6 +119,7 @@ mod tests {
             tags: &tags,
             trunk_readme: Some("=== X ===\r\nStable tag: 1.0.24  \n"),
             tag_readme: Some("=== X ===\nStable tag: 1.0.24\n"),
+            tag_main_file: Some(("x.php", "1.0.24")),
             tested: Some("7.1"),
             current_wordpress: Some("7.1.5"),
             majors_behind: Some(0),
@@ -112,7 +129,38 @@ mod tests {
             "{:?}",
             statuses(&results)
         );
-        assert_eq!(results.len(), 3);
+        assert_eq!(results.len(), 4);
+    }
+
+    #[test]
+    fn the_tagged_main_file_must_say_the_stable_version() {
+        let tags = tags();
+        let check = |version: &str| {
+            release_checks(&ReleaseFacts {
+                stable_tag: Some("1.0.24"),
+                tags: &tags,
+                tag_main_file: Some(("news-ticker.php", version)),
+                ..Default::default()
+            })
+        };
+        let matching = check("1.0.24");
+        assert!(
+            matching
+                .iter()
+                .any(|r| r.status == ValidationStatus::Passed && r.message.contains("Version 1.0.24")),
+            "{:?}",
+            statuses(&matching)
+        );
+        let wrong = check("1.0.23");
+        let failed: Vec<_> = wrong.iter().filter(|r| r.status == ValidationStatus::Failed).collect();
+        assert_eq!(failed.len(), 1, "{:?}", statuses(&wrong));
+        assert!(
+            failed[0]
+                .message
+                .contains("tags/1.0.24/news-ticker.php says Version 1.0.23"),
+            "{}",
+            failed[0].message
+        );
     }
 
     #[test]
