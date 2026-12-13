@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.8.2",
+    "channel": "",
+    "notes": "See the ReleaseDock changelog for details.",
+    "date": "Sun, 13 Dec 2026 07:18:19 GMT",
+    "html": "<p>Commits made outside ReleaseDock are easier to follow: a count on the Activity tab, and looking at them marks them read.</p><h3>Added</h3><ul><li>The Activity tab shows the count of commits made outside ReleaseDock that you haven't seen (<b>\u25cf1</b>), like the sidebar.</li></ul><h3>Changed</h3><ul><li>Looking at Activity marks its new commits as read: they keep their dot, a blue row and a <b>New</b> line while you're on the tab, and are marked read when you leave it. A banner says so; Mark All Read stays.</li><li>Clearer sidebar tooltips: \"1 commit made outside ReleaseDock. Open Activity to see it.\" and \"Your working copy is behind WordPress.org by 1 file. Update to get it.\"</li></ul>"
+  },
+  {
     "version": "0.8.1",
     "channel": "",
     "notes": "See the ReleaseDock changelog for details.",
