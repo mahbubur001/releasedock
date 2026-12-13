@@ -448,7 +448,7 @@ export default function App() {
         }} />}
       <section className="main">
         <Toolbar title={title} subtitle={fresh} stale={stale} sidebar={{ hidden: sidebarHidden, toggle: toggleSidebar, shortcut: IS_MAC_APP ? "⌃⌘S" : "Ctrl+Alt+S" }}>
-          {product && <ProductTabs tab={tab} onChange={setTab} filesCounts={filesCounts} />}
+          {product && <ProductTabs tab={tab} onChange={setTab} filesCounts={filesCounts} unread={unread[product.id] ?? 0} />}
           <span className="spacer" data-tauri-drag-region />
           <UpdateToolbarButton status={updateStatus} />
           <div className="tb-group">

@@ -720,6 +720,7 @@ a.lnk:hover { text-decoration: underline; }
 
 /* Files tab counts: ↑ local changes, ↓ new on WordPress.org. */
 .seg .tab-count { margin-left: 5px; font-size: 11px; color: var(--label-2); font-variant-numeric: tabular-nums; }
+.seg .tab-count.blue { color: var(--blue); font-weight: 600; }
 
 /* Show History (design-preview/file-history-and-more.html, B): commits on the left, what each did to the file on the right. */
 .fhist .fh-body { display: grid; grid-template-columns: 290px minmax(0, 1fr); height: calc(100vh - 210px); min-height: 320px; }

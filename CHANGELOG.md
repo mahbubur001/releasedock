@@ -4,6 +4,17 @@ All notable changes to ReleaseDock are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-13
+
+Commits made outside ReleaseDock are easier to follow: a count on the Activity tab, and looking at them marks them read.
+
+### Added
+- The Activity tab shows the count of commits made outside ReleaseDock that you haven't seen (**●1**), like the sidebar.
+
+### Changed
+- Looking at Activity marks its new commits as read: they keep their dot, a blue row and a **New** line while you're on the tab, and are marked read when you leave it. A banner says so; Mark All Read stays.
+- Clearer sidebar tooltips: "1 commit made outside ReleaseDock. Open Activity to see it." and "Your working copy is behind WordPress.org by 1 file. Update to get it."
+
 ## [0.8.1] - 2026-12-09
 
 Small improvements: a version check that prevents endless updates, more in the Releases and Files tables, and sheets you can resize.

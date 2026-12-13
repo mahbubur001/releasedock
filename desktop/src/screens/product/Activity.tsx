@@ -1,12 +1,13 @@
 // The product's Activity tab (design-preview/product-screen-v3.html): commits grouped by day with search and filters,
 // where the working copy and the live version are, WordPress.org reviews and support threads, and a detail pane.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Linkify } from "../../components/Linkify";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { ActivityEntry, errorText, FeedItem, LogSearch, Product, productTabs, screenApi, ServerComparison } from "../../api";
 import { DiffView, parseDiff, WhitespaceToggle, WrapToggle } from "./DiffView";
 import { Ago, Blank, directoryLinks, Ic, Skel, useAsync } from "./shared";
 import { PaneSplitter } from "../../components/Resize";
+import { readOnLeave } from "./activityRead";
 
 type Filter = "all" | "unreleased" | "server" | "mine" | "releases" | "wporg";
 type Row = { kind: "commit"; c: ActivityEntry; at: number } | { kind: "event"; e: FeedItem; at: number };
@@ -34,6 +35,21 @@ export function ActivityTabV3({ product, server, onRead, onNewRelease }: {
     const onRead = (e: Event) => { if ((e as CustomEvent).detail === product.id) read(); };
     window.addEventListener("rd-activity-read", onRead);
     return () => window.removeEventListener("rd-activity-read", onRead);
+  }, [product.id]);
+  // Leaving the tab (another tab, another product, closing the window) marks the unread commits it showed as read.
+  const leaving = useRef({ unread: [] as number[], shown: [] as number[], onRead });
+  leaving.current = { unread: [...unread], shown: log.data?.map((c) => c.revision) ?? [], onRead };
+  useEffect(() => {
+    let done = false;
+    const leave = () => {
+      const { unread, shown, onRead } = leaving.current;
+      const revision = readOnLeave(unread, shown);
+      if (done || revision == null) return;
+      done = true;
+      productTabs.markActivityRead(product.id, revision).then(() => onRead?.(), () => {});
+    };
+    window.addEventListener("pagehide", leave);
+    return () => { window.removeEventListener("pagehide", leave); leave(); };
   }, [product.id]);
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
@@ -123,7 +139,7 @@ export function ActivityTabV3({ product, server, onRead, onNewRelease }: {
 
   // Group by day, with the working-copy and live markers where they fall (only when nothing is filtered).
   const showMarkers = filter === "all" && !q;
-  let wcPlaced = false, livePlaced = false;
+  let wcPlaced = false, livePlaced = false, newPlaced = false;
   const days: [string, Row[]][] = [];
   for (const r of rows) {
     const day = r.at ? dayFormat.format(r.at) : "Unknown date";
@@ -143,7 +159,6 @@ export function ActivityTabV3({ product, server, onRead, onNewRelease }: {
               : found?.error ? <span style={{ color: "var(--red)" }}>{found.error}</span> : <><span className="spinner" /> Searching all history…</>}</span>}
             <div className="weeks" title="Commits per week, last 12 weeks">{weeks.map((n, i) => <i key={i} style={{ height: Math.max(2, (n / maxWeek) * 26) }} title={`${n} commit${n === 1 ? "" : "s"}`} />)}</div>
             <span className="spacer" />
-            {unread.size > 0 && <button className="btn sm" onClick={markAllRead}>Mark All Read</button>}
           </div>
           <div className="row-flex">
             {([["all", "All", undefined], ["unreleased", "Not released yet", counts.unreleased], ["server", "New on server", counts.server], ["mine", "Mine", undefined], ["releases", "Releases", counts.releases], ...(links ? [["wporg", "Reviews & support", counts.wporg]] : [])] as [Filter, string, number | undefined][])
@@ -151,6 +166,10 @@ export function ActivityTabV3({ product, server, onRead, onNewRelease }: {
           </div>
         </div>
         {server?.problemKind === "network" && <div className="banner red unrel"><Ic name="cloud" /><span><b>Offline.</b> Showing the log as last read.</span></div>}
+        {unread.size > 0 && (
+          <div className="banner blue unrel"><Ic name="bell" /><span><b>{unread.size} new commit{unread.size === 1 ? "" : "s"}</b> made outside ReleaseDock. {unread.size === 1 ? "It's" : "They're"} marked read when you leave this tab.</span>
+            <button className="btn sm" style={{ marginLeft: "auto" }} onClick={markAllRead}>Mark All Read</button></div>
+        )}
         {showMarkers && unreleasedCount > 0 && (
           <div className="banner orange unrel"><Ic name="release" /><span><b>{unreleasedCount} commit{unreleasedCount === 1 ? "" : "s"} to trunk since {stable} {unreleasedCount === 1 ? "isn't" : "aren't"} released yet.</b>{serverOnly > 0 ? ` ${serverOnly} of them only on the server.` : ""}</span>
             <button className="btn sm" style={{ marginLeft: "auto" }} onClick={onNewRelease}>New Release…</button></div>
@@ -167,6 +186,7 @@ export function ActivityTabV3({ product, server, onRead, onNewRelease }: {
                   if (showMarkers && r.kind === "commit") {
                     if (!wcPlaced && localRevision != null && r.c.revision <= localRevision) { wcPlaced = true; markers.push(<div key="wc" className="marker wc">Your working copy is at r{localRevision}</div>); }
                     if (!livePlaced && liveRevision != null && r.c.revision <= liveRevision && stable) { livePlaced = true; markers.push(<div key="live" className="marker live">Live on WordPress.org: {stable} (Stable tag)</div>); }
+                    if (!newPlaced && unread.has(r.c.revision)) { newPlaced = true; markers.push(<div key="new" className="marker new">New</div>); }
                   }
                   const key = keyOf(r);
                   const sel = current && keyOf(current) === key;
@@ -179,7 +199,7 @@ export function ActivityTabV3({ product, server, onRead, onNewRelease }: {
                         <div className="msg">{r.e.title}</div>
                       </div>
                     ) : (
-                      <div key={key} data-key={key} className={`commit ${r.c.tag ? "release" : ""} ${sel ? "sel" : ""}`} onClick={() => setSelected(key)}>
+                      <div key={key} data-key={key} className={`commit ${r.c.tag ? "release" : ""} ${unread.has(r.c.revision) ? "is-new" : ""} ${sel ? "sel" : ""}`} onClick={() => setSelected(key)}>
                         <div className="line1">
                           <span className="r">r{r.c.revision}{unread.has(r.c.revision) && <span className="unread-dot" />}</span> by {r.c.author ?? "unknown"}{r.c.date ? ` · ${timeFormat.format(r.c.date)}` : ""}
                           {r.c.tag && <span className="tag green">tags/{r.c.tag}</span>}

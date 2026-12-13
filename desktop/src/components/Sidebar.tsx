@@ -149,8 +149,8 @@ function Marks({ m }: { m?: RowMarks }) {
       {m.loginFailed && <span className="mark red" title="WordPress.org refused the SVN login in the last commit. Edit the product to save the right password.">Login</span>}
       {m.problem && <span className="mark red" title={`Can't check WordPress.org: ${m.problem}`}>!</span>}
       {m.local > 0 && <span className="mark orange" title={`${m.local} local change(s) in the working copy`}>✎{m.local}</span>}
-      {m.unread > 0 && <span className="mark blue" title={`${m.unread} new commit(s) made outside ReleaseDock. See Activity.`}>●{m.unread}</span>}
-      {m.behind && <span className="mark blue" title={m.incoming ? `${m.incoming} file${m.incoming === 1 ? "" : "s"} new on WordPress.org. Update the working copy from the product page.` : "WordPress.org has newer changes. Update the working copy from the product page."}>↓{m.incoming || ""}</span>}
+      {m.unread > 0 && <span className="mark blue" title={`${m.unread} commit${m.unread === 1 ? "" : "s"} made outside ReleaseDock. Open Activity to see ${m.unread === 1 ? "it" : "them"}.`}>●{m.unread}</span>}
+      {m.behind && <span className="mark blue" title={m.incoming ? `Your working copy is behind WordPress.org by ${m.incoming} file${m.incoming === 1 ? "" : "s"}. Update to get ${m.incoming === 1 ? "it" : "them"}.` : "Your working copy is behind WordPress.org. Update to get the newer changes."}>↓{m.incoming || ""}</span>}
     </span>
   );
 }

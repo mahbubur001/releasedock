@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ReleaseDock — Commits made outside ReleaseDock: count on Activity, read on view</title>
+<style>
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --blue: #007aff; --green: #34c759; --orange: #ff9500; --red: #ff3b30; --purple: #af52de;
+  --label: rgba(0,0,0,.86); --label-2: rgba(0,0,0,.54); --label-3: rgba(0,0,0,.30);
+  --separator: rgba(0,0,0,.09); --fill: rgba(0,0,0,.05); --fill-2: rgba(0,0,0,.08); --hover: rgba(0,0,0,.045);
+  --content: #ffffff; --sidebar: #ececf0; --card: #ffffff; --page: #eef1f6;
+  --card-ring: 0 0 0 .5px rgba(0,0,0,.10), 0 1px 2px rgba(0,0,0,.05);
+  --control: #ffffff; --control-ring: 0 0 0 .5px rgba(0,0,0,.16), 0 .5px 1.5px rgba(0,0,0,.10);
+  --tip: rgba(40,40,44,.94); --tip-text: #fff;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --blue: #0a84ff; --green: #30d158; --orange: #ff9f0a; --red: #ff453a; --purple: #bf5af2;
+  --label: rgba(255,255,255,.90); --label-2: rgba(255,255,255,.56); --label-3: rgba(255,255,255,.28);
+  --separator: rgba(255,255,255,.09); --fill: rgba(255,255,255,.06); --fill-2: rgba(255,255,255,.10); --hover: rgba(255,255,255,.06);
+  --content: #1e1e20; --sidebar: #29292d; --card: #2a2a2d; --page: #141416;
+  --card-ring: 0 0 0 .5px rgba(255,255,255,.08), 0 1px 2px rgba(0,0,0,.3);
+  --control: rgba(255,255,255,.12); --control-ring: 0 0 0 .5px rgba(255,255,255,.10), 0 .5px 1px rgba(0,0,0,.4);
+  --tip: rgba(236,236,240,.96); --tip-text: #111;
+} }
+* { box-sizing: border-box; }
+body { margin: 0; font: 13px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; color: var(--label); background: var(--page); }
+.page { max-width: 1180px; margin: 0 auto; padding: 28px 24px 60px; }
+h1 { font-size: 18px; margin: 0 0 4px; } h2 { font-size: 14px; margin: 26px 0 8px; }
+p, li { color: var(--label-2); } ul { margin: 0; padding-left: 18px; } li + li { margin-top: 3px; }
+b { color: var(--label); }
+code { font: 12px ui-monospace, Menlo, monospace; }
+.card { background: var(--card); border-radius: 12px; box-shadow: var(--card-ring); padding: 14px 18px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+button { font: inherit; color: inherit; cursor: default; }
+
+/* Demo window */
+.steps { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 0 0 10px; }
+.step { font-size: 12px; padding: 3px 10px; border-radius: 99px; background: var(--fill); color: var(--label-2); }
+.step.on { background: var(--blue); color: #fff; }
+.reset { margin-left: auto; }
+.win { display: grid; grid-template-columns: 230px 1fr; height: 520px; border-radius: 12px; overflow: hidden; background: var(--content); box-shadow: 0 0 0 .5px rgba(0,0,0,.4), 0 20px 50px rgba(0,0,0,.25); }
+.side { background: var(--sidebar); padding: 12px 8px; border-right: .5px solid var(--separator); }
+.side .h { font-size: 11px; font-weight: 600; color: var(--label-2); padding: 0 8px 6px; }
+.prod { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 7px; }
+.prod:hover { background: var(--hover); }
+.prod.sel { background: var(--blue); color: #fff; }
+.prod .ic { width: 26px; height: 26px; border-radius: 6px; flex: none; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: #fff; }
+.prod .nm { flex: 1; min-width: 0; line-height: 1.25; }
+.prod .nm div:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prod .nm .v { font-size: 11px; color: var(--label-2); }
+.prod.sel .nm .v { color: rgba(255,255,255,.75); }
+.marks { display: flex; gap: 4px; font-size: 10.5px; font-weight: 600; color: var(--blue); }
+.prod.sel .marks { color: inherit; }
+.main { display: flex; flex-direction: column; min-width: 0; }
+.tb { display: flex; align-items: center; gap: 14px; padding: 9px 14px; border-bottom: .5px solid var(--separator); }
+.tb .t { font-weight: 600; line-height: 1.2; } .tb .s { font-size: 11px; color: var(--label-2); }
+.seg { display: flex; padding: 2px; border-radius: 8px; background: var(--fill); }
+.seg button { border: 0; background: none; padding: 3px 11px; border-radius: 6px; color: var(--label-2); }
+.seg button.on { background: var(--control); box-shadow: var(--control-ring); color: var(--label); }
+.tab-count { margin-left: 5px; font-size: 11px; color: var(--label-2); font-variant-numeric: tabular-nums; }
+.tab-count.blue { color: var(--blue); font-weight: 600; }
+.btn { border: 0; padding: 3px 10px; border-radius: 6px; background: var(--control); box-shadow: var(--control-ring); font-size: 12px; }
+.btn.blue { background: var(--blue); color: #fff; box-shadow: none; }
+.tb .right { margin-left: auto; display: flex; gap: 8px; }
+.body { flex: 1; overflow: auto; padding: 16px 18px; }
+.notice { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--blue) 12%, transparent); margin-bottom: 10px; }
+.notice .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--blue); flex: none; }
+.notice .txt { flex: 1; } .notice .txt div:last-child { font-size: 12px; color: var(--label-2); }
+.notice.orange { background: color-mix(in srgb, var(--orange) 12%, transparent); } .notice.orange .dot { background: var(--orange); }
+.bar { display: flex; align-items: center; gap: 10px; color: var(--label-2); margin-bottom: 10px; font-size: 12px; }
+.bar b { color: var(--blue); }
+.bar .btn { margin-left: auto; }
+.day { font-size: 12px; font-weight: 600; padding: 8px 0 4px; border-bottom: .5px solid var(--separator); margin-bottom: 6px; }
+.newline { display: flex; align-items: center; gap: 8px; color: var(--blue); font-size: 11px; font-weight: 600; margin: 4px 0; }
+.newline::before, .newline::after { content: ""; flex: 1; height: 1px; background: var(--blue); opacity: .5; }
+.wcline { color: var(--green); font-size: 11px; margin: 4px 0; }
+.commit { padding: 8px 10px; border-radius: 8px; margin-bottom: 6px; }
+.commit.unread { background: color-mix(in srgb, var(--blue) 9%, transparent); }
+.commit .l1 { font-size: 12px; color: var(--label-2); } .commit .l1 .r { color: var(--label); font-weight: 600; }
+.udot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--blue); margin-left: 5px; vertical-align: 1px; transition: opacity 300ms var(--ease-out); }
+.files { display: flex; gap: 6px; margin-top: 4px; }
+.file { font: 11px ui-monospace, Menlo, monospace; padding: 1px 6px; border-radius: 4px; background: var(--fill-2); }
+.file i { font-style: normal; color: #fff; background: var(--blue); border-radius: 3px; padding: 0 3px; margin-right: 4px; }
+.tag { font-size: 10.5px; padding: 0 6px; border-radius: 4px; color: var(--green); background: color-mix(in srgb, var(--green) 14%, transparent); }
+.empty { color: var(--label-2); padding: 30px 0; text-align: center; }
+/* Tooltip, shown on hover like the native one */
+[data-tip] { position: relative; }
+[data-tip]:hover::after { content: attr(data-tip); position: absolute; z-index: 9; top: calc(100% + 6px); right: 0; width: max-content; max-width: 260px; white-space: normal; padding: 5px 8px; border-radius: 6px; background: var(--tip); color: var(--tip-text); font-size: 11.5px; font-weight: 400; line-height: 1.35; text-align: left; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px); opacity: 0; padding: 8px 14px; border-radius: 10px; background: var(--tip); color: var(--tip-text); font-size: 12px; transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out); pointer-events: none; }
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+td, th { text-align: left; padding: 6px 8px; border-top: .5px solid var(--separator); vertical-align: top; }
+th { color: var(--label-2); font-weight: 600; border-top: 0; }
+.now { color: var(--label-2); }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Commits made outside ReleaseDock: count on Activity, read on view</h1>
+  <p>The problem: a readme committed with another SVN client gave Radius Portfolio <b>●1 ↓1</b>. Update cleared ↓, but ●1 stayed. It looked like a sync that hadn't finished, the Activity tab had no marker, and the only way to clear it was a button you had to find.</p>
+
+  <h2>Try it</h2>
+  <div class="steps" id="steps">
+    <span class="step" data-s="0">1. Sidebar shows ●1 ↓1</span>
+    <span class="step" data-s="1">2. Click Radius Portfolio</span>
+    <span class="step" data-s="2">3. Update</span>
+    <span class="step" data-s="3">4. Open Activity</span>
+    <span class="step" data-s="4">5. Leave the tab: read</span>
+    <button class="btn reset" onclick="reset()">Start Over</button>
+  </div>
+  <div class="win">
+    <div class="side">
+      <div class="h">Products</div>
+      <div id="prods"></div>
+    </div>
+    <div class="main">
+      <div class="tb">
+        <div><div class="t" id="title">Radius Portfolio</div><div class="s">● Checked WordPress.org 2 minutes ago</div></div>
+        <div class="seg" id="tabs"></div>
+        <div class="right"><button class="btn" id="update" onclick="update()">↓ Update</button><button class="btn blue">New Release…</button></div>
+      </div>
+      <div class="body" id="body"></div>
+    </div>
+  </div>
+  <p style="font-size:12px">Hover the sidebar marks and the tab counts to see the new tooltips. Tabs and products are clickable.</p>
+
+  <div class="grid">
+    <div><h2>A. A count on the Activity tab</h2>
+      <div class="card"><ul>
+        <li><b>Activity ●1</b> in blue, the same mark and number as the sidebar, so the sidebar leads straight to the tab. Files keeps its gray ↑/↓ counts.</li>
+        <li>Hidden at zero. Tooltip: “1 commit made outside ReleaseDock”.</li>
+      </ul></div></div>
+    <div><h2>B. Looking at Activity marks it read</h2>
+      <div class="card"><ul>
+        <li>While you're on Activity, the dots, the blue rows and a <b>New</b> line stay, so you can see what changed.</li>
+        <li>When you leave the tab (another tab, another product, or closing the window), the commits that were on screen are marked read. Commits that arrive while you're looking stay unread.</li>
+        <li>Nothing is marked read if Activity failed to load.</li>
+        <li><b>Mark All Read</b> stays: in the Activity bar and in the product's right-click menu (to clear without opening it).</li>
+      </ul></div></div>
+  </div>
+
+  <div class="grid">
+    <div><h2>C. Commits from your own account still count</h2>
+      <div class="card"><p><code>techlabpro1</code> is a shared login, so hiding its commits would also hide a teammate's. With B, seeing them costs one look at the tab.</p></div></div>
+    <div><h2>D. Clearer words</h2>
+      <div class="card"><table>
+        <tr><th>Where</th><th class="now">Now</th><th>New</th></tr>
+        <tr><td>Sidebar ●</td><td class="now">1 new commit(s) made outside ReleaseDock. See Activity.</td><td>1 commit made outside ReleaseDock. Open Activity to see it.</td></tr>
+        <tr><td>Sidebar ↓</td><td class="now">1 file new on WordPress.org. Update the working copy from the product page.</td><td>Your working copy is behind WordPress.org by 1 file. Update to get it.</td></tr>
+        <tr><td>Activity bar</td><td class="now">(Mark All Read button only)</td><td><b>1 new commit</b> made outside ReleaseDock. It's marked read when you leave this tab.</td></tr>
+      </table></div></div>
+  </div>
+
+  <h2>Not changing</h2>
+  <div class="card"><p>The release safety rules, Update, and how unread commits are found (newer than the last one seen, not made by ReleaseDock). The Overview card “1 new commit made outside ReleaseDock · Open Activity” stays and opens the tab, which counts as looking.</p></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const PRODUCTS = [
+  { id: "cl", name: "Classified Listing", v: "6.3.1", c: "#2f6bff", i: "CL", unread: 0, behind: 0 },
+  { id: "rb", name: "Radius Booking", v: "1.0.24", c: "#3d5afe", i: "RB", unread: 0, behind: 0 },
+  { id: "rp", name: "Radius Portfolio", v: "4.0.0", c: "#4f46e5", i: "RP", unread: 1, behind: 1 },
+  { id: "tm", name: "Team", v: "6.0.7", c: "#e04a6a", i: "T", unread: 2, behind: 0 },
+  { id: "ts", name: "Testimonial Slider and Showcase", v: "3.0.5", c: "#5b4ee8", i: "TS", unread: 1, behind: 0 },
+  { id: "pg", name: "The Post Grid", v: "7.9.12", c: "#1f2a44", i: "PG", unread: 0, behind: 0 },
+];
+let state;
+function reset() {
+  state = { sel: null, tab: "overview", step: 0, p: JSON.parse(JSON.stringify(PRODUCTS)) };
+  render();
+}
+const cur = () => state.p.find((p) => p.id === state.sel);
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+function unreadTip(n) { return `${plural(n, "commit")} made outside ReleaseDock. Open Activity to see ${n === 1 ? "it" : "them"}.`; }
+function behindTip(n) { return `Your working copy is behind WordPress.org by ${plural(n, "file")}. Update to get ${n === 1 ? "it" : "them"}.`; }
+function toast(t) { const el = document.getElementById("toast"); el.textContent = t; el.classList.add("show"); clearTimeout(toast.h); toast.h = setTimeout(() => el.classList.remove("show"), 2200); }
+
+// Leaving Activity marks what was shown as read (B).
+function leaveActivity() {
+  const p = cur();
+  if (state.tab === "activity" && p && p.unread) { const n = p.unread; p.unread = 0; if (state.step === 3) state.step = 4; toast(`${plural(n, "commit")} marked read`); }
+}
+function selectProduct(id) {
+  if (id === state.sel) return;
+  leaveActivity();
+  state.sel = id; state.tab = "overview";
+  if (state.step === 0 && id === "rp") state.step = 1;
+  render();
+}
+function selectTab(tab) {
+  if (tab === state.tab) return;
+  leaveActivity();
+  state.tab = tab;
+  if (tab === "activity" && state.sel === "rp" && cur().unread && state.step >= 1) state.step = 3;
+  render();
+}
+function update() {
+  const p = cur(); if (!p) return;
+  if (p.behind) { p.behind = 0; if (state.step === 1) state.step = 2; toast("Working copy updated to r3864681"); } else toast("Already up to date");
+  render();
+}
+function markAllRead() { const p = cur(); p.unread = 0; if (state.step === 3) state.step = 4; render(); }
+
+function render() {
+  document.querySelectorAll(".step").forEach((s) => s.classList.toggle("on", +s.dataset.s === state.step));
+  document.getElementById("prods").innerHTML = state.p.map((p) => `
+    <div class="prod ${p.id === state.sel ? "sel" : ""}" onclick="selectProduct('${p.id}')">
+      <div class="ic" style="background:${p.c}">${p.i}</div>
+      <div class="nm"><div>${p.name}</div><div class="v">${p.v} · live</div></div>
+      <div class="marks">${p.unread ? `<span data-tip="${unreadTip(p.unread)}">●${p.unread}</span>` : ""}${p.behind ? `<span data-tip="${behindTip(p.behind)}">↓${p.behind}</span>` : ""}</div>
+    </div>`).join("");
+  const p = cur();
+  const main = document.querySelector(".main");
+  main.style.visibility = p ? "visible" : "hidden";
+  if (!p) return;
+  document.getElementById("title").textContent = p.name;
+  const tabs = [["overview", "Overview"], ["activity", "Activity"], ["releases", "Releases"], ["files", "Files"]];
+  document.getElementById("tabs").innerHTML = tabs.map(([k, l]) => {
+    let extra = "";
+    if (k === "activity" && p.unread) extra = `<span class="tab-count blue">●${p.unread}</span>`;
+    if (k === "files" && p.behind) extra = `<span class="tab-count">↓${p.behind}</span>`;
+    const tip = k === "activity" && p.unread ? plural(p.unread, "commit") + " made outside ReleaseDock" : k === "files" && p.behind ? plural(p.behind, "file") + " new on WordPress.org" : "";
+    return `<button class="${state.tab === k ? "on" : ""}" ${tip ? `data-tip="${tip}"` : ""} onclick="selectTab('${k}')">${l}${extra}</button>`;
+  }).join("");
+  document.getElementById("body").innerHTML = state.tab === "overview" ? overview(p) : state.tab === "activity" ? activity(p) : `<div class="empty">${tabs.find((t) => t[0] === state.tab)[1]} (unchanged)</div>`;
+}
+function overview(p) {
+  let h = "";
+  if (p.unread) h += `<div class="notice"><span class="dot"></span><div class="txt"><div><b>${plural(p.unread, "new commit")} made outside ReleaseDock</b></div><div>Look at ${p.unread === 1 ? "it" : "them"} before your next release.</div></div><button class="btn" onclick="selectTab('activity')">Open Activity</button></div>`;
+  if (p.behind) h += `<div class="notice orange"><span class="dot"></span><div class="txt"><div><b>Your working copy is behind WordPress.org</b></div><div>${plural(p.behind, "file")} changed there. Update before your next release.</div></div><button class="btn" onclick="update()">Update</button></div>`;
+  return h || `<div class="empty">All caught up.</div>`;
+}
+function activity(p) {
+  const rows = [
+    { r: 3858693, msg: "Update readme file", files: ["tags/4.0.0/README.txt", "trunk/README.txt"], day: "Thursday, Dec 10, 2026", t: "04:39 PM" },
+    { r: 3816091, msg: "Release New version 4.0.0", files: ["tags/4.0.0", "tags/4.0.0/README.txt"], day: "Sunday, Nov 22, 2026", t: "09:48 AM", tag: "tags/4.0.0" },
+    { r: 3742887, msg: "Update readme file", files: ["tags/3.2.3/README.txt", "trunk/README.txt"], day: "Tuesday, Oct 13, 2026", t: "10:32 AM" },
+  ];
+  const unread = p.unread || 0;
+  let h = unread
+    ? `<div class="bar"><span><b>${plural(unread, "new commit")}</b> made outside ReleaseDock. ${unread === 1 ? "It's" : "They're"} marked read when you leave this tab.</span><button class="btn" onclick="markAllRead()">Mark All Read</button></div>`
+    : "";
+  rows.forEach((c, i) => {
+    const isNew = i < unread;
+    h += `<div class="day">${c.day}</div>`;
+    if (i === 0) h += `<div class="wcline">Your working copy is at r3864681 · Live on WordPress.org: 4.0.0 (Stable tag)</div>`;
+    if (i === 0 && unread) h += `<div class="newline">New</div>`;
+    h += `<div class="commit ${isNew ? "unread" : ""}"><div class="l1"><span class="r">r${c.r}</span>${isNew ? `<span class="udot"></span>` : ""} by techlabpro1 · ${c.t} ${c.tag ? `<span class="tag">${c.tag}</span>` : ""}</div>
+      <div>${c.msg}</div><div class="files">${c.files.map((f) => `<span class="file"><i>M</i>${f}</span>`).join("")}</div></div>`;
+  });
+  return h;
+}
+reset();
+</script>
+</body>
+</html>

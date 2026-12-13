@@ -307,3 +307,6 @@
 .pv3 .msg-foot { display: flex; justify-content: space-between; margin-top: 5px; font-size: 11px; color: var(--label-3); }
 .pv3 .msg-foot .long { color: var(--orange); }
 .pv3 .table .grow { color: var(--orange); font-size: 11px; }
+/* Activity: commits made outside ReleaseDock that you haven't seen (design-preview/unread-commits.html). */
+.pv3 .marker.new { color: var(--blue); }
+.pv3 .commit.is-new:not(.sel):not(:hover) { background: color-mix(in srgb, var(--blue) 7%, transparent); }

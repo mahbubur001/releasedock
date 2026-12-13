@@ -46,6 +46,8 @@ const products = [
 ];
 const productOf = (id: unknown) => products.find((p) => p.id === id) ?? products[0];
 const REV = 3841604;
+/** Mark All Read, or leaving Activity, clears the unread commit until the page reloads. */
+let activityRead = false;
 
 const files: Record<string, string> = {
   "trunk/readme.txt": `=== News Ticker for Elementor ===
@@ -173,8 +175,8 @@ const handlers: Record<string, Handler> = {
   compare_working_copy_with_server: async () => { await wait(900); return q.get("behind") ? { localRevision: REV, serverRevision: REV + 46, behind: true } : { localRevision: REV, serverRevision: REV, behind: false }; },
   working_copy: async () => { await wait(150); return { exists: true, folderExists: true, revision: REV, changes: changed }; },
   working_copy_tree: async () => { await wait(200); return { exists: true, entries: tree(), truncated: false }; },
-  activity_status: () => ({ seen: REV, unread: q.get("behind") ? [REV + 46] : [] }),
-  mark_activity_read: () => undefined,
+  activity_status: () => ({ seen: REV, unread: q.get("behind") && !activityRead ? [REV + 46] : [] }),
+  mark_activity_read: () => { activityRead = true; },
   activity: async (a) => { await wait(300); return activity(Math.min(Number(a.limit ?? 5), 8)); },
   released_versions: () => ({ stableTag: "1.0.5", tags: ["1.0.5", "1.0.4", "1.0.3"].map((version, i) => ({ version, revision: REV - i * 1000, date: Date.now() - i * 86_400_000 * 90, author: "habibjh", byReleaseDock: i === 0 })) }),
   directory_stats: () => ({ fetchedAt: Date.now(), data: { info: { name: "News Ticker for Elementor", version: "1.0.5", tested: "7.1", requires: "5.9", activeInstalls: 30, downloaded: 1460, rating: 0, numRatings: 0, ratings: [0, 0, 0, 0, 0], supportThreads: 0, supportThreadsResolved: 0, versions: ["1.0.4", "1.0.5"] },
