@@ -4,6 +4,18 @@ All notable changes to ReleaseDock are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+## [0.8.6] - 2026-12-15
+
+Put your products in your own order by dragging them.
+
+### Added
+- Drag a product up or down the sidebar: a blue line shows where it lands, and the order stays (design-preview/sidebar-reorder.html). Dropped between the rows of another group, it moves to that group at that spot. ⌘-click several to move them together; they keep their own order. New products go to the end.
+- Sort Products by Name in the sidebar menu goes back to A–Z. Moves and sorting offer Undo.
+
+### Fixed
+- A drag that started on a product's icon didn't move: the window took it as an image drag.
+- A group you make or rename opens, even if an earlier group with that name was left closed.
+
 ## [0.8.5] - 2026-12-15
 
 Arrange the sidebar: drag products between groups, rename and reorder groups, and filter the product list.

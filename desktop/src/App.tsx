@@ -7,7 +7,7 @@ import type { ReleaseKind } from "./api";
 import { api, AppInfo, settingsApi, bumpApi, directoryPage, errorText, Product, productMenuApi, productsApi, productTabs, ReleaseRow, restoreApi, ServerComparison, SvnStatus, UiTestRelease } from "./api";
 import { DropTarget, GroupInfo, Sidebar, SidebarGroups, shortName } from "./components/Sidebar";
 import { groupMenuItems, sidebarMenuItems } from "./components/sidebarMenu";
-import { applyPlan, GroupPlan, GroupState, moveGroup, moveTo, newGroup, rename, sidebarGroups, undoPlan, ungroup } from "./components/groupOps";
+import { applyPlan, GroupPlan, GroupState, isSortedByName, moveGroup, moveTo, newGroup, placeAt, rename, sidebarGroups, sortByName, undoPlan, ungroup } from "./components/groupOps";
 import { Toolbar } from "./components/Toolbar";
 import { MoreIcon, RefreshIcon, TerminalIcon, UpdateIcon } from "./components/Icons";
 import { bulkMenuItems, ProductAction, ProductMenuState, productMenuItems, rememberVersions } from "./components/productMenu";
@@ -146,6 +146,8 @@ export default function App() {
   const [compareFor, setCompareFor] = useState<Product>();
   /** The sidebar's groups in order, empty ones included (design-preview/sidebar-groups.html). */
   const [groupOrder, setGroupOrder] = useState<string[]>([]);
+  /** The products in the order they were dragged into (design-preview/sidebar-reorder.html). */
+  const [productOrder, setProductOrder] = useState<string[]>([]);
   /** The group whose name is being edited; `before` is set for a group just made, so Undo removes it. */
   const [renaming, setRenaming] = useState<{ name: string; before?: GroupState }>();
   // For the ⌘R shortcut, which is registered once.
@@ -176,7 +178,7 @@ export default function App() {
       const [p, r, g] = await Promise.all([api.products(), api.releases(), productMenuApi.sidebarGroups().catch(() => undefined)]);
       setProducts(p);
       setReleases(r);
-      if (g) setGroupOrder(g);
+      if (g) { setGroupOrder(g.groups); setProductOrder(g.products); }
       setError(undefined);
       setRefreshedAt(Date.now());
     } catch (e) {
@@ -308,12 +310,14 @@ export default function App() {
   const [releaseTarget, setReleaseTarget] = useState<string>();
   function sidebarMenu(event: React.MouseEvent, groups: SidebarGroups) {
     event.preventDefault();
-    const state = { platform: info?.platform, groups: groups.count, collapsed: groups.collapsed, products: products.length, sidebarShortcut: IS_MAC_APP ? "⌃⌘S" : "Ctrl+Alt+S" };
+    const state = { platform: info?.platform, groups: groups.count, collapsed: groups.collapsed, products: products.length, sorted: isSortedByName(groupState(), productNameMap()),
+      sidebarShortcut: IS_MAC_APP ? "⌃⌘S" : "Ctrl+Alt+S" };
     setContextMenu({ x: event.clientX, y: event.clientY, items: sidebarMenuItems(state, (action) => {
       switch (action) {
         case "addProduct": setAddProduct((a) => a ?? {}); break;
         case "newRelease": newRelease(product?.id); break;
         case "newGroup": newGroupWith([]); break;
+        case "sortByName": applyGroups(sortByName(groupState(), productNameMap()), "Sorted the products by name."); break;
         case "expandGroups": groups.setAll(true); break;
         case "collapseGroups": groups.setAll(false); break;
         case "refreshAll": reload(); products.forEach((p) => checkProduct(p.id, true)); window.dispatchEvent(new Event("rd-refresh")); break;
@@ -323,15 +327,18 @@ export default function App() {
   }
   const releaseActive = (id: string) => releases.some((r) => r.productId === id && !TERMINAL.includes(r.state));
   // Sidebar groups (components/groupOps.ts): each change shows at once, is saved in one go, and offers Undo.
-  const groupState = (): GroupState => ({ products: products.map((p) => (p.group ? { id: p.id, group: p.group } : { id: p.id })), order: groupOrder });
+  const groupState = (): GroupState => ({ products: products.map((p) => (p.group ? { id: p.id, group: p.group } : { id: p.id })), order: groupOrder, productOrder });
+  const productNameMap = () => new Map(products.map((p) => [p.id, p.name]));
   const allGroups = sidebarGroups(groupState()).map((g) => g.name);
   async function applyGroups(plan: GroupPlan, text?: string, undoTo = groupState()) {
     const after = applyPlan(groupState(), plan);
     const next = new Map(after.products.map((p) => [p.id, p.group]));
     setProducts((ps) => ps.map((p) => (next.has(p.id) && next.get(p.id) !== p.group ? { ...p, group: next.get(p.id) } : p)));
     setGroupOrder(plan.order);
+    if (plan.productOrder) setProductOrder(plan.productOrder);
     try {
-      setGroupOrder(await productMenuApi.applyGroups(plan.changes, plan.order));
+      const layout = await productMenuApi.applyGroups(plan.changes, plan.order, plan.productOrder);
+      setGroupOrder(layout.groups); setProductOrder(layout.products);
       if (text) setNotice({ text, undo: () => { applyGroups(undoPlan(undoTo, after)); } });
     } catch (e) { setNotice({ text: `Could not change the groups: ${errorText(e)}`, error: true }); }
     reload();
@@ -360,7 +367,17 @@ export default function App() {
   }
   function dropOnGroup(ids: string[], target: DropTarget) {
     if (target === "new") newGroupWith(ids);
-    else moveToGroup(ids, target === "none" ? null : target.group);
+    else if (target === "none") moveToGroup(ids, null);
+    else if ("group" in target) moveToGroup(ids, target.group);
+    else {
+      // Before or after a product: its group and that spot.
+      const plan = placeAt(groupState(), ids, target.at, target.side);
+      const to = products.find((p) => p.id === target.at)?.group;
+      const other = shortName(products.find((p) => p.id === target.at)?.name ?? "");
+      setMulti(new Set());
+      applyGroups(plan, plan.changes.length ? (to ? `Moved ${productNames(ids)} to ${to}.` : `Took ${productNames(ids)} out of ${ids.length === 1 ? "its group" : "their groups"}.`)
+        : `Moved ${productNames(ids)} ${target.side} ${other}.`);
+    }
   }
   function groupMenu(event: React.MouseEvent, g: GroupInfo) {
     setContextMenu({ x: event.clientX, y: event.clientY, groupName: g.name, items: groupMenuItems({ count: g.ids.length, collapsed: g.collapsed, index: g.index, total: g.total }, (action) => {
@@ -522,7 +539,7 @@ export default function App() {
       {!sidebarHidden && <Sidebar products={products} selection={selection} onSelect={(s) => { if (s.kind === "newRelease") newRelease(); else setSelection(s); setTab("overview"); setHistoryFocus(undefined); }} svn={svn} info={info} onAddProduct={() => setAddProduct({})}
         releases={releases} onProductMenu={productMenu} menuTarget={contextMenu?.productId} multi={multi} onMultiChange={setMulti}
         releaseTarget={releaseTarget} onSidebarMenu={sidebarMenu}
-        groupOrder={groupOrder} onGroupMenu={groupMenu} menuGroup={contextMenu?.groupName} onDrop={dropOnGroup}
+        groupOrder={groupOrder} productOrder={productOrder} onGroupMenu={groupMenu} menuGroup={contextMenu?.groupName} onDrop={dropOnGroup}
         renaming={renaming?.name} onRenameStart={(name) => setRenaming({ name })} onRenameEnd={renameEnd}
         marks={(id) => {
           // A release under way names itself on the row; its staged files aren't shown as local changes.

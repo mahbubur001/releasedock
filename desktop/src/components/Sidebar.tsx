@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AppInfo, Product, ReleaseRow, settingsApi, SvnStatus } from "../api";
 import { GearIcon, HistoryIcon, OverviewIcon, PlusIcon, ReleaseIcon } from "./Icons";
 import { ProductIcon } from "./ProductIcon";
-import { groupProblem, sidebarGroups } from "./groupOps";
+import { groupProblem, GroupState, orderedIds, placeAt, sidebarGroups } from "./groupOps";
 import appIcon from "../../src-tauri/icons/128x128.png";
 import type { Selection } from "../App";
 
@@ -30,11 +30,13 @@ interface Props {
   onSidebarMenu: (event: React.MouseEvent, groups: SidebarGroups) => void;
   /** The groups in order, empty ones included (design-preview/sidebar-groups.html). */
   groupOrder: string[];
+  /** The products in the order they were dragged into (design-preview/sidebar-reorder.html). */
+  productOrder: string[];
   /** Right-click on a group heading: the group menu. */
   onGroupMenu: (event: React.MouseEvent, group: GroupInfo) => void;
   /** The group whose heading menu is open. */
   menuGroup?: string;
-  /** Products dropped on a group, out of their group ("none"), or on the new-group area ("new"). */
+  /** Products dropped on a group, out of their group ("none"), on the new-group area ("new"), or before or after a product. */
   onDrop: (ids: string[], target: DropTarget) => void;
   /** The group whose name is being edited, and the end of the edit (`to` undefined: cancelled). */
   renaming?: string;
@@ -46,14 +48,19 @@ interface Props {
 export interface SidebarGroups { count: number; collapsed: number; setAll: (open: boolean) => void }
 /** A group heading's menu: what it needs to know and do. */
 export interface GroupInfo { name: string; ids: string[]; collapsed: boolean; index: number; total: number; toggle: () => void }
-export type DropTarget = { group: string } | "none" | "new";
+export type DropTarget = { group: string } | { at: string; side: "before" | "after" } | "none" | "new";
 
-const dropTarget = (key: string): DropTarget => (key === "none" || key === "new" ? key : { group: key.slice(6) });
+/** Drop targets as `data-drop` keys: "none", "new", "group:<name>" or "at:<product id>:before|after". */
+const dropTarget = (key: string): DropTarget => {
+  if (key === "none" || key === "new") return key;
+  if (key.startsWith("at:")) { const [, at, side] = key.split(":"); return { at, side: side === "after" ? "after" : "before" }; }
+  return { group: key.slice(6) };
+};
 /** Holding a drag over a closed group this long opens it, like a folder in Finder. */
 const SPRING_MS = 750;
 
 export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct, releases, onProductMenu, menuTarget, multi, onMultiChange, marks, releaseTarget, onSidebarMenu,
-  groupOrder, onGroupMenu, menuGroup, onDrop, renaming, onRenameStart, onRenameEnd }: Props) {
+  groupOrder, productOrder, onGroupMenu, menuGroup, onDrop, renaming, onRenameStart, onRenameEnd }: Props) {
   // Swift `Sidebar.badge`: New Release counts releases awaiting approval, History counts recoveries.
   const badges: Partial<Record<Selection["kind"], number>> = {
     newRelease: releases.filter((r) => r.state === "previewed" || r.state === "approved").length,
@@ -71,9 +78,11 @@ export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct
   const matches = (p: Product) => !query || p.name.toLowerCase().includes(query) || p.slug.toLowerCase().includes(query);
   // Groups (research feature #21): products without a group first, then the groups in their saved order;
   // a group's open or closed state is remembered on this computer.
-  const groups = useMemo(() => sidebarGroups({ products: products.map((p) => ({ id: p.id, group: p.group })), order: groupOrder })
-    .map((g) => ({ name: g.name, items: products.filter((p) => p.group === g.name) })), [products, groupOrder]);
-  const loose = products.filter((p) => !p.group);
+  const layout: GroupState = useMemo(() => ({ products: products.map((p) => (p.group ? { id: p.id, group: p.group } : { id: p.id })), order: groupOrder, productOrder }),
+    [products, groupOrder, productOrder]);
+  const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+  const groups = useMemo(() => sidebarGroups(layout).map((g) => ({ name: g.name, items: g.ids.map((id) => byId.get(id)!).filter(Boolean) })), [layout, byId]);
+  const loose = orderedIds(layout).map((id) => byId.get(id)!).filter((p) => p && !p.group);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => {
     try { return new Set(JSON.parse(localStorage.getItem("rd.sidebar.collapsedGroups") ?? "[]")); } catch { return new Set(); }
   });
@@ -83,6 +92,17 @@ export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct
     if (next.has(name)) next.delete(name); else next.add(name);
     return saveCollapsed(next);
   });
+  // A group that appears (just made, or renamed) starts open, even if an old group of that name was closed.
+  const knownGroups = useRef<string[]>(undefined);
+  useEffect(() => {
+    if (!products.length) return; // not loaded yet
+    const names = groups.map((g) => g.name);
+    const before = knownGroups.current;
+    knownGroups.current = names;
+    if (!before) return;
+    const added = names.filter((n) => !before.includes(n) && collapsed.has(n));
+    if (added.length) setCollapsed((c) => saveCollapsed(new Set([...c].filter((n) => !added.includes(n)))));
+  }, [groups]); // eslint-disable-line react-hooks/exhaustive-deps
   // A product row's own menu calls preventDefault, so this only answers right-clicks elsewhere in the sidebar.
   function sidebarMenu(event: React.MouseEvent) {
     if (event.defaultPrevented) return;
@@ -110,6 +130,11 @@ export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct
     if (!key) return false;
     const t = dropTarget(key);
     if (t === "new") return true;
+    if (typeof t !== "string" && "at" in t) {
+      if (items.includes(t.at)) return false;
+      const plan = placeAt(layout, items, t.at, t.side);
+      return plan.changes.length > 0 || plan.productOrder!.join("\n") !== orderedIds(layout).join("\n");
+    }
     const to = t === "none" ? null : t.group;
     return items.some((id) => groupOf(id) !== to);
   };
@@ -130,11 +155,15 @@ export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct
       const d = dragRef.current;
       if (!d) return;
       if (ghost.current) { ghost.current.style.left = `${e.clientX}px`; ghost.current.style.top = `${e.clientY}px`; }
-      const over = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLElement>("[data-drop]")?.dataset.drop;
+      // Over a product row: before or after it, by which half the pointer is in (a blue line shows it).
+      const hit = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
+      const row = hit?.closest<HTMLElement>("li.prod[data-pid]");
+      const box = row?.getBoundingClientRect();
+      const over = row && box ? `at:${row.dataset.pid}:${e.clientY < box.top + box.height / 2 ? "before" : "after"}` : hit?.closest<HTMLElement>("[data-drop]")?.dataset.drop;
       if (over === d.over) return;
       window.clearTimeout(springTimer.current);
       const t = over ? dropTarget(over) : undefined;
-      if (t && typeof t !== "string" && collapsedRef.current.has(t.group)) springTimer.current = window.setTimeout(() => setSpring(t.group), SPRING_MS);
+      if (t && typeof t !== "string" && "group" in t && collapsedRef.current.has(t.group)) springTimer.current = window.setTimeout(() => setSpring(t.group), SPRING_MS);
       dragRef.current = { ...d, over };
       setDrag(dragRef.current);
     };
@@ -184,13 +213,15 @@ export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct
     if (multi.size) onMultiChange(new Set());
     onSelect({ kind: "product", id: product.id });
   }
+  const over = drag && valid(drag.over, drag.items) ? drag.over : undefined;
   const isTarget = (p: Product) => selection.kind === "newRelease" && releaseTarget === p.id;
   const row = (p: Product, drop: string) => {
     const target = isTarget(p);
     const releasing = marks?.(p.id).releasing;
     const lifted = drag?.items.includes(p.id);
+    const line = over === `at:${p.id}:before` ? "ins-before" : over === `at:${p.id}:after` ? "ins-after" : "";
     return (
-      <li key={p.id} data-drop={drop} className={`prod ${selection.kind === "product" && selection.id === p.id ? "sel" : ""} ${multi.has(p.id) ? "multi" : ""} ${menuTarget === p.id ? "ctx" : ""} ${releasing ? "releasing" : ""} ${target ? "target" : ""} ${lifted ? "lifted" : ""}`}
+      <li key={p.id} data-drop={drop} data-pid={p.id} className={`prod ${selection.kind === "product" && selection.id === p.id ? "sel" : ""} ${multi.has(p.id) ? "multi" : ""} ${menuTarget === p.id ? "ctx" : ""} ${releasing ? "releasing" : ""} ${target ? "target" : ""} ${lifted ? "lifted" : ""} ${line}`}
         title={releasing ? releasingText(releasing) : target ? "New Release is showing this product" : undefined}
         onPointerDown={(e) => { if (e.button === 0) press.current = { id: p.id, x: e.clientX, y: e.clientY }; }}
         onClick={(e) => clickProduct(e, p)} onContextMenu={(e) => onProductMenu(e, p)}>
@@ -204,14 +235,22 @@ export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct
       </li>
     );
   };
-  const over = drag && valid(drag.over, drag.items) ? drag.over : undefined;
   const dragGrouped = !!drag?.items.some((id) => groupOf(id));
   const shownLoose = loose.filter(matches);
   const shownCount = query ? products.filter(matches).length : products.length;
   const addShortcut = info?.platform === "macos" ? "⇧⌘N" : "Ctrl+Shift+N";
   const dragged = drag ? products.find((p) => p.id === drag.items[0]) : undefined;
+  /** Where the drop goes; a move within the same group says nothing (the blue line shows it). */
+  function ghostLabel(key: string) {
+    const t = dropTarget(key);
+    if (t === "new") return "→ new group";
+    if (t === "none") return "→ no group";
+    if ("group" in t) return `→ ${t.group}`;
+    const to = groupOf(t.at);
+    return drag?.items.some((id) => groupOf(id) !== to) ? `→ ${to ?? "no group"}` : "";
+  }
   return (
-    <aside className={`sidebar ${drag ? "dragging" : ""}`} onContextMenu={sidebarMenu}>
+    <aside className={`sidebar ${drag ? "dragging" : ""}`} onContextMenu={sidebarMenu} onDragStart={(e) => e.preventDefault()}>
       <div className="traffic" data-tauri-drag-region />
       <div className="side-scroll">
         <ul className="nav">
@@ -266,7 +305,7 @@ export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct
         <div className="drag-ghost" ref={ghost} style={{ left: -999, top: -999 }}>
           <ProductIcon id={dragged.id} type={dragged.type} />
           <span>{shortName(dragged.name)}{drag.items.length > 1 ? ` and ${drag.items.length - 1} more` : ""}</span>
-          {over && <span className="to">{over === "new" ? "→ new group" : over === "none" ? "→ no group" : `→ ${over.slice(6)}`}</span>}
+          {over && <span className="to">{ghostLabel(over)}</span>}
           {drag.items.length > 1 && <span className="count">{drag.items.length}</span>}
         </div>
       )}

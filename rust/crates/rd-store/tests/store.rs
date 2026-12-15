@@ -211,7 +211,7 @@ fn undecodable_rows_are_reported_as_corrupt_records() {
 }
 
 #[test]
-fn save_products_writes_all_or_nothing() {
+fn save_products_writes_products_and_settings_all_or_nothing() {
     use common::make_product;
     use rd_model::{ProductType, ReleaseMode};
     let store = Store::in_memory().unwrap();
@@ -231,13 +231,22 @@ fn save_products_writes_all_or_nothing() {
         ReleaseMode::Assisted,
         false,
     );
-    store.save_products(&[a.clone(), b.clone()]).unwrap();
+    store.save_products(&[a.clone(), b.clone()], &[]).unwrap();
     assert_eq!(store.all_products().unwrap().len(), 2);
 
     // Moving both into a group saves both.
     a.group = Some("Clients".into());
     b.group = Some("Clients".into());
-    store.save_products(&[a.clone(), b.clone()]).unwrap();
+    store
+        .save_products(
+            &[a.clone(), b.clone()],
+            &[("sidebar.groups", encode(&["Clients"]).unwrap())],
+        )
+        .unwrap();
+    assert_eq!(
+        store.setting::<Vec<String>>("sidebar.groups").unwrap(),
+        Some(vec!["Clients".to_owned()])
+    );
     let groups: Vec<_> = store.all_products().unwrap().into_iter().map(|p| p.group).collect();
     assert_eq!(groups, [Some("Clients".to_owned()), Some("Clients".to_owned())]);
 
@@ -252,9 +261,15 @@ fn save_products_writes_all_or_nothing() {
         false,
     );
     duplicate.group = Some("Agency".into());
-    let error = store.save_products(&[a, duplicate]).unwrap_err();
+    let error = store
+        .save_products(&[a, duplicate], &[("sidebar.groups", encode(&["Agency"]).unwrap())])
+        .unwrap_err();
     assert!(matches!(error, StoreError::DuplicateProduct { .. }));
     let groups: Vec<_> = store.all_products().unwrap().into_iter().map(|p| p.group).collect();
     assert_eq!(groups, [Some("Clients".to_owned()), Some("Clients".to_owned())]);
     assert_eq!(store.all_products().unwrap().len(), 2);
+    assert_eq!(
+        store.setting::<Vec<String>>("sidebar.groups").unwrap(),
+        Some(vec!["Clients".to_owned()])
+    );
 }

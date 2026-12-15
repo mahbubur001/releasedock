@@ -11,7 +11,7 @@ const find = (items: ReturnType<typeof sidebarMenuItems>, text: string) => {
 
 test("the menu has the preview's items, in order", () => {
   const items = sidebarMenuItems({ platform: "macos", groups: 0, collapsed: 0, products: 3, sidebarShortcut: "⌃⌘S" }, () => {});
-  assert.deepEqual(texts(items), ["Add Product…", "New Release…", "New Group…", "-", "Expand All Groups", "Collapse All Groups", "-", "Refresh All", "Hide Sidebar"]);
+  assert.deepEqual(texts(items), ["Add Product…", "New Release…", "New Group…", "-", "Sort Products by Name", "Expand All Groups", "Collapse All Groups", "-", "Refresh All", "Hide Sidebar"]);
   assert.equal(find(items, "Add Product…").shortcut, "⇧⌘N");
   assert.equal(find(items, "New Release…").shortcut, "⌘N");
   assert.equal(find(items, "Hide Sidebar").shortcut, "⌃⌘S");
@@ -36,6 +36,13 @@ test("group items are off with a reason when there are no groups, or nothing to 
   assert.ok(find(closed, "Collapse All Groups").off);
 });
 
+test("Sort Products by Name is off when there's nothing to sort", () => {
+  const base = { platform: "macos", groups: 0, collapsed: 0, sidebarShortcut: "" };
+  assert.match(String(find(sidebarMenuItems({ ...base, products: 3, sorted: true }, () => {}), "Sort Products by Name").off), /Already sorted/);
+  assert.match(String(find(sidebarMenuItems({ ...base, products: 1 }, () => {}), "Sort Products by Name").off), /Nothing to sort/);
+  assert.ok(!find(sidebarMenuItems({ ...base, products: 3, sorted: false }, () => {}), "Sort Products by Name").off);
+});
+
 test("New Release and Refresh All need a product", () => {
   const items = sidebarMenuItems({ platform: "macos", groups: 0, collapsed: 0, products: 0, sidebarShortcut: "" }, () => {});
   assert.ok(find(items, "New Release…").off);
@@ -45,8 +52,8 @@ test("New Release and Refresh All need a product", () => {
 test("each item runs its action", () => {
   const ran: SidebarMenuAction[] = [];
   const items = sidebarMenuItems({ platform: "macos", groups: 1, collapsed: 1, products: 1, sidebarShortcut: "" }, (a) => ran.push(a));
-  for (const text of ["Add Product…", "New Release…", "New Group…", "Expand All Groups", "Refresh All", "Hide Sidebar"]) find(items, text).run?.();
-  assert.deepEqual(ran, ["addProduct", "newRelease", "newGroup", "expandGroups", "refreshAll", "hideSidebar"]);
+  for (const text of ["Add Product…", "New Release…", "New Group…", "Sort Products by Name", "Expand All Groups", "Refresh All", "Hide Sidebar"]) find(items, text).run?.();
+  assert.deepEqual(ran, ["addProduct", "newRelease", "newGroup", "sortByName", "expandGroups", "refreshAll", "hideSidebar"]);
 });
 
 test("the group heading menu counts the products and knows the group's place", () => {

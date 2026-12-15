@@ -17,7 +17,8 @@ export function ProductIcon({ id, type, size = 26 }: { id: string; type: Product
     return () => { live = false; };
   }, [id]);
   const style = { width: size, height: size, borderRadius: size * 0.25 };
-  if (src) return <img className="product-icon" src={src} alt="" style={style} />;
+  // Not draggable: the web view's image drag would take over the sidebar's own drag.
+  if (src) return <img className="product-icon" src={src} alt="" style={style} draggable={false} />;
   return (
     <span className={`product-glyph ${type}`} style={style} aria-hidden>
       {type === "plugin" ? <PlugIcon /> : <PaletteIcon />}

@@ -1,16 +1,19 @@
-//! Sidebar groups (design-preview/sidebar-groups.html). Each product keeps its own `group`; the
-//! order of the groups, empty ones included, is stored under `sidebar.groups`. Groups only
-//! organize the sidebar: WordPress.org never sees them, and no group change removes a product.
+//! Sidebar groups (design-preview/sidebar-groups.html) and the product order you drag products
+//! into (design-preview/sidebar-reorder.html). Each product keeps its own `group`; the order of the
+//! groups, empty ones included, is stored under `sidebar.groups`, and the order of the products
+//! under `sidebar.productOrder`. Both only organize the sidebar: WordPress.org never sees them, and
+//! no change here removes a product.
 
 use crate::product_menu::group_name;
 use crate::release::CommandError;
 use crate::state::AppState;
 use rd_model::{Id, Product};
 use rd_store::{ProductRepository, SettingsRepository};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use tauri::State;
 
 pub const GROUPS_KEY: &str = "sidebar.groups";
+pub const PRODUCT_ORDER_KEY: &str = "sidebar.productOrder";
 
 type Result<T> = std::result::Result<T, CommandError>;
 
@@ -20,6 +23,27 @@ type Result<T> = std::result::Result<T, CommandError>;
 pub struct GroupChange {
     pub product_id: String,
     pub group: Option<String>,
+}
+
+/// The sidebar's order: the groups, empty ones included, and every product's id.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SidebarLayout {
+    pub groups: Vec<String>,
+    pub products: Vec<String>,
+}
+
+/// The products in sidebar order: the saved order first, then products it doesn't have yet (new
+/// ones) in the order they're listed. Ids of products that are gone are dropped.
+pub fn product_order(saved: &[String], products: &[Product]) -> Vec<String> {
+    let known: Vec<String> = products.iter().map(|p| p.id.to_string()).collect();
+    let mut order: Vec<String> = Vec::new();
+    for id in saved.iter().chain(&known) {
+        if known.contains(id) && !order.contains(id) {
+            order.push(id.clone());
+        }
+    }
+    order
 }
 
 /// The groups in sidebar order: the saved order first, then groups only a product names, A–Z.
@@ -43,13 +67,15 @@ pub fn group_order(saved: &[String], products: &[Product]) -> Vec<String> {
     order
 }
 
-/// What applying `changes` and `order` writes: the products whose group changes, and the new order
-/// (every group a product is in is part of it). Names follow the usual group rules.
+/// What applying `changes`, `order` and (when given) `products_order` writes: the products whose
+/// group changes, and the new layout (every group a product is in is part of it). Names follow the
+/// usual group rules.
 pub fn plan(
     products: &[Product],
     changes: &[GroupChange],
     order: &[String],
-) -> std::result::Result<(Vec<Product>, Vec<String>), String> {
+    products_order: &[String],
+) -> std::result::Result<(Vec<Product>, SidebarLayout), String> {
     let mut after: Vec<Product> = products.to_vec();
     for change in changes {
         let group = group_name(change.group.as_deref()).map_err(str::to_owned)?;
@@ -69,47 +95,61 @@ pub fn plan(
             names.push(name);
         }
     }
-    let order = group_order(&names, &after);
+    let layout = SidebarLayout {
+        groups: group_order(&names, &after),
+        products: product_order(products_order, &after),
+    };
     let written = after
         .into_iter()
         .zip(products)
         .filter(|(new, old)| new.group != old.group)
         .map(|(new, _)| new)
         .collect();
-    Ok((written, order))
+    Ok((written, layout))
 }
 
 fn store(state: &State<'_, AppState>) -> Result<std::sync::Arc<rd_store::Store>> {
     state.store.clone().map_err(CommandError::from)
 }
 
-/// The groups in sidebar order, empty ones included.
-#[tauri::command]
-pub fn sidebar_groups(state: State<'_, AppState>) -> Result<Vec<String>> {
-    let store = store(&state)?;
-    let products = store.all_products().map_err(|e| CommandError::from(e.to_string()))?;
-    let saved: Vec<String> = store.setting(GROUPS_KEY).ok().flatten().unwrap_or_default();
-    Ok(group_order(&saved, &products))
+fn saved(store: &rd_store::Store, key: &str) -> Vec<String> {
+    store.setting(key).ok().flatten().unwrap_or_default()
 }
 
-/// Moves products between groups and saves the group order, in one go: the products are saved in
-/// one transaction, so a rename or a merge never stops halfway.
+/// The groups in sidebar order, empty ones included, and the products in sidebar order.
+#[tauri::command]
+pub fn sidebar_groups(state: State<'_, AppState>) -> Result<SidebarLayout> {
+    let store = store(&state)?;
+    let products = store.all_products().map_err(|e| CommandError::from(e.to_string()))?;
+    Ok(SidebarLayout {
+        groups: group_order(&saved(&store, GROUPS_KEY), &products),
+        products: product_order(&saved(&store, PRODUCT_ORDER_KEY), &products),
+    })
+}
+
+/// Moves products between groups and saves the group and product order, in one transaction, so
+/// a rename, a merge or a move to a new spot never stops halfway. Without `product_order` the
+/// saved product order is kept.
 #[tauri::command]
 pub fn apply_sidebar_groups(
     state: State<'_, AppState>,
     changes: Vec<GroupChange>,
     order: Vec<String>,
-) -> Result<Vec<String>> {
+    product_order: Option<Vec<String>>,
+) -> Result<SidebarLayout> {
     let store = store(&state)?;
     let products = store.all_products().map_err(|e| CommandError::from(e.to_string()))?;
-    let (changed, order) = plan(&products, &changes, &order)?;
+    let products_order = product_order.unwrap_or_else(|| saved(&store, PRODUCT_ORDER_KEY));
+    let (changed, layout) = plan(&products, &changes, &order, &products_order)?;
+    let encode = |v: &Vec<String>| rd_store::encode(v).map_err(|e| CommandError::from(e.to_string()));
+    let settings = [
+        (GROUPS_KEY, encode(&layout.groups)?),
+        (PRODUCT_ORDER_KEY, encode(&layout.products)?),
+    ];
     store
-        .save_products(&changed)
+        .save_products(&changed, &settings)
         .map_err(|e| CommandError::from(e.to_string()))?;
-    store
-        .set_setting(&order, GROUPS_KEY)
-        .map_err(|e| CommandError::from(e.to_string()))?;
-    Ok(order)
+    Ok(layout)
 }
 
 #[cfg(test)]
@@ -168,19 +208,26 @@ mod tests {
             &[a.clone(), b.clone()],
             &[change(&a, Some("Clients")), change(&b, Some("Clients"))],
             &names(&["Clients"]),
+            &[],
         )
         .unwrap();
         assert_eq!(written.iter().map(|p| p.id).collect::<Vec<_>>(), [b.id]);
         assert_eq!(written[0].group.as_deref(), Some("Clients"));
-        assert_eq!(order, names(&["Clients"]));
+        assert_eq!(order.groups, names(&["Clients"]));
     }
 
     #[test]
     fn a_new_group_joins_the_order_and_empty_groups_stay() {
         let a = product("a", Some("Old"));
-        let (written, order) = plan(std::slice::from_ref(&a), &[change(&a, Some("New"))], &names(&["Old"])).unwrap();
+        let (written, order) = plan(
+            std::slice::from_ref(&a),
+            &[change(&a, Some("New"))],
+            &names(&["Old"]),
+            &[],
+        )
+        .unwrap();
         assert_eq!(written[0].group.as_deref(), Some("New"));
-        assert_eq!(order, names(&["Old", "New"]));
+        assert_eq!(order.groups, names(&["Old", "New"]));
     }
 
     #[test]
@@ -189,6 +236,7 @@ mod tests {
         let (written, _) = plan(
             std::slice::from_ref(&a),
             &[change(&a, Some("New")), change(&a, Some("Old"))],
+            &[],
             &[],
         )
         .unwrap();
@@ -199,15 +247,48 @@ mod tests {
     fn names_follow_the_group_rules() {
         let a = product("a", None);
         assert_eq!(
-            plan(std::slice::from_ref(&a), &[change(&a, Some(&"x".repeat(41)))], &[]).unwrap_err(),
+            plan(std::slice::from_ref(&a), &[change(&a, Some(&"x".repeat(41)))], &[], &[]).unwrap_err(),
             "Keep the group name under 40 characters."
         );
         assert_eq!(
-            plan(std::slice::from_ref(&a), &[], &names(&["  "])).unwrap_err(),
+            plan(std::slice::from_ref(&a), &[], &names(&["  "]), &[]).unwrap_err(),
             "A group needs a name."
         );
-        let (written, _) = plan(std::slice::from_ref(&a), &[change(&a, Some("  Clients "))], &[]).unwrap();
+        let (written, _) = plan(std::slice::from_ref(&a), &[change(&a, Some("  Clients "))], &[], &[]).unwrap();
         assert_eq!(written[0].group.as_deref(), Some("Clients"));
+    }
+
+    #[test]
+    fn product_order_keeps_the_saved_order_adds_new_products_and_drops_gone_ones() {
+        let (a, b, c) = (product("a", None), product("b", None), product("c", None));
+        let id = |p: &Product| p.id.to_string();
+        let saved = [id(&c), "gone".to_owned(), id(&a), id(&c)];
+        assert_eq!(
+            product_order(&saved, &[a.clone(), b.clone(), c.clone()]),
+            [id(&c), id(&a), id(&b)]
+        );
+        assert_eq!(product_order(&[], &[a.clone(), b.clone()]), [id(&a), id(&b)]);
+    }
+
+    #[test]
+    fn a_move_to_a_new_spot_saves_the_group_and_the_order_together() {
+        let (a, b) = (product("a", Some("Clients")), product("b", None));
+        let id = |p: &Product| p.id.to_string();
+        let (written, layout) = plan(
+            &[a.clone(), b.clone()],
+            &[change(&b, Some("Clients"))],
+            &names(&["Clients"]),
+            &[id(&b), id(&a)],
+        )
+        .unwrap();
+        assert_eq!(written.len(), 1);
+        assert_eq!(
+            layout,
+            SidebarLayout {
+                groups: names(&["Clients"]),
+                products: vec![id(&b), id(&a)]
+            }
+        );
     }
 
     #[test]
@@ -215,7 +296,7 @@ mod tests {
         let a = product("a", None);
         let gone = product("gone", None);
         assert!(
-            plan(&[a], &[change(&gone, Some("X"))], &[])
+            plan(&[a], &[change(&gone, Some("X"))], &[], &[])
                 .unwrap_err()
                 .contains("no longer exists")
         );

@@ -1,19 +1,30 @@
-// Sidebar group changes (design-preview/sidebar-groups.html). Each one is a plan, the products whose
-// group changes and the new group order, which src-tauri/src/sidebar_groups.rs applies in one go.
+// Sidebar group and order changes (design-preview/sidebar-groups.html, sidebar-reorder.html). Each one
+// is a plan, the products whose group changes, the new group order and maybe a new product order,
+// which src-tauri/src/sidebar_groups.rs applies in one go.
 
 export interface GroupState {
   products: { id: string; group?: string }[];
   /** The groups in sidebar order, empty ones included. */
   order: string[];
+  /** The products in the order you dragged them into. */
+  productOrder: string[];
 }
 export interface GroupChange { productId: string; group: string | null }
-export interface GroupPlan { changes: GroupChange[]; order: string[] }
+export interface GroupPlan { changes: GroupChange[]; order: string[]; productOrder?: string[] }
+
+/** Every product id in sidebar order: the saved order, then products it doesn't have yet. */
+export function orderedIds(s: GroupState): string[] {
+  const ids = s.products.map((p) => p.id);
+  return [...s.productOrder.filter((id) => ids.includes(id)), ...ids.filter((id) => !s.productOrder.includes(id))];
+}
 
 /** The groups as the sidebar lists them: the saved order, then any group only a product names. */
 export function sidebarGroups(s: GroupState): { name: string; ids: string[] }[] {
   const names = [...s.order];
   for (const p of s.products) if (p.group && !names.includes(p.group)) names.push(p.group);
-  return names.map((name) => ({ name, ids: s.products.filter((p) => p.group === name).map((p) => p.id) }));
+  const groupOf = new Map(s.products.map((p) => [p.id, p.group]));
+  const ids = orderedIds(s);
+  return names.map((name) => ({ name, ids: ids.filter((id) => groupOf.get(id) === name) }));
 }
 
 /** The app's rules for a group name (product_menu.rs `group_name`), or null when it's fine. */
@@ -67,6 +78,28 @@ export function moveGroup(s: GroupState, name: string, by: -1 | 1): GroupPlan {
   return { changes: [], order };
 }
 
+/** Products dropped before or after another one: they take its group and that spot, in their own order. */
+export function placeAt(s: GroupState, ids: string[], target: string, side: "before" | "after"): GroupPlan {
+  const group = s.products.find((p) => p.id === target)?.group ?? null;
+  const all = orderedIds(s);
+  const moving = all.filter((id) => ids.includes(id));
+  const rest = all.filter((id) => !ids.includes(id));
+  const at = rest.indexOf(target) + (side === "after" ? 1 : 0);
+  return { changes: changesFor(s, moving, group), order: withGroup(sidebarGroups(s).map((g) => g.name), group), productOrder: [...rest.slice(0, at), ...moving, ...rest.slice(at)] };
+}
+
+const byName = (s: GroupState, names: Map<string, string>) =>
+  orderedIds(s).slice().sort((a, b) => (names.get(a) ?? "").localeCompare(names.get(b) ?? "", undefined, { sensitivity: "base" }));
+
+/** Sort Products by Name: back to A–Z. */
+export function sortByName(s: GroupState, names: Map<string, string>): GroupPlan {
+  return { changes: [], order: sidebarGroups(s).map((g) => g.name), productOrder: byName(s, names) };
+}
+
+export function isSortedByName(s: GroupState, names: Map<string, string>): boolean {
+  return orderedIds(s).join("\n") === byName(s, names).join("\n");
+}
+
 /** The state after a plan, for showing it before the app confirms. */
 export function applyPlan(s: GroupState, plan: GroupPlan): GroupState {
   const next = new Map(plan.changes.map((c) => [c.productId, c.group]));
@@ -76,6 +109,7 @@ export function applyPlan(s: GroupState, plan: GroupPlan): GroupState {
       return group ? { id: p.id, group } : { id: p.id };
     }),
     order: plan.order,
+    productOrder: plan.productOrder ?? s.productOrder,
   };
 }
 
@@ -83,5 +117,5 @@ export function applyPlan(s: GroupState, plan: GroupPlan): GroupState {
 export function undoPlan(before: GroupState, after: GroupState): GroupPlan {
   const was = new Map(before.products.map((p) => [p.id, p.group ?? null]));
   const changes = after.products.filter((p) => was.has(p.id) && was.get(p.id) !== (p.group ?? null)).map((p) => ({ productId: p.id, group: was.get(p.id)! }));
-  return { changes, order: before.order };
+  return { changes, order: before.order, productOrder: before.productOrder };
 }

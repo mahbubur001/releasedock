@@ -14,8 +14,9 @@ pub trait ProductRepository: Send + Sync {
     fn product(&self, id: Id) -> Result<Option<Product>, StoreError>;
     /// Swift's `save(_ product:)`.
     fn save_product(&self, product: &Product) -> Result<(), StoreError>;
-    /// Saves several products in one transaction: all of them, or none if one fails.
-    fn save_products(&self, products: &[Product]) -> Result<(), StoreError>;
+    /// Saves several products, and settings that go with them (JSON from [`encode`]), in one
+    /// transaction: all of them, or none if one fails.
+    fn save_products(&self, products: &[Product], settings: &[(&str, Vec<u8>)]) -> Result<(), StoreError>;
     fn delete_product(&self, id: Id) -> Result<(), StoreError>;
 }
 
@@ -192,9 +193,11 @@ impl ProductRepository for Store {
         self.db.transaction(|tx| write_product(tx, product))
     }
 
-    fn save_products(&self, products: &[Product]) -> Result<(), StoreError> {
-        self.db
-            .transaction(|tx| products.iter().try_for_each(|product| write_product(tx, product)))
+    fn save_products(&self, products: &[Product], settings: &[(&str, Vec<u8>)]) -> Result<(), StoreError> {
+        self.db.transaction(|tx| {
+            products.iter().try_for_each(|product| write_product(tx, product))?;
+            settings.iter().try_for_each(|(key, data)| write_setting(tx, key, data))
+        })
     }
 
     fn delete_product(&self, id: Id) -> Result<(), StoreError> {
@@ -331,10 +334,14 @@ impl SettingsRepository for Store {
     }
 
     fn set_setting_data(&self, key: &str, data: &[u8]) -> Result<(), StoreError> {
-        self.db.run(
-            "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-            &[SqlValue::Text(key.into()), SqlValue::Blob(data.to_vec())],
-        )?;
-        Ok(())
+        self.db.transaction(|tx| write_setting(tx, key, data))
     }
+}
+
+fn write_setting(db: &Executor<'_>, key: &str, data: &[u8]) -> Result<(), StoreError> {
+    db.run(
+        "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        &[SqlValue::Text(key.into()), SqlValue::Blob(data.to_vec())],
+    )?;
+    Ok(())
 }

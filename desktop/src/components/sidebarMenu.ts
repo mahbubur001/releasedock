@@ -1,7 +1,7 @@
 // The menu for a right-click on the sidebar outside a product row (design-preview/sidebar-release-target.html).
 import type { MenuSpec } from "./ContextMenu";
 
-export type SidebarMenuAction = "addProduct" | "newRelease" | "newGroup" | "expandGroups" | "collapseGroups" | "refreshAll" | "hideSidebar";
+export type SidebarMenuAction = "addProduct" | "newRelease" | "newGroup" | "sortByName" | "expandGroups" | "collapseGroups" | "refreshAll" | "hideSidebar";
 
 export interface SidebarMenuState {
   platform?: string;
@@ -9,6 +9,8 @@ export interface SidebarMenuState {
   groups: number;
   collapsed: number;
   products: number;
+  /** The products are already in A–Z order. */
+  sorted?: boolean;
   sidebarShortcut: string;
 }
 
@@ -22,6 +24,7 @@ export function sidebarMenuItems(s: SidebarMenuState, run: (action: SidebarMenuA
     { text: "New Release…", icon: "release", shortcut: mac ? "⌘N" : "Ctrl+N", off: noProducts, run: () => run("newRelease") },
     { text: "New Group…", icon: "folder", run: () => run("newGroup") },
     "-",
+    { text: "Sort Products by Name", icon: "sort", off: s.products < 2 ? "Nothing to sort." : !!s.sorted && "Already sorted by name.", run: () => run("sortByName") },
     { text: "Expand All Groups", icon: "expand", off: s.groups === 0 ? NO_GROUPS : s.collapsed === 0 && "Every group is open.", run: () => run("expandGroups") },
     { text: "Collapse All Groups", icon: "collapse", off: s.groups === 0 ? NO_GROUPS : s.collapsed === s.groups && "Every group is closed.", run: () => run("collapseGroups") },
     "-",

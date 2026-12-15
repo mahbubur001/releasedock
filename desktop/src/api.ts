@@ -427,6 +427,8 @@ export const productTabs = {
 
 // MARK: Product menu
 
+export interface SidebarLayout { groups: string[]; products: string[] }
+
 export const productMenuApi = {
   /** Backs up local changes, checks out again and moves the old working copy to the Trash. */
   freshCheckout: (productId: string) => invoke<{ backup?: string | null; kept?: string | null }>("fresh_checkout", { productId }),
@@ -438,10 +440,11 @@ export const productMenuApi = {
   openInTerminal: (path: string) => invoke<void>("open_in_terminal", { path }),
   /** null removes the product from its group. */
   setGroup: (productId: string, group: string | null) => invoke<void>("set_product_group", { productId, group }),
-  /** The sidebar's groups in order, empty ones included (src-tauri/src/sidebar_groups.rs). */
-  sidebarGroups: () => invoke<string[]>("sidebar_groups"),
-  /** Moves products between groups and saves the group order in one go; returns the new order. */
-  applyGroups: (changes: { productId: string; group: string | null }[], order: string[]) => invoke<string[]>("apply_sidebar_groups", { changes, order }),
+  /** The sidebar's groups in order, empty ones included, and the products in order (src-tauri/src/sidebar_groups.rs). */
+  sidebarGroups: () => invoke<SidebarLayout>("sidebar_groups"),
+  /** Moves products between groups and saves the group and product order in one go; returns the new layout. */
+  applyGroups: (changes: { productId: string; group: string | null }[], order: string[], productOrder?: string[]) =>
+    invoke<SidebarLayout>("apply_sidebar_groups", { changes, order, productOrder: productOrder ?? null }),
 };
 
 /** The product's WordPress.org page, if its SVN repository is on WordPress.org. */

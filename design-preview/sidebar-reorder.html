@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ReleaseDock — Reorder products (preview)</title>
+<style>
+:root {
+  --blue: #007aff; --green: #34c759; --orange: #ff9500; --red: #ff3b30; --purple: #af52de;
+  --label: rgba(0,0,0,.86); --label-2: rgba(0,0,0,.54); --label-3: rgba(0,0,0,.30);
+  --separator: rgba(0,0,0,.09); --fill: rgba(0,0,0,.05); --fill-2: rgba(0,0,0,.08); --hover: rgba(0,0,0,.045);
+  --content: #ffffff; --sidebar: #ececf0; --card: #ffffff; --group: #f5f5f7;
+  --card-ring: 0 0 0 .5px rgba(0,0,0,.10), 0 1px 2px rgba(0,0,0,.05);
+  --control: #ffffff; --control-ring: 0 0 0 .5px rgba(0,0,0,.16), 0 .5px 1.5px rgba(0,0,0,.10);
+  --menu: rgba(246,246,248,.86); --menu-ring: 0 0 0 .5px rgba(0,0,0,.22), 0 10px 30px rgba(0,0,0,.22);
+  --window-shadow: 0 0 0 .5px rgba(0,0,0,.22), 0 30px 80px rgba(0,0,0,.28), 0 8px 24px rgba(0,0,0,.12);
+  --wallpaper: radial-gradient(1200px 700px at 12% 8%, #8fb8ff 0%, transparent 60%), radial-gradient(900px 700px at 92% 18%, #f7a8d8 0%, transparent 55%), #dfe6f3;
+}
+.dark {
+  --blue: #0a84ff; --green: #30d158; --orange: #ff9f0a; --red: #ff453a; --purple: #bf5af2;
+  --label: rgba(255,255,255,.90); --label-2: rgba(255,255,255,.56); --label-3: rgba(255,255,255,.28);
+  --separator: rgba(255,255,255,.09); --fill: rgba(255,255,255,.06); --fill-2: rgba(255,255,255,.10); --hover: rgba(255,255,255,.06);
+  --content: #1e1e20; --sidebar: #29292d; --card: #2a2a2d; --group: #262629;
+  --card-ring: 0 0 0 .5px rgba(255,255,255,.08), 0 1px 2px rgba(0,0,0,.3);
+  --control: rgba(255,255,255,.12); --control-ring: 0 0 0 .5px rgba(255,255,255,.10), 0 .5px 1px rgba(0,0,0,.4);
+  --menu: rgba(44,44,48,.88); --menu-ring: 0 0 0 .5px rgba(0,0,0,.8), inset 0 0 0 .5px rgba(255,255,255,.14), 0 10px 30px rgba(0,0,0,.5);
+  --window-shadow: 0 0 0 .5px rgba(0,0,0,.8), inset 0 0 0 .5px rgba(255,255,255,.12), 0 30px 80px rgba(0,0,0,.55);
+  --wallpaper: radial-gradient(1200px 700px at 12% 8%, #1d3a78 0%, transparent 60%), radial-gradient(900px 700px at 92% 18%, #5a1f52 0%, transparent 55%), #101218;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 13px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; color: var(--label); background: var(--wallpaper); min-height: 100vh; cursor: default; -webkit-font-smoothing: antialiased; }
+body.dragging, body.dragging * { cursor: default !important; }
+.page { max-width: 1180px; margin: 0 auto; padding: 28px 24px 60px; }
+.bar { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+.bar h1 { font-size: 17px; margin: 0 auto 0 0; }
+.seg { display: inline-flex; background: var(--fill); border-radius: 7px; padding: 2px; }
+.seg button { border: 0; background: none; color: var(--label); font: inherit; font-size: 12px; padding: 3px 10px; border-radius: 5px; }
+.seg button.on { background: var(--control); box-shadow: var(--control-ring); }
+
+.window { display: flex; height: 640px; border-radius: 12px; overflow: hidden; box-shadow: var(--window-shadow); background: var(--content); user-select: none; -webkit-user-select: none; }
+.sidebar { width: 264px; flex: none; background: var(--sidebar); display: flex; flex-direction: column; border-right: .5px solid var(--separator); }
+.traffic { height: 46px; display: flex; gap: 8px; padding: 18px 18px 0; flex: none; }
+.traffic i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; } .traffic i:nth-child(2) { background: #febc2e; } .traffic i:nth-child(3) { background: #28c840; }
+.side-scroll { flex: 1; overflow-y: auto; padding-bottom: 12px; }
+.side-head { display: flex; align-items: center; font-size: 11px; font-weight: 600; color: var(--label-3); padding: 12px 18px 4px; }
+.side-head span { margin-left: auto; font-weight: 500; }
+.side-head b { margin-left: 8px; color: var(--label-2); font-size: 14px; font-weight: 500; }
+ul.nav { list-style: none; margin: 0; padding: 0 10px; }
+.nav li, .prod, .ghead { display: flex; align-items: center; gap: 9px; padding: 5px 8px; border-radius: 7px; font-size: 13px; position: relative; }
+.nav li:hover, .prod:hover { background: var(--hover); }
+.nav li > svg { width: 16px; height: 16px; color: var(--blue); flex: none; }
+.nav li.sel { background: var(--blue); color: #fff; } .nav li.sel > svg { color: #fff; }
+#plist { padding: 0 10px; }
+
+/* Filter */
+.filter { display: flex; align-items: center; gap: 6px; margin: 2px 10px 6px; padding: 3px 8px; border-radius: 6px; background: var(--fill); color: var(--label-2); }
+.filter input { flex: 1; min-width: 0; border: 0; background: none; outline: none; font: inherit; font-size: 12px; color: var(--label); }
+.filter .x { display: none; width: 14px; height: 14px; border-radius: 50%; background: var(--label-3); color: var(--content); font-size: 10px; line-height: 14px; text-align: center; }
+.filter.has .x { display: block; }
+
+/* Rows */
+.prod { padding: 4px 8px; }
+.prod .ic { width: 26px; height: 26px; border-radius: 6.5px; flex: none; box-shadow: 0 0 0 .5px var(--separator); object-fit: cover; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 12px; }
+.prod .txt { min-width: 0; flex: 1; }
+.prod .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; }
+.prod .s { font-size: 11px; color: var(--label-2); line-height: 1.25; }
+.prod.sel { background: var(--blue); color: #fff; } .prod.sel .s { color: rgba(255,255,255,.75); }
+.prod.multi:not(.sel) { background: color-mix(in srgb, var(--blue) 16%, transparent); }
+.prod.ctx { box-shadow: inset 0 0 0 2px var(--blue); }
+.prod.lifted { opacity: .35; }
+.prod.ins-before::before, .prod.ins-after::after { content: ""; position: absolute; left: 6px; right: 6px; height: 2px; border-radius: 1px; background: var(--blue); pointer-events: none; }
+.prod.ins-before::before { top: -1px; } .prod.ins-after::after { bottom: -1px; }
+
+.marks { display: flex; gap: 4px; flex: none; font-size: 10.5px; font-weight: 600; }
+.mark { padding: 0 5px; border-radius: 8px; line-height: 16px; }
+.mark.blue { color: var(--blue); background: color-mix(in srgb, var(--blue) 16%, transparent); }
+.mark.orange { color: var(--orange); background: color-mix(in srgb, var(--orange) 16%, transparent); }
+.prod.sel .mark { background: rgba(255,255,255,.22); color: #fff; }
+.spinner { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--label-3); border-top-color: var(--blue); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Groups */
+.grp { border-radius: 8px; margin-top: 2px; transition: background-color .12s, box-shadow .12s; }
+.ghead { padding: 6px 8px 4px 4px; font-size: 11px; font-weight: 600; color: var(--label-2); gap: 4px; margin-top: 6px; }
+.ghead:hover { background: var(--hover); }
+.ghead .tw { width: 14px; height: 14px; display: grid; place-items: center; color: var(--label-3); transition: transform .15s; }
+.ghead .tw.open { transform: rotate(90deg); }
+.ghead .gname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ghead .cnt { margin-left: auto; font-weight: 500; color: var(--label-3); padding-left: 6px; }
+.ghead .marks { margin-left: auto; } .ghead .marks + .cnt { margin-left: 0; }
+.ghead input { font: inherit; font-size: 12px; font-weight: 600; color: var(--label); background: var(--content); border: 0; border-radius: 4px; padding: 1px 5px; outline: 2px solid var(--blue); width: 150px; }
+.ghead.ctx { box-shadow: inset 0 0 0 2px var(--blue); }
+.ghead .err { color: var(--red); font-weight: 500; margin-left: 6px; white-space: nowrap; }
+.empty-hint { font-size: 11.5px; color: var(--label-3); padding: 4px 8px 6px 26px; }
+.grp.over { background: color-mix(in srgb, var(--blue) 14%, transparent); box-shadow: inset 0 0 0 2px var(--blue); }
+.grp.over .ghead { color: var(--blue); }
+.grp.flash .ghead { animation: flash .9s ease-out; }
+@keyframes flash { 0% { background: color-mix(in srgb, var(--blue) 30%, transparent); } 100% { background: transparent; } }
+.zone { display: none; margin-top: 6px; padding: 9px 8px; border: 1.5px dashed var(--label-3); border-radius: 8px; color: var(--label-2); font-size: 12px; text-align: center; }
+body.dragging .zone.show { display: block; }
+.zone.over { border-color: var(--blue); color: var(--blue); background: color-mix(in srgb, var(--blue) 10%, transparent); box-shadow: none; }
+.add-row { margin-top: 6px; color: var(--label-2); font-size: 12.5px; box-shadow: inset 0 0 0 1px var(--separator); }
+.add-row .k { margin-left: auto; color: var(--label-3); font-size: 11px; }
+
+/* Ghost */
+.ghost { position: fixed; z-index: 80; pointer-events: none; display: none; align-items: center; gap: 8px; padding: 5px 10px 5px 6px; border-radius: 8px; background: var(--menu); box-shadow: var(--menu-ring); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); font-size: 12.5px; transform: translate(10px, 8px) rotate(-1.5deg); }
+.ghost .ic { width: 22px; height: 22px; border-radius: 5px; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 11px; object-fit: cover; }
+.ghost .badge { position: absolute; top: -7px; right: -7px; min-width: 18px; height: 18px; border-radius: 9px; background: var(--red); color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; padding: 0 5px; }
+.ghost .to { color: var(--label-2); font-size: 11px; }
+
+.main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.toolbar { height: 52px; display: flex; align-items: center; padding: 0 18px; border-bottom: .5px solid var(--separator); }
+.toolbar b { font-size: 14px; } .toolbar small { display: block; color: var(--label-2); font-size: 11px; }
+.body { flex: 1; padding: 22px; color: var(--label-2); background: var(--group); overflow: auto; }
+.try { background: var(--card); border-radius: 12px; box-shadow: var(--card-ring); padding: 14px 18px; }
+.try h3 { margin: 0 0 8px; font-size: 13px; color: var(--label); }
+.try ol { margin: 0; padding-left: 18px; } .try li { margin: 4px 0; }
+kbd { font: 11px -apple-system, sans-serif; padding: 0 4px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--separator); }
+
+/* Menu */
+.menu { position: fixed; z-index: 90; min-width: 230px; padding: 5px; border-radius: 9px; background: var(--menu); -webkit-backdrop-filter: blur(30px) saturate(1.6); backdrop-filter: blur(30px) saturate(1.6); box-shadow: var(--menu-ring); font-size: 13px; color: var(--label); }
+.menu .menu { display: none; position: absolute; left: calc(100% + 2px); top: -5px; }
+.mi:hover > .menu { display: block; }
+.mi { display: flex; align-items: center; gap: 8px; height: 22px; padding: 0 10px 0 8px; border-radius: 5px; white-space: nowrap; position: relative; }
+.mi .ck { width: 12px; color: var(--label-2); font-size: 11px; }
+.mi .kb, .mi .arrow { margin-left: auto; padding-left: 24px; color: var(--label-3); }
+.mi:hover:not(.off) { background: var(--blue); color: #fff; }
+.mi:hover:not(.off) > .kb, .mi:hover:not(.off) > .arrow, .mi:hover:not(.off) > .ck { color: #fff; }
+.mi.off { color: var(--label-3); }
+.sep { height: 1px; margin: 5px 10px; background: var(--separator); }
+.mh { font-size: 11px; font-weight: 600; color: var(--label-3); padding: 2px 10px 3px 28px; white-space: nowrap; }
+
+/* Notice */
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translate(-50%, 20px); background: var(--card); box-shadow: var(--window-shadow); border-radius: 10px; padding: 8px 10px 8px 14px; opacity: 0; transition: .2s; z-index: 95; display: flex; align-items: center; gap: 12px; pointer-events: none; }
+.toast.open { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.btn { border: 0; font: inherit; font-size: 12px; padding: 3px 12px; border-radius: 6px; background: var(--control); box-shadow: var(--control-ring); color: var(--label); }
+
+/* Notes */
+.notes { margin-top: 22px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.card { background: var(--card); border-radius: 12px; box-shadow: var(--card-ring); padding: 16px 18px; }
+.card.wide { grid-column: 1 / -1; }
+.card h2 { font-size: 14px; margin: 0 0 10px; }
+.card p, .card li { color: var(--label-2); }
+.card ul { padding-left: 18px; margin: 0; } .card li { margin: 4px 0; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: .5px solid var(--separator); vertical-align: top; color: var(--label-2); }
+th { font-weight: 600; } td:first-child { color: var(--label); font-weight: 600; white-space: nowrap; }
+.tag { display: inline-block; font-size: 10.5px; font-weight: 600; padding: 0 6px; border-radius: 6px; white-space: nowrap; }
+.tag.a { background: rgba(52,199,89,.16); color: var(--green); } .tag.b { background: rgba(0,122,255,.14); color: var(--blue); } .tag.c { background: rgba(142,142,147,.18); color: var(--label-2); } .tag.d { background: rgba(255,149,0,.16); color: var(--orange); }
+</style>
+</head>
+<body class="dark">
+<div class="page">
+  <div class="bar">
+    <h1>Reorder products by dragging — preview</h1>
+    <div class="seg" id="mode"><button data-m="none" class="on">Without groups (yours)</button><button data-m="groups">With groups</button></div>
+    <button class="btn" id="reset">Reset demo</button>
+    <div class="seg" id="theme"><button data-t="light">Light</button><button data-t="dark" class="on">Dark</button></div>
+  </div>
+
+  <div class="window">
+    <aside class="sidebar" id="side">
+      <div class="traffic"><i></i><i></i><i></i></div>
+      <div class="side-scroll" id="scroll">
+        <ul class="nav">
+          <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>Overview</li>
+          <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M14 2 7 9M14 2l-4.5 12L7 9 2 6.5z"/></svg>New Release</li>
+          <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></svg>History</li>
+        </ul>
+        <div class="side-head" id="phead">Products <span id="pcount">11</span><b>+</b></div>
+        <div class="filter" id="filter"><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg><input id="q" placeholder="Filter products  ⌘F"><span class="x" id="qx">✕</span></div>
+        <div id="plist"></div>
+      </div>
+    </aside>
+    <main class="main">
+      <div class="toolbar"><div><b id="title">Overview</b><small>● Checked WordPress.org 2 minutes ago</small></div></div>
+      <div class="body">
+        <div class="try"><h3>Try it</h3>
+          <ol>
+            <li><b>Drag a product up or down</b>: a blue line shows where it goes. Drop it and the order stays.</li>
+            <li>Drop it between the rows of <b>another group</b>: it moves to that group, at that spot.</li>
+            <li>Drop it on a <b>group heading</b>: it goes to the end of that group. Holding over a closed group opens it.</li>
+            <li><kbd>⌘</kbd>-click a few products and drag them together: they keep their own order.</li>
+            <li>Grab a row <b>anywhere, the icon too</b> (0.8.5 missed drags that started on the icon).</li>
+            <li>Right-click empty sidebar space → <b>Sort Products by Name</b> goes back to A–Z.</li>
+            <li>Every move shows a notice with <b>Undo</b>.</li>
+          </ol>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <div class="notes">
+    <div class="card"><h2>What changes from 0.8.5</h2>
+      <ul>
+        <li>Products keep the order you drag them into, with and without groups. New products go to the end of their list.</li>
+        <li>The line between rows is the drop target; group headings and the dashed areas at the end work as before.</li>
+        <li>New in the sidebar menu: <b>Sort Products by Name</b> (off when the list is already A–Z).</li>
+        <li>Fix: a drag that starts on a product's icon works (the window took it as an image drag).</li>
+      </ul></div>
+    <div class="card"><h2>How it would be built</h2>
+      <ul>
+        <li>The order is saved with the groups in ReleaseDock's data (the same Rust call, one transaction), so a move between groups and its new spot are saved together.</li>
+        <li>Everything else in the sidebar, the Overview list included, stays as it is.</li>
+      </ul></div>
+  </div>
+</div>
+
+<div class="ghost" id="ghost"></div>
+<div class="toast" id="toast"><span id="toastText"></span><button class="btn" id="undo">Undo</button></div>
+
+<script>
+const START = {
+  products: [
+    { id: 'clt', name: 'Classified Listing Toolkits', v: '1.4.1', img: 'img/classified-listing-toolkits.png', g: 'Classified' },
+    { id: 'cl', name: 'Classified Listing – AI-Powered Classified ads', v: '6.3.3', img: 'img/classified-listing.gif', g: 'Classified', m: { unread: 2 } },
+    { id: 'rb', name: 'Radius Booking', v: '1.0.25', img: 'img/radius-booking.png', g: null },
+    { id: 'rp', name: 'Radius Portfolio', v: '4.0.0', img: 'img/tlp-portfolio.gif', g: 'Showcase' },
+    { id: 'se', name: 'SchemaEngine AI', v: '4.0.1', tile: ['#8e5cff', '#ff5ca8'], letter: 'S', g: null },
+    { id: 'sb', name: 'ShopBuilder', v: '3.4.6', img: 'img/shopbuilder.png', g: 'WooCommerce', m: { local: 1 } },
+    { id: 'tm', name: 'Team', v: '6.0.7', img: 'img/tlp-team.gif', g: 'Showcase', m: { behind: 1 } },
+    { id: 'ts', name: 'Testimonial Slider and Showcase', v: '3.0.5', tile: ['#2f7bff', '#5ac8fa'], letter: 'T', g: 'Showcase', m: { unread: 1 } },
+    { id: 'pg', name: 'The Post Grid', v: '7.9.12', img: 'img/the-post-grid.gif', g: 'Showcase', releasing: true },
+    { id: 'vi', name: 'Variation Images Gallery for WooCommerce', v: '2.4.7', tile: ['#5856d6', '#af52de'], letter: 'V', g: 'WooCommerce' },
+    { id: 'vs', name: 'Variation Swatches for WooCommerce', v: '2.5.4', tile: ['#5e5ce6', '#64d2ff'], letter: 'V', g: 'WooCommerce' },
+  ],
+  groups: [{ name: 'Classified', collapsed: false }, { name: 'Showcase', collapsed: true }, { name: 'WooCommerce', collapsed: false }],
+};
+let P, groups, order, selected = null, multi = new Set(), filter = '', editing = null, editError = '', springOpen = null, menuTarget = null;
+let press = null, drag = null, justDragged = false, springTimer = 0, undoState = null, toastTimer = 0;
+const $ = (s) => document.querySelector(s);
+const byId = (id) => P.find((p) => p.id === id);
+const short = (n) => n.split(/\s[–-]\s/)[0];
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const snapshot = () => JSON.stringify({ P, groups, order });
+function reset() { const s = JSON.parse(JSON.stringify(START)); P = s.products; groups = s.groups; order = P.map((p) => p.id); selected = null; multi = new Set(); editing = null; render(); }
+
+function icon(p, cls = 'ic') {
+  return p.img ? `<img class="${cls}" src="${p.img}" alt="" draggable="false">` : `<span class="${cls}" style="background:linear-gradient(135deg,${p.tile[0]},${p.tile[1]})">${p.letter}</span>`;
+}
+function marksHtml(m, releasing) {
+  if (releasing) return '<span class="marks"><span class="spinner" title="Releasing"></span></span>';
+  if (!m) return '';
+  let h = '';
+  if (m.local) h += `<span class="mark orange" title="${m.local} local change(s)">✎${m.local}</span>`;
+  if (m.unread) h += `<span class="mark blue" title="${m.unread} commit(s) made outside ReleaseDock">●${m.unread}</span>`;
+  if (m.behind) h += `<span class="mark blue" title="Behind WordPress.org">↓${m.behind > 1 ? m.behind : ''}</span>`;
+  return h ? `<span class="marks">${h}</span>` : '';
+}
+function rollup(items) {
+  const sum = (k) => items.reduce((n, p) => n + (p.m?.[k] ?? 0), 0);
+  const releasing = items.some((p) => p.releasing);
+  const m = { local: sum('local'), unread: sum('unread'), behind: sum('behind') };
+  if (releasing) return `<span class="marks"><span class="spinner" title="A release is under way in this group"></span>${marksHtml(m).replace(/^<span class="marks">|<\/span>$/g, '')}</span>`;
+  return marksHtml(m);
+}
+function row(p) {
+  const lifted = drag && drag.items.includes(p.id);
+  const cls = ['prod', selected === p.id && 'sel', multi.has(p.id) && 'multi', menuTarget === 'p:' + p.id && 'ctx', lifted && 'lifted'].filter(Boolean).join(' ');
+  return `<div class="${cls}" data-id="${p.id}" title="${esc(p.name)}">${icon(p)}<div class="txt"><div class="n">${esc(short(p.name))}</div><div class="s">${p.releasing ? 'Releasing ' + p.v.replace(/\d+$/, (d) => +d + 1) : p.v + ' · live'}</div></div>${marksHtml(p.m, p.releasing)}</div>`;
+}
+
+function render() {
+  const f = filter.trim().toLowerCase();
+  const match = (p) => !f || p.name.toLowerCase().includes(f);
+  const az = (a) => a.slice().sort((x, y) => order.indexOf(x.id) - order.indexOf(y.id));
+  let h = '';
+  const loose = az(P.filter((p) => !p.g && match(p)));
+  const dragGrouped = drag && drag.items.some((id) => byId(id).g);
+  // Drop areas appear only at the end, so nothing moves under the pointer when a drag starts.
+  if (loose.length) h += `<div class="grp" data-drop="none">${loose.map(row).join('')}</div>`;
+  groups.forEach((g) => {
+    const all = P.filter((p) => p.g === g.name);
+    const items = az(all.filter(match));
+    if (f && !items.length) return;
+    const open = f ? true : !g.collapsed || springOpen === g.name;
+    const nameHtml = editing === g.name
+      ? `<input id="rename" value="${esc(g.name)}" maxlength="60">${editError ? `<span class="err">${editError}</span>` : ''}`
+      : `<span class="gname">${esc(g.name)}</span>`;
+    h += `<div class="grp" data-drop="group:${esc(g.name)}" data-group="${esc(g.name)}">
+      <div class="ghead ${menuTarget === 'g:' + g.name ? 'ctx' : ''}" data-head="${esc(g.name)}"><span class="tw ${open ? 'open' : ''}"><svg viewBox="0 0 10 10" width="9" height="9" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3.5 2 6.5 5l-3 3"/></svg></span>${nameHtml}${open || editing === g.name ? '' : rollup(all)}<span class="cnt">${all.length}</span></div>`;
+    if (open) h += items.map(row).join('') + (all.length ? '' : `<div class="empty-hint">Empty · drag products here</div>`);
+    h += `</div>`;
+  });
+  h += `<div class="zone ${dragGrouped ? 'show' : ''}" data-drop="none">Drop here to take out of ${drag?.items.length > 1 ? 'their groups' : 'its group'}</div>`;
+  h += `<div class="zone ${drag ? 'show' : ''}" data-drop="new">＋ Drop here for a new group</div>`;
+  h += `<div class="prod add-row"><span class="ic" style="background:var(--fill-2);color:var(--label-2);box-shadow:none">＋</span>Add Product…<span class="k">⇧⌘N</span></div>`;
+  $('#plist').innerHTML = h;
+  $('#pcount').textContent = multi.size > 1 ? `${multi.size} selected` : f ? `${P.filter(match).length} of ${P.length}` : P.length;
+  $('#title').textContent = selected ? short(byId(selected).name) : 'Overview';
+  markOver();
+  const input = $('#rename');
+  if (input) { input.focus(); if (!input.dataset.sel) { input.select(); input.dataset.sel = '1'; } }
+}
+function markOver() {
+  const at = drag?.over?.startsWith('at:') ? drag.over.split(':') : null;
+  document.querySelectorAll('[data-drop]').forEach((el) => el.classList.toggle('over', !!drag && !at && el.dataset.drop === drag.over && validDrop(drag.over)));
+  document.querySelectorAll('.prod[data-id]').forEach((el) => {
+    el.classList.toggle('ins-before', !!at && validDrop(drag.over) && el.dataset.id === at[1] && at[2] === 'before');
+    el.classList.toggle('ins-after', !!at && validDrop(drag.over) && el.dataset.id === at[1] && at[2] === 'after');
+  });
+}
+
+// Dragging, with mouse events (HTML5 drag and drop doesn't work in Tauri on Windows with the file-drop handler on).
+function validDrop(target) {
+  if (!target || !drag) return false;
+  if (target === 'new') return true;
+  if (target.startsWith('at:')) {
+    const [, id, side] = target.split(':');
+    if (drag.items.includes(id)) return false;
+    const next = placed(drag.items, id, side);
+    const to = byId(id).g;
+    return drag.items.some((i) => byId(i).g !== to) || next.join() !== order.join();
+  }
+  const to = target === 'none' ? null : target.slice(6);
+  return drag.items.some((id) => byId(id).g !== to);
+}
+const plist = $('#plist');
+// The fix for 0.8.5: the web view's own image drag took over drags that started on an icon.
+$('#side').addEventListener('dragstart', (e) => e.preventDefault());
+plist.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0 || e.target.closest('input')) return;
+  const r = e.target.closest('.prod[data-id]');
+  if (r) press = { id: r.dataset.id, x: e.clientX, y: e.clientY };
+});
+window.addEventListener('pointermove', (e) => {
+  if (press && !drag && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 4) {
+    const items = multi.has(press.id) && multi.size > 1 ? [...multi] : [press.id];
+    drag = { items, over: null };
+    closeMenu();
+    document.body.classList.add('dragging');
+    const first = byId(items[0]);
+    $('#ghost').innerHTML = `${icon(first)}<span>${esc(short(first.name))}${items.length > 1 ? ` and ${items.length - 1} more` : ''}</span><span class="to" id="ghostTo"></span>${items.length > 1 ? `<span class="badge">${items.length}</span>` : ''}`;
+    $('#ghost').style.display = 'flex';
+    render();
+  }
+  if (!drag) return;
+  const g = $('#ghost'); g.style.left = e.clientX + 'px'; g.style.top = e.clientY + 'px';
+  const hit = document.elementFromPoint(e.clientX, e.clientY);
+  const rowEl = hit?.closest('.prod[data-id]');
+  let over;
+  if (rowEl) { const r = rowEl.getBoundingClientRect(); over = `at:${rowEl.dataset.id}:${e.clientY < r.top + r.height / 2 ? 'before' : 'after'}`; }
+  else over = hit?.closest('[data-drop]')?.dataset.drop ?? null;
+  if (over === drag.over) return;
+  drag.over = over;
+  clearTimeout(springTimer);
+  $('#ghostTo').textContent = !validDrop(over) ? '' : over === 'new' ? '→ new group' : over === 'none' ? '→ no group' : over.startsWith('at:') ? (byId(over.split(':')[1]).g && drag.items.some((i) => byId(i).g !== byId(over.split(':')[1]).g) ? '→ ' + byId(over.split(':')[1]).g : '') : '→ ' + over.slice(6);
+  const name = over?.startsWith('group:') && !over.startsWith('at:') ? over.slice(6) : null;
+  const grp = groups.find((x) => x.name === name);
+  if (grp && grp.collapsed && springOpen !== name) springTimer = setTimeout(() => { springOpen = name; render(); }, 750);
+  markOver();
+});
+window.addEventListener('pointerup', () => {
+  press = null;
+  if (!drag) return;
+  const d = drag, ok = validDrop(d.over); drag = null; justDragged = true; setTimeout(() => (justDragged = false));
+  clearTimeout(springTimer); springOpen = null;
+  document.body.classList.remove('dragging'); $('#ghost').style.display = 'none';
+  if (ok) drop(d.items, d.over);
+  render();
+});
+function cancelDrag() {
+  if (!drag) return;
+  drag = null; press = null; clearTimeout(springTimer); springOpen = null;
+  document.body.classList.remove('dragging'); $('#ghost').style.display = 'none'; render();
+}
+function names(ids) { return ids.length === 1 ? short(byId(ids[0]).name) : `${ids.length} products`; }
+/** The order with `ids` taken out and put before or after `id`, keeping their own order. */
+function placed(ids, id, side) {
+  const moving = order.filter((x) => ids.includes(x));
+  const rest = order.filter((x) => !ids.includes(x));
+  const i = rest.indexOf(id) + (side === 'after' ? 1 : 0);
+  return [...rest.slice(0, i), ...moving, ...rest.slice(i)];
+}
+function drop(ids, target) {
+  if (target === 'new') return newGroupWith(ids);
+  if (target.startsWith('at:')) {
+    const [, id, side] = target.split(':');
+    const before = snapshot();
+    const to = byId(id).g;
+    const changed = ids.some((i) => byId(i).g !== to);
+    ids.forEach((i) => (byId(i).g = to));
+    order = placed(ids, id, side);
+    multi = new Set();
+    notify(changed ? (to ? `Moved ${names(ids)} to ${to}.` : `Took ${names(ids)} out of ${ids.length === 1 ? 'its group' : 'their groups'}.`) : `Moved ${names(ids)} ${side} ${short(byId(id).name)}.`, before);
+    if (to && changed) flash(to);
+    return;
+  }
+  const to = target === 'none' ? null : target.slice(6);
+  const before = snapshot();
+  ids.forEach((id) => (byId(id).g = to));
+  multi = new Set();
+  notify(to ? `Moved ${names(ids)} to ${to}.` : `Took ${names(ids)} out of ${ids.length === 1 ? 'its group' : 'their groups'}.`, before);
+  if (to) flash(to);
+}
+function flash(name) {
+  requestAnimationFrame(() => { const el = document.querySelector(`[data-group="${CSS.escape(name)}"]`); el?.classList.add('flash'); setTimeout(() => el?.classList.remove('flash'), 900); });
+}
+function uniqueName(base) { let n = base, i = 2; while (groups.some((g) => g.name === n)) n = `${base} ${i++}`; return n; }
+function newGroupWith(ids) {
+  const before = snapshot();
+  const name = uniqueName('New Group');
+  groups.push({ name, collapsed: false });
+  ids.forEach((id) => (byId(id).g = name));
+  multi = new Set();
+  editing = name; editError = ''; editUndo = before; editIsNew = true;
+  render();
+}
+let editUndo = null, editIsNew = false;
+
+// Rename in place.
+plist.addEventListener('dblclick', (e) => { const n = e.target.closest('.gname'); if (n) startRename(n.closest('[data-head]').dataset.head); });
+function startRename(name) { editing = name; editError = ''; editUndo = snapshot(); editIsNew = false; render(); }
+plist.addEventListener('keydown', (e) => {
+  if (e.target.id !== 'rename') return;
+  if (e.key === 'Enter') commitRename(e.target.value);
+  if (e.key === 'Escape') { const was = editing; editing = null; if (!editIsNew) render(); else { render(); notify(`Made ${was}.`, editUndo); } }
+});
+plist.addEventListener('focusout', (e) => { if (e.target.id === 'rename' && editing) commitRename(e.target.value); });
+function commitRename(value) {
+  const old = editing, name = value.trim();
+  if (!old) return;
+  if (name.length > 40) { editError = 'Under 40 characters'; render(); return; }
+  if (!name || name === old) { editing = null; render(); if (editIsNew) notify(`Made ${old}.`, editUndo); return; }
+  const target = groups.find((g) => g.name === name);
+  P.forEach((p) => { if (p.g === old) p.g = name; });
+  if (target) groups = groups.filter((g) => g.name !== old);
+  else groups.find((g) => g.name === old).name = name;
+  editing = null;
+  render();
+  notify(target ? `Merged ${old} into ${name}.` : editIsNew ? `Made ${name}.` : `Renamed ${old} to ${name}.`, editUndo);
+  flash(name);
+}
+
+// Clicks.
+plist.addEventListener('click', (e) => {
+  if (justDragged || e.target.closest('input')) return;
+  const head = e.target.closest('[data-head]');
+  if (head) { const g = groups.find((x) => x.name === head.dataset.head); if (!filter) { g.collapsed = !g.collapsed; render(); } return; }
+  const r = e.target.closest('.prod[data-id]');
+  if (r) {
+    const id = r.dataset.id;
+    if (e.metaKey || e.ctrlKey) { const next = new Set(multi.size ? multi : selected ? [selected] : []); next.has(id) ? next.delete(id) : next.add(id); multi = next; }
+    else { multi = new Set(); selected = id; }
+    render();
+  } else if (e.target.closest('.add-row')) notify('Add Product opens.');
+});
+
+// Menus.
+function openMenu(x, y, items, target) {
+  closeMenu();
+  menuTarget = target; render();
+  const m = build(items); m.id = 'menu';
+  document.body.append(m);
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.min(x, innerWidth - r.width - 8) + 'px';
+  m.style.top = Math.min(y, innerHeight - r.height - 8) + 'px';
+}
+function build(items) {
+  const m = document.createElement('div'); m.className = 'menu';
+  items.forEach((it) => {
+    if (it === '-') return m.insertAdjacentHTML('beforeend', '<div class="sep"></div>');
+    if (it.head) return m.insertAdjacentHTML('beforeend', `<div class="mh">${it.head}</div>`);
+    const d = document.createElement('div');
+    d.className = 'mi' + (it.off ? ' off' : '');
+    if (it.off && typeof it.off === 'string') d.title = it.off;
+    d.innerHTML = `<span class="ck">${it.check ? '✓' : ''}</span>${esc(it.text)}${it.kb ? `<span class="kb">${it.kb}</span>` : ''}${it.items ? '<span class="arrow">›</span>' : ''}`;
+    if (it.items) d.append(build(it.items));
+    else if (!it.off) d.addEventListener('click', (e) => { e.stopPropagation(); closeMenu(); it.run?.(); });
+    m.append(d);
+  });
+  return m;
+}
+function closeMenu() { $('#menu')?.remove(); if (menuTarget) { menuTarget = null; render(); } }
+document.addEventListener('mousedown', (e) => { if (!e.target.closest('.menu')) closeMenu(); });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { cancelDrag(); closeMenu(); }
+  if (e.key.toLowerCase() === 'f' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); $('#q').focus(); }
+});
+
+function groupSub(ids) {
+  const all = (name) => ids.every((id) => byId(id).g === name);
+  return [
+    ...groups.map((g) => ({ text: g.name, check: all(g.name), off: all(g.name) && 'Already in this group', run: () => drop(ids, 'group:' + g.name) })),
+    ...(groups.length ? ['-'] : []),
+    { text: 'New Group…', run: () => newGroupWith(ids) },
+    { text: 'Remove from Group', off: ids.every((id) => !byId(id).g) && 'Not in a group', run: () => drop(ids, 'none') },
+  ];
+}
+const later = (what) => () => notify(what);
+$('#side').addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+  if (e.target.closest('input')) return;
+  const r = e.target.closest('.prod[data-id]');
+  const head = e.target.closest('[data-head]');
+  if (r) {
+    const id = r.dataset.id;
+    if (multi.size > 1 && multi.has(id)) {
+      const ids = [...multi], n = ids.length;
+      return openMenu(e.clientX, e.clientY, [
+        { text: `New Group with ${n} Products…`, run: () => newGroupWith(ids) },
+        { text: `Move ${n} Products to Group`, items: groupSub(ids) },
+        '-',
+        { text: `Refresh ${n} Products`, run: later(`Refreshing ${n} products…`) },
+        { text: `Update ${n} Working Copies`, run: later(`Updating ${n} working copies…`) },
+        '-',
+        { text: 'Clear Selection', run: () => { multi = new Set(); render(); } },
+      ], 'p:' + id);
+    }
+    return openMenu(e.clientX, e.clientY, [
+      { text: 'New Release…', kb: '⌘N', run: later(`New Release opens for ${short(byId(id).name)}.`) },
+      { text: 'Refresh', kb: '⌘R', run: later('Checking WordPress.org…') },
+      '-',
+      { text: 'Move to Group', items: groupSub([id]) },
+      '-',
+      { head: 'The rest of the product menu is unchanged' },
+    ], 'p:' + id);
+  }
+  if (head) {
+    const name = head.dataset.head, i = groups.findIndex((g) => g.name === name), g = groups[i];
+    const n = P.filter((p) => p.g === name).length;
+    const empty = n === 0 && 'The group is empty.';
+    return openMenu(e.clientX, e.clientY, [
+      { text: 'Rename Group…', run: () => startRename(name) },
+      { text: g.collapsed ? 'Expand Group' : 'Collapse Group', run: () => { g.collapsed = !g.collapsed; render(); } },
+      '-',
+      { text: `Refresh ${n} Product${n === 1 ? '' : 's'}`, off: empty, run: later(`Checking ${n} products against WordPress.org…`) },
+      { text: `Update ${n} Working Cop${n === 1 ? 'y' : 'ies'}`, off: empty, run: later(`Updating ${n} working copies, one after another…`) },
+      '-',
+      { text: 'Move Group Up', off: i === 0 && 'Already first', run: () => move(i, -1) },
+      { text: 'Move Group Down', off: i === groups.length - 1 && 'Already last', run: () => move(i, 1) },
+      '-',
+      n ? { text: 'Ungroup', run: () => ungroup(name) } : { text: 'Remove Group', run: () => ungroup(name) },
+    ], 'g:' + name);
+  }
+  const anyOpen = groups.some((g) => !g.collapsed), anyClosed = groups.some((g) => g.collapsed);
+  openMenu(e.clientX, e.clientY, [
+    { text: 'Add Product…', kb: '⇧⌘N', run: later('Add Product opens.') },
+    { text: 'New Release…', kb: '⌘N', run: later('New Release opens.') },
+    { text: 'New Group…', run: () => newGroupWith([]) },
+    '-',
+    { text: 'Sort Products by Name', off: isAZ() && 'Already sorted by name.', run: () => { const before = snapshot(); order = P.slice().sort((a, b) => a.name.localeCompare(b.name)).map((p) => p.id); render(); notify('Sorted the products by name.', before); } },
+    { text: 'Expand All Groups', off: !groups.length ? 'No groups yet.' : !anyClosed && 'Every group is open.', run: () => { groups.forEach((g) => (g.collapsed = false)); render(); } },
+    { text: 'Collapse All Groups', off: !groups.length ? 'No groups yet.' : !anyOpen && 'Every group is closed.', run: () => { groups.forEach((g) => (g.collapsed = true)); render(); } },
+    '-',
+    { text: 'Refresh All', run: later('Checking every product against WordPress.org…') },
+    { text: 'Hide Sidebar', kb: '⌃⌘S', run: later('The sidebar hides (⌃⌘S brings it back).') },
+  ], null);
+});
+const isAZ = () => order.join() === P.slice().sort((a, b) => a.name.localeCompare(b.name)).map((p) => p.id).join();
+function move(i, by) { const before = snapshot(); const [g] = groups.splice(i, 1); groups.splice(i + by, 0, g); render(); notify(`Moved ${g.name} ${by < 0 ? 'up' : 'down'}.`, before); }
+function ungroup(name) {
+  const before = snapshot();
+  const n = P.filter((p) => p.g === name).length;
+  P.forEach((p) => { if (p.g === name) p.g = null; });
+  groups = groups.filter((g) => g.name !== name);
+  render();
+  notify(n ? `Ungrouped ${name}: its ${n} product${n === 1 ? ' is' : 's are'} now without a group.` : `Removed ${name}.`, before);
+}
+
+// Notice with Undo.
+function notify(text, before) {
+  undoState = before ?? null;
+  $('#toastText').textContent = text;
+  $('#undo').style.display = before ? '' : 'none';
+  $('#toast').classList.add('open');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $('#toast').classList.remove('open'), 5000);
+}
+$('#undo').onclick = () => {
+  if (!undoState) return;
+  const s = JSON.parse(undoState); P = s.P; groups = s.groups; undoState = null; editing = null;
+  $('#toast').classList.remove('open'); render();
+};
+
+// Filter.
+$('#q').addEventListener('input', (e) => { filter = e.target.value; $('#filter').classList.toggle('has', !!filter); render(); });
+$('#qx').onclick = () => { $('#q').value = ''; filter = ''; $('#filter').classList.remove('has'); render(); };
+
+let withGroups = false;
+const baseReset = reset;
+reset = function () { baseReset(); if (!withGroups) { P.forEach((p) => (p.g = null)); groups = []; } render(); };
+document.querySelectorAll('#mode button').forEach((b) => b.onclick = () => {
+  document.querySelectorAll('#mode button').forEach((x) => x.classList.toggle('on', x === b));
+  withGroups = b.dataset.m === 'groups'; reset();
+});
+$('#reset').onclick = () => reset();
+document.querySelectorAll('#theme button').forEach((b) => b.onclick = () => {
+  document.querySelectorAll('#theme button').forEach((x) => x.classList.toggle('on', x === b));
+  document.body.classList.toggle('dark', b.dataset.t === 'dark');
+});
+reset();
+</script>
+</body>
+</html>
