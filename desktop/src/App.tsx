@@ -111,6 +111,8 @@ export default function App() {
   // minutes, after a release step) stay quiet.
   const checkServer = useCallback((id: string, shown = false) => {
     const work = productTabs.compareWithServer(id).then((c) => setChecked(id, c), (e) => setChecked(id, { behind: false, problem: errorText(e) }));
+    // A release made on another computer: the saved version follows WordPress.org.
+    productTabs.syncReleasedVersion(id).then((v) => { if (v) api.products().then(setProducts, () => {}); }, () => {});
     return shown ? track(id, work) : work;
   }, [track, setChecked]);
   // Sidebar marks: local changes (local `svn status`) and unread commits (scoped `svn log`, which also notifies).

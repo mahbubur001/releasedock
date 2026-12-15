@@ -227,7 +227,8 @@
 .pv3 .toggle2 button:hover:not(.on) { color: var(--label); }
 .pv3 .toggle2 button.on { background: var(--control); color: var(--label); box-shadow: var(--control-ring); }
 .pv3 .ftable td.name { display: flex; align-items: center; gap: 6px; }
-.pv3 .tw { width: 12px; color: var(--label-2); font-size: 11px; text-align: center; flex: none; }
+.pv3 .tw { width: 12px; color: var(--label-2); font-size: 11px; flex: none; display: inline-grid; place-items: center; transition: transform 150ms var(--ease-out); }
+.pv3 .tw.open { transform: rotate(90deg); }
 .pv3 .ficon { width: 15px; height: 15px; flex: none; color: var(--label-2); }
 .pv3 .ficon.folder { color: var(--blue); }
 .pv3 .cdot { width: 6px; height: 6px; border-radius: 50%; background: var(--orange); flex: none; }

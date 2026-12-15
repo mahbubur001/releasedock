@@ -178,6 +178,7 @@ const handlers: Record<string, Handler> = {
   activity_status: () => ({ seen: REV, unread: q.get("behind") && !activityRead ? [REV + 46] : [] }),
   mark_activity_read: () => { activityRead = true; },
   activity: async (a) => { await wait(300); return activity(Math.min(Number(a.limit ?? 5), 8)); },
+  sync_released_version: () => null,
   released_versions: () => ({ stableTag: "1.0.5", tags: ["1.0.5", "1.0.4", "1.0.3"].map((version, i) => ({ version, revision: REV - i * 1000, date: Date.now() - i * 86_400_000 * 90, author: "habibjh", byReleaseDock: i === 0 })) }),
   directory_stats: () => ({ fetchedAt: Date.now(), data: { info: { name: "News Ticker for Elementor", version: "1.0.5", tested: "7.1", requires: "5.9", activeInstalls: 30, downloaded: 1460, rating: 0, numRatings: 0, ratings: [0, 0, 0, 0, 0], supportThreads: 0, supportThreadsResolved: 0, versions: ["1.0.4", "1.0.5"] },
     downloads: Array.from({ length: 60 }, (_, i) => ({ date: new Date(Date.now() - (60 - i) * 86_400_000).toISOString().slice(0, 10), count: 2 + (i % 7) })), summary: { today: 4, yesterday: 6, lastWeek: 31, allTime: 1460 }, versionShare: [], currentWordpress: "7.1" } }),

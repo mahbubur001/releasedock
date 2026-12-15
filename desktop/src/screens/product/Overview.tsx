@@ -50,7 +50,7 @@ export function ProductOverview({ product, releases, status, onCheckServer, chec
   const stats = useAsync(() => screenApi.directoryStats(product.id), product.id);
   const health = useAsync(() => screenApi.health(product.id), `${product.id}:${stats.data?.fetchedAt ?? ""}`);
   const recent = useAsync(() => productTabs.activity(product.id, 5), `${product.id}:${status.server?.checkedAt ?? ""}`);
-  const tags = useAsync(() => productTabs.releasedVersions(product.id), product.id);
+  const tags = useAsync(() => productTabs.releasedVersions(product.id), `${product.id}:${product.currentVersion ?? ""}`);
   const [unread, setUnread] = useState<Set<number>>(new Set());
   useEffect(() => { productTabs.activityStatus(product.id).then((s) => setUnread(new Set(s.unread)), () => {}); }, [product.id, status.unread]);
   const [banner, setBanner] = useState<string | null>(null);
@@ -72,7 +72,9 @@ export function ProductOverview({ product, releases, status, onCheckServer, chec
   const tested = health.data?.readmeFacts.tested ?? info?.tested ?? undefined;
   const current = health.data?.currentWordpress ?? stats.data?.data.currentWordpress ?? undefined;
   const branch = (v?: string | null) => v?.split(".").slice(0, 2).join(".");
-  const last = product.lastSuccessfulRelease;
+  // The live tag on the server, so a release made on another computer shows its own date and revision.
+  const liveTag = tags.data?.tags.find((t) => t.version === product.currentVersion);
+  const last = liveTag?.date ? { date: liveTag.date, revision: liveTag.revision } : product.lastSuccessfulRelease ? { date: swiftDate(product.lastSuccessfulRelease.date), revision: product.lastSuccessfulRelease.revision } : undefined;
   const released = !!product.currentVersion;
 
   // Needs attention: each problem with one action, most urgent first.
@@ -122,7 +124,7 @@ export function ProductOverview({ product, releases, status, onCheckServer, chec
           </div>
           <div className="big-ver">
             <div className="v">{product.currentVersion ?? "—"}</div>
-            <div className="l">{last ? <>Released <Ago at={swiftDate(last.date)} />{last.revision ? ` · r${last.revision}` : ""}</> : "Nothing released"}</div>
+            <div className="l">{last ? <>Released <Ago at={last.date} />{last.revision ? ` · r${last.revision}` : ""}</> : "Nothing released"}</div>
           </div>
         </div>
         <div className="fresh">

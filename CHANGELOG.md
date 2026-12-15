@@ -4,6 +4,15 @@ All notable changes to ReleaseDock are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+## [0.8.3] - 2026-12-15
+
+A version released on another computer now shows here, and two fixes in the Files tab.
+
+### Fixed
+- A version released on another computer (or with another SVN client) now shows as the live version in the sidebar and on the Overview. ReleaseDock reads it from WordPress.org with each check, like a release does, and the Overview's "Released … · r…" line comes from that version's tag. A saved version is never lowered.
+- Files: moving a file svn ignores (like `.DS_Store`) to the Trash now removes it from the list.
+- Files: the folder expand and collapse arrows are clearly visible.
+
 ## [0.8.2] - 2026-12-13
 
 Commits made outside ReleaseDock are easier to follow: a count on the Activity tab, and looking at them marks them read.

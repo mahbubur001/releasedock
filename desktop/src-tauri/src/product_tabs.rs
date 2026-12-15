@@ -301,6 +301,34 @@ fn compare_with_server(local_revision: Option<i64>, server_last_changed: Option<
     matches!((local_revision, server_last_changed), (Some(local), Some(server)) if server > local)
 }
 
+/// Saves the version WordPress.org serves when it is newer than the saved one (a release made on
+/// another computer), and returns it; None when nothing changed. Read-only on the server.
+#[tauri::command]
+pub async fn sync_released_version(state: State<'_, AppState>, product_id: String) -> Result<Option<String>> {
+    let checked = product(&state, &product_id)?;
+    let svn: Arc<rd_svn::SvnService> = state.svn.clone();
+    let newer = rd_integrations::repository_layout::newer_released_version(&checked, svn.as_ref())
+        .await
+        .map_err(|e| e.to_string())?;
+    let Some(version) = newer else {
+        return Ok(None);
+    };
+    // Read again: a release here may have saved the product while the server was asked.
+    let mut latest = product(&state, &product_id)?;
+    if latest
+        .current_version
+        .as_deref()
+        .is_some_and(|saved| rd_versioning::php_version::compare(&version, saved) <= 0)
+    {
+        return Ok(None);
+    }
+    latest.current_version = Some(version.clone());
+    latest.updated_at = rd_model::SwiftDate::now();
+    let store = state.store.as_ref().map_err(|e| CommandError::from(e.clone()))?;
+    store.save_product(&latest).map_err(|e| e.to_string())?;
+    Ok(Some(version))
+}
+
 /// Asks the server (one read-only `svn info`) whether `svn update` would bring changes.
 #[tauri::command]
 pub async fn compare_working_copy_with_server(state: State<'_, AppState>, product_id: String) -> Result<ServerComparison> {

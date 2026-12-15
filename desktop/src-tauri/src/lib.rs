@@ -84,6 +84,7 @@ pub fn run() {
             release::store_credentials,
             product_tabs::activity,
             product_tabs::released_versions,
+            product_tabs::sync_released_version,
             product_tabs::working_copy,
             product_tabs::older_tags_downloaded,
             file_edit::read_editable_file,

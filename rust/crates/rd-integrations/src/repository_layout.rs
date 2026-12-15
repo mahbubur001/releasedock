@@ -187,6 +187,26 @@ async fn inspect_theme_remote(
     Ok(snapshot)
 }
 
+/// The released version on the server when it is newer than the product's saved one: a release
+/// made on another computer or with another client. Read like a release reads it (`inspect_remote`).
+pub async fn newer_released_version(product: &Product, svn: &dyn SvnServicing) -> Result<Option<String>, SvnError> {
+    let snapshot = inspect_remote(product, None, svn).await?;
+    Ok(newer_version(product.current_version.as_deref(), &snapshot))
+}
+
+/// `snapshot`'s released version when it is newer than `saved`. Never lower: a release here saves
+/// its version after committing, and a check that read the server just before must not undo it.
+pub fn newer_version(saved: Option<&str>, snapshot: &RepositorySnapshot) -> Option<String> {
+    if !snapshot.structure_problems.is_empty() {
+        return None;
+    }
+    let server = snapshot.current_version.as_deref()?;
+    match saved {
+        Some(saved) if rd_versioning::php_version::compare(server, saved) <= 0 => None,
+        _ => Some(server.to_owned()),
+    }
+}
+
 /// Checks out (sparsely) or updates the working copy so it is ready for staging.
 /// `current_version` is the latest released version (themes copy from it).
 pub async fn prepare_working_copy(

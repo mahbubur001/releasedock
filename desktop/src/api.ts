@@ -396,6 +396,8 @@ export const editApi = {
 export const productTabs = {
   activity: (productId: string, limit = 50) => invoke<ActivityEntry[]>("activity", { productId, limit }),
   releasedVersions: (productId: string) => invoke<{ tags: TagRow[]; stableTag?: string }>("released_versions", { productId }),
+  /** Saves the version WordPress.org serves when it is newer than the saved one (released on another computer). */
+  syncReleasedVersion: (productId: string) => invoke<string | null>("sync_released_version", { productId }),
   /** Size in bytes of each tags/<version> (kept once read; tags never change). Only some are read per call. */
   tagSizes: (productId: string, versions: string[]) => invoke<Record<string, number>>("tag_sizes", { productId, versions }),
   workingCopy: (productId: string) => invoke<WorkingCopyState>("working_copy", { productId }),

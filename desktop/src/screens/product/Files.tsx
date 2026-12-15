@@ -223,6 +223,8 @@ export function FilesTabV3({ product, onChanged, onEdit, onNewRelease, onReadmeU
     const startedAt = Date.now();
     try {
       await screenApi.trashFile(product.id, path);
+      // svn ignores files like .DS_Store, so the change list (the tree's reload key) stays the same.
+      tree.reload();
       wc.setOp({ state: "done", title: `${path.split("/").pop()} moved to the ${TRASH}`, detail: "Nothing changed on WordPress.org.", startedAt, endedAt: Date.now() });
     } catch (e) {
       wc.setOp({ state: "failed", title: `Couldn't move ${path} to the ${TRASH}`, detail: errorText(e), startedAt, endedAt: Date.now() });
@@ -452,7 +454,7 @@ export function FilesTabV3({ product, onChanged, onEdit, onNewRelease, onReadmeU
                       <td className="name" style={{ paddingLeft: 10 + (flat ? line.indent * 18 : e.depth * 18) }} title={why || undefined}>
                         {commitView && <input type="checkbox" className="ck" aria-label={`Select ${e.path}`} checked={checked.has(e.path)} disabled={!!why}
                           onClick={(ev) => ev.stopPropagation()} onChange={() => toggleChecked([e.path])} />}
-                        <span className="tw">{e.dir && !flat ? (collapsed.has(e.path) ? "▸" : "▾") : ""}</span>
+                        <span className={`tw ${collapsed.has(e.path) ? "" : "open"}`}>{e.dir && !flat && <svg viewBox="0 0 10 10" width="9" height="9" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M3.5 2 6.5 5l-3 3" /></svg>}</span>
                         <Ic name={e.dir ? "folder" : IMAGE.test(e.name) ? "image" : "file"} className={`ficon ${e.dir ? "folder" : ""}`} />
                         <span className={why ? "off" : undefined} style={status === "unversioned" ? { fontStyle: "italic" } : undefined}>{line.label ?? (flat ? e.path : e.name)}</span>
                         {commitView && e.dir && status === "unversioned" && (() => { const n = entries.filter((x) => !x.dir && x.path.startsWith(`${e.path}/`)).length; return <small className="muted">{n} file{n === 1 ? "" : "s"}, committed together</small>; })()}
