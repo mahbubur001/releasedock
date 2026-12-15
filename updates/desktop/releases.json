@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.8.5",
+    "channel": "",
+    "notes": "See the ReleaseDock changelog for details.",
+    "date": "Tue, 15 Dec 2026 06:00:26 GMT",
+    "html": "<p>Arrange the sidebar: drag products between groups, rename and reorder groups, and filter the product list.</p><h3>Added</h3><ul><li>Sidebar groups you can arrange (design-preview/sidebar-groups.html): - Drag a product, or several picked with \u2318-click, onto a group, back to the products without a group, or onto \"Drop here for a new group\". Holding a drag over a closed group opens it; Escape cancels. - Right-click a group heading: Rename Group\u2026, Collapse or Expand, Refresh and Update its products, Move Group Up or Down, Ungroup (Remove Group when it's empty). - Double-click a group name to rename it; a name another group has merges the two. - New Group\u2026 in the sidebar menu makes an empty group that stays until you remove it; \u2318-click a few products for New Group with N Products\u2026. - A closed group sums up its products' marks (\u25cf, \u2193, \u270e, and a release under way). - Every move, rename, merge and Ungroup offers Undo.</li><li>Filter products (\u2318F) above the product list; matching groups open while it has text.</li></ul>"
+  },
+  {
     "version": "0.8.4",
     "channel": "",
     "notes": "See the ReleaseDock changelog for details.",
