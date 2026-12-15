@@ -4,6 +4,20 @@ All notable changes to ReleaseDock are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+## [0.8.5] - 2026-12-15
+
+Arrange the sidebar: drag products between groups, rename and reorder groups, and filter the product list.
+
+### Added
+- Sidebar groups you can arrange (design-preview/sidebar-groups.html):
+  - Drag a product, or several picked with ⌘-click, onto a group, back to the products without a group, or onto "Drop here for a new group". Holding a drag over a closed group opens it; Escape cancels.
+  - Right-click a group heading: Rename Group…, Collapse or Expand, Refresh and Update its products, Move Group Up or Down, Ungroup (Remove Group when it's empty).
+  - Double-click a group name to rename it; a name another group has merges the two.
+  - New Group… in the sidebar menu makes an empty group that stays until you remove it; ⌘-click a few products for New Group with N Products….
+  - A closed group sums up its products' marks (●, ↓, ✎, and a release under way).
+  - Every move, rename, merge and Ungroup offers Undo.
+- Filter products (⌘F) above the product list; matching groups open while it has text.
+
 ## [0.8.4] - 2026-12-15
 
 New Release always starts fresh after a release, the sidebar shows which product a release is for, and a sidebar menu.

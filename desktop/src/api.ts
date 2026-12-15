@@ -438,6 +438,10 @@ export const productMenuApi = {
   openInTerminal: (path: string) => invoke<void>("open_in_terminal", { path }),
   /** null removes the product from its group. */
   setGroup: (productId: string, group: string | null) => invoke<void>("set_product_group", { productId, group }),
+  /** The sidebar's groups in order, empty ones included (src-tauri/src/sidebar_groups.rs). */
+  sidebarGroups: () => invoke<string[]>("sidebar_groups"),
+  /** Moves products between groups and saves the group order in one go; returns the new order. */
+  applyGroups: (changes: { productId: string; group: string | null }[], order: string[]) => invoke<string[]>("apply_sidebar_groups", { changes, order }),
 };
 
 /** The product's WordPress.org page, if its SVN repository is on WordPress.org. */

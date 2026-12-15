@@ -138,6 +138,7 @@ function groupItems(groups: string[], current: string | undefined, pick: (group:
 export function bulkMenuItems(count: number, run: (action: "refreshAll" | "updateAll" | "clear") => void, groups: string[] = [],
   group?: (group: string | null | undefined) => void): MenuSpec[] {
   return [
+    ...(group ? [{ text: `New Group with ${count} Products…`, icon: "folder", run: () => group(undefined) } as MenuSpec] : []),
     { text: `Refresh ${count} Products`, icon: "refresh", run: () => run("refreshAll") },
     { text: `Update ${count} Working Copies`, icon: "update", run: () => run("updateAll") },
     ...(group ? [{ text: `Move ${count} Products to Group`, icon: "folder", items: groupItems(groups, undefined, group, true) } as MenuSpec] : []),

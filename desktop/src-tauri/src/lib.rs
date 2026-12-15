@@ -8,6 +8,7 @@ mod file_edit;
 mod log_search;
 mod notifications;
 mod product_menu;
+mod sidebar_groups;
 mod product_screen;
 mod product_tabs;
 mod products;
@@ -102,6 +103,8 @@ pub fn run() {
             product_tabs::vacuum_working_copy,
             product_menu::fresh_checkout,
             product_menu::set_product_group,
+            sidebar_groups::sidebar_groups,
+            sidebar_groups::apply_sidebar_groups,
             product_menu::version_zip_name,
             product_menu::download_version,
             product_menu::open_in_terminal,

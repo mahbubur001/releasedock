@@ -209,3 +209,52 @@ fn undecodable_rows_are_reported_as_corrupt_records() {
     assert_eq!(error, StoreError::CorruptRecord("X".into()));
     assert_eq!(error.to_string(), "Stored record X could not be decoded.");
 }
+
+#[test]
+fn save_products_writes_all_or_nothing() {
+    use common::make_product;
+    use rd_model::{ProductType, ReleaseMode};
+    let store = Store::in_memory().unwrap();
+    let mut a = make_product(
+        ProductType::Plugin,
+        "a-plugin",
+        None,
+        "/tmp/a",
+        ReleaseMode::Assisted,
+        false,
+    );
+    let mut b = make_product(
+        ProductType::Plugin,
+        "b-plugin",
+        None,
+        "/tmp/b",
+        ReleaseMode::Assisted,
+        false,
+    );
+    store.save_products(&[a.clone(), b.clone()]).unwrap();
+    assert_eq!(store.all_products().unwrap().len(), 2);
+
+    // Moving both into a group saves both.
+    a.group = Some("Clients".into());
+    b.group = Some("Clients".into());
+    store.save_products(&[a.clone(), b.clone()]).unwrap();
+    let groups: Vec<_> = store.all_products().unwrap().into_iter().map(|p| p.group).collect();
+    assert_eq!(groups, [Some("Clients".to_owned()), Some("Clients".to_owned())]);
+
+    // One bad product (a duplicate slug) leaves the others as they were.
+    a.group = Some("Agency".into());
+    let mut duplicate = make_product(
+        ProductType::Plugin,
+        "b-plugin",
+        None,
+        "/tmp/c",
+        ReleaseMode::Assisted,
+        false,
+    );
+    duplicate.group = Some("Agency".into());
+    let error = store.save_products(&[a, duplicate]).unwrap_err();
+    assert!(matches!(error, StoreError::DuplicateProduct { .. }));
+    let groups: Vec<_> = store.all_products().unwrap().into_iter().map(|p| p.group).collect();
+    assert_eq!(groups, [Some("Clients".to_owned()), Some("Clients".to_owned())]);
+    assert_eq!(store.all_products().unwrap().len(), 2);
+}

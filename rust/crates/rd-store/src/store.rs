@@ -1,7 +1,7 @@
 //! Port of `Persistence/Store.swift`.
 
 use crate::app_paths::AppPaths;
-use crate::database::{DatabaseError, SqlValue, SqliteDatabase};
+use crate::database::{DatabaseError, Executor, SqlValue, SqliteDatabase};
 use crate::migrations::Migrator;
 use rd_model::{Id, Product, ProductType, SwiftDate};
 use rd_records::{ReleaseRecord, ReleaseState, StateTransition};
@@ -14,6 +14,8 @@ pub trait ProductRepository: Send + Sync {
     fn product(&self, id: Id) -> Result<Option<Product>, StoreError>;
     /// Swift's `save(_ product:)`.
     fn save_product(&self, product: &Product) -> Result<(), StoreError>;
+    /// Saves several products in one transaction: all of them, or none if one fails.
+    fn save_products(&self, products: &[Product]) -> Result<(), StoreError>;
     fn delete_product(&self, id: Id) -> Result<(), StoreError>;
 }
 
@@ -187,22 +189,39 @@ impl ProductRepository for Store {
     }
 
     fn save_product(&self, product: &Product) -> Result<(), StoreError> {
-        let product_type = product_type_raw(product.product_type);
-        let conflict = self.db.query(
-            "SELECT id FROM products WHERE type = ? AND slug = ? AND id <> ?",
-            &[
-                SqlValue::Text(product_type.into()),
-                SqlValue::Text(product.slug.clone()),
-                SqlValue::Text(product.id.to_string()),
-            ],
-        )?;
-        if !conflict.is_empty() {
-            return Err(StoreError::DuplicateProduct {
-                product_type: product.product_type,
-                slug: product.slug.clone(),
-            });
-        }
-        self.db.run(
+        self.db.transaction(|tx| write_product(tx, product))
+    }
+
+    fn save_products(&self, products: &[Product]) -> Result<(), StoreError> {
+        self.db
+            .transaction(|tx| products.iter().try_for_each(|product| write_product(tx, product)))
+    }
+
+    fn delete_product(&self, id: Id) -> Result<(), StoreError> {
+        self.db
+            .run("DELETE FROM products WHERE id = ?", &[SqlValue::Text(id.to_string())])?;
+        Ok(())
+    }
+}
+
+/// Inserts or updates one product; a product of the same type with the same slug is refused.
+fn write_product(db: &Executor<'_>, product: &Product) -> Result<(), StoreError> {
+    let product_type = product_type_raw(product.product_type);
+    let conflict = db.query(
+        "SELECT id FROM products WHERE type = ? AND slug = ? AND id <> ?",
+        &[
+            SqlValue::Text(product_type.into()),
+            SqlValue::Text(product.slug.clone()),
+            SqlValue::Text(product.id.to_string()),
+        ],
+    )?;
+    if !conflict.is_empty() {
+        return Err(StoreError::DuplicateProduct {
+            product_type: product.product_type,
+            slug: product.slug.clone(),
+        });
+    }
+    db.run(
             "INSERT INTO products (id, type, slug, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET type = excluded.type, slug = excluded.slug, data = excluded.data, updated_at = excluded.updated_at",
             &[
@@ -214,14 +233,7 @@ impl ProductRepository for Store {
                 SqlValue::Real(product.updated_at.unix_seconds()),
             ],
         )?;
-        Ok(())
-    }
-
-    fn delete_product(&self, id: Id) -> Result<(), StoreError> {
-        self.db
-            .run("DELETE FROM products WHERE id = ?", &[SqlValue::Text(id.to_string())])?;
-        Ok(())
-    }
+    Ok(())
 }
 
 // MARK: Releases

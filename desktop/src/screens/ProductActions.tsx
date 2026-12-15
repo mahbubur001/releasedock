@@ -19,6 +19,8 @@ export interface Notice {
   reveal?: string;
   /** Shown after the text, quieter: the step and time of a running action. */
   detail?: string;
+  /** Offers Undo (sidebar group changes). */
+  undo?: () => void;
 }
 
 /** Asks where to save, then exports the version and zips it. Reports through `notify`. */
@@ -60,6 +62,7 @@ export function NoticeBar({ notice, platform, onClose }: { notice?: Notice; plat
       {notice.busy && <span className="spinner" />}
       <span className="msg selectable">{notice.text}{notice.detail && <span className="muted"> {notice.detail}</span>}</span>
       {notice.reveal && <button className="btn sm" onClick={() => api.reveal(notice.reveal!).catch(() => {})}>{revealLabel(platform)}</button>}
+      {notice.undo && <button className="btn sm" onClick={() => { onClose(); notice.undo!(); }}>Undo</button>}
       {!notice.busy && <button className="btn sm" onClick={onClose}>OK</button>}
     </div>
   );

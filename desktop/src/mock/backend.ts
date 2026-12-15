@@ -292,10 +292,27 @@ const handlers: Record<string, Handler> = {
   refresh_directory_status: (a) => releases.find((x) => x.id === a.releaseId),
   version_zip_name: (a) => `${productOf(a.productId).slug}.${a.version}.zip`,
   download_version: async (a) => { emit("download-progress", { productId: a.productId, version: a.version, step: "export" }); await wait(2500); emit("download-progress", { productId: a.productId, version: a.version, step: "zip" }); await wait(1000); },
+  sidebar_groups: () => groupOrder(),
+  apply_sidebar_groups: (a) => {
+    for (const c of a.changes as { productId: string; group: string | null }[]) {
+      const p = products.find((x) => x.id === c.productId) as Record<string, unknown>;
+      if (c.group) p.group = c.group; else delete p.group;
+    }
+    savedGroups = [...(a.order as string[])];
+    return groupOrder();
+  },
   set_product_group: (a) => { const p = products.find((x) => x.id === a.productId) as Record<string, unknown>; if (a.group) p.group = a.group; else delete p.group; },
   delete_product: async () => { await wait(2000); },
   reveal_path: () => undefined, open_folder: () => undefined, open_in_terminal: () => undefined,
 };
+
+/** The sidebar's group order (sidebar_groups.rs): saved first, then any other group a product names. */
+let savedGroups: string[] = [];
+function groupOrder(): string[] {
+  const names = [...savedGroups];
+  for (const p of products as { group?: string }[]) if (p.group && !names.includes(p.group)) names.push(p.group);
+  return names;
+}
 
 const extra = new Map<string, Handler>();
 

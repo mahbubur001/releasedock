@@ -5,8 +5,9 @@ import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { ReleaseKind } from "./api";
 import { api, AppInfo, settingsApi, bumpApi, directoryPage, errorText, Product, productMenuApi, productsApi, productTabs, ReleaseRow, restoreApi, ServerComparison, SvnStatus, UiTestRelease } from "./api";
-import { Sidebar, SidebarGroups, shortName } from "./components/Sidebar";
-import { sidebarMenuItems } from "./components/sidebarMenu";
+import { DropTarget, GroupInfo, Sidebar, SidebarGroups, shortName } from "./components/Sidebar";
+import { groupMenuItems, sidebarMenuItems } from "./components/sidebarMenu";
+import { applyPlan, GroupPlan, GroupState, moveGroup, moveTo, newGroup, rename, sidebarGroups, undoPlan, ungroup } from "./components/groupOps";
 import { Toolbar } from "./components/Toolbar";
 import { MoreIcon, RefreshIcon, TerminalIcon, UpdateIcon } from "./components/Icons";
 import { bulkMenuItems, ProductAction, ProductMenuState, productMenuItems, rememberVersions } from "./components/productMenu";
@@ -94,7 +95,7 @@ export default function App() {
   /** Add Product v2 (screens/AddProduct.tsx); `path` opens it on Folder or ZIP. */
   const [addProduct, setAddProduct] = useState<{ path?: string }>();
   /** The open product menu, and the product it is for (outlined in the sidebar). */
-  const [contextMenu, setContextMenu] = useState<ContextMenuRequest & { productId?: string }>();
+  const [contextMenu, setContextMenu] = useState<ContextMenuRequest & { productId?: string; groupName?: string }>();
   const closeContextMenu = useCallback(() => setContextMenu(undefined), []);
   // The sidebar can be hidden (Swift's sidebar toggle); remembered between launches.
   const [sidebarHidden, setSidebarHidden] = useState(() => localStorage.getItem("rd.sidebar.hidden") === "1");
@@ -143,9 +144,10 @@ export default function App() {
   /** “Releasing Testimonial Slider 3.0.4”: the release on screen names itself in the window title. */
   const [releaseTitle, setReleaseTitle] = useState<string>();
   const [compareFor, setCompareFor] = useState<Product>();
-  /** The products a New Group… sheet is for. */
-  const [newGroupFor, setNewGroupFor] = useState<string[]>();
-  const [newGroupName, setNewGroupName] = useState("");
+  /** The sidebar's groups in order, empty ones included (design-preview/sidebar-groups.html). */
+  const [groupOrder, setGroupOrder] = useState<string[]>([]);
+  /** The group whose name is being edited; `before` is set for a group just made, so Undo removes it. */
+  const [renaming, setRenaming] = useState<{ name: string; before?: GroupState }>();
   // For the ⌘R shortcut, which is registered once.
   const selectionRef = useRef(selection);
   selectionRef.current = selection;
@@ -171,9 +173,10 @@ export default function App() {
   const reload = useCallback(async () => {
     setReloading(true);
     try {
-      const [p, r] = await Promise.all([api.products(), api.releases()]);
+      const [p, r, g] = await Promise.all([api.products(), api.releases(), productMenuApi.sidebarGroups().catch(() => undefined)]);
       setProducts(p);
       setReleases(r);
+      if (g) setGroupOrder(g);
       setError(undefined);
       setRefreshedAt(Date.now());
     } catch (e) {
@@ -310,6 +313,7 @@ export default function App() {
       switch (action) {
         case "addProduct": setAddProduct((a) => a ?? {}); break;
         case "newRelease": newRelease(product?.id); break;
+        case "newGroup": newGroupWith([]); break;
         case "expandGroups": groups.setAll(true); break;
         case "collapseGroups": groups.setAll(false); break;
         case "refreshAll": reload(); products.forEach((p) => checkProduct(p.id, true)); window.dispatchEvent(new Event("rd-refresh")); break;
@@ -318,10 +322,60 @@ export default function App() {
     }) });
   }
   const releaseActive = (id: string) => releases.some((r) => r.productId === id && !TERMINAL.includes(r.state));
-  const allGroups = [...new Set(products.map((p) => p.group).filter((g): g is string => !!g))].sort((a, b) => a.localeCompare(b));
-  /** Moves products into a group (null: out of their group), then reloads the sidebar. */
-  const moveToGroup = (ids: string[], group: string | null) =>
-    Promise.all(ids.map((id) => productMenuApi.setGroup(id, group))).then(() => reload(), failed("Could not change the group"));
+  // Sidebar groups (components/groupOps.ts): each change shows at once, is saved in one go, and offers Undo.
+  const groupState = (): GroupState => ({ products: products.map((p) => (p.group ? { id: p.id, group: p.group } : { id: p.id })), order: groupOrder });
+  const allGroups = sidebarGroups(groupState()).map((g) => g.name);
+  async function applyGroups(plan: GroupPlan, text?: string, undoTo = groupState()) {
+    const after = applyPlan(groupState(), plan);
+    const next = new Map(after.products.map((p) => [p.id, p.group]));
+    setProducts((ps) => ps.map((p) => (next.has(p.id) && next.get(p.id) !== p.group ? { ...p, group: next.get(p.id) } : p)));
+    setGroupOrder(plan.order);
+    try {
+      setGroupOrder(await productMenuApi.applyGroups(plan.changes, plan.order));
+      if (text) setNotice({ text, undo: () => { applyGroups(undoPlan(undoTo, after)); } });
+    } catch (e) { setNotice({ text: `Could not change the groups: ${errorText(e)}`, error: true }); }
+    reload();
+  }
+  const productNames = (ids: string[]) => (ids.length === 1 ? shortName(products.find((p) => p.id === ids[0])?.name ?? "") : `${ids.length} products`);
+  /** Moves products into a group (null: out of their group). */
+  const moveToGroup = (ids: string[], group: string | null) => {
+    setMulti(new Set());
+    applyGroups(moveTo(groupState(), ids, group), group ? `Moved ${productNames(ids)} to ${group}.` : `Took ${productNames(ids)} out of ${ids.length === 1 ? "its group" : "their groups"}.`);
+  };
+  /** Makes a group at the end with these products, and puts its name in edit mode. */
+  function newGroupWith(ids: string[]) {
+    const before = groupState();
+    const plan = newGroup(before, ids);
+    setMulti(new Set());
+    applyGroups(plan);
+    setRenaming({ name: plan.name, before });
+  }
+  function renameEnd(from: string, to?: string) {
+    const before = renaming?.name === from ? renaming.before : undefined;
+    setRenaming(undefined);
+    if (to && to !== from) {
+      const plan = rename(groupState(), from, to);
+      applyGroups(plan, plan.merged ? `Merged ${from} into ${to}.` : before ? `Made ${to}.` : `Renamed ${from} to ${to}.`, before);
+    } else if (before) setNotice({ text: `Made ${from}.`, undo: () => { applyGroups(undoPlan(before, groupState())); } });
+  }
+  function dropOnGroup(ids: string[], target: DropTarget) {
+    if (target === "new") newGroupWith(ids);
+    else moveToGroup(ids, target === "none" ? null : target.group);
+  }
+  function groupMenu(event: React.MouseEvent, g: GroupInfo) {
+    setContextMenu({ x: event.clientX, y: event.clientY, groupName: g.name, items: groupMenuItems({ count: g.ids.length, collapsed: g.collapsed, index: g.index, total: g.total }, (action) => {
+      switch (action) {
+        case "rename": setRenaming({ name: g.name }); break;
+        case "toggle": g.toggle(); break;
+        case "refresh": reload(); g.ids.forEach((id) => checkProduct(id, true)); window.dispatchEvent(new Event("rd-refresh")); break;
+        case "update": updateAll(g.ids); break;
+        case "up": case "down": applyGroups(moveGroup(groupState(), g.name, action === "up" ? -1 : 1), `Moved ${g.name} ${action}.`); break;
+        case "ungroup":
+          applyGroups(ungroup(groupState(), g.name), g.ids.length ? `Ungrouped ${g.name}: ${g.ids.length === 1 ? "its product is" : `its ${g.ids.length} products are`} now without a group.` : `Removed ${g.name}.`);
+          break;
+      }
+    }) });
+  }
   const menuState = (p: Product): ProductMenuState => ({
     workingCopyExists: workingCopyExists[p.id], localChanges: localChanges[p.id], unread: unread[p.id] ?? 0,
     behind: !!server[p.id]?.behind, releaseActive: releaseActive(p.id), platform: info?.platform, groups: allGroups,
@@ -350,7 +404,7 @@ export default function App() {
       case "download": downloadVersion(p, action.version, setNotice); break;
       case "chooseVersion": setChooseVersionFor(p); break;
       case "group": moveToGroup([p.id], action.group); break;
-      case "newGroup": setNewGroupFor([p.id]); break;
+      case "newGroup": newGroupWith([p.id]); break;
     }
   }
   function overviewAction(p: Product, action: OverviewAction) {
@@ -392,7 +446,7 @@ export default function App() {
         if (action === "refreshAll") { reload(); ids.forEach((id) => checkProduct(id, true)); }
         else if (action === "updateAll") updateAll(ids);
         else setMulti(new Set());
-      }, allGroups, (group) => (group === undefined ? setNewGroupFor(ids) : moveToGroup(ids, group))) });
+      }, allGroups, (group) => (group === undefined ? newGroupWith(ids) : moveToGroup(ids, group))) });
       return;
     }
     openProductMenu(p, event.clientX, event.clientY);
@@ -468,6 +522,8 @@ export default function App() {
       {!sidebarHidden && <Sidebar products={products} selection={selection} onSelect={(s) => { if (s.kind === "newRelease") newRelease(); else setSelection(s); setTab("overview"); setHistoryFocus(undefined); }} svn={svn} info={info} onAddProduct={() => setAddProduct({})}
         releases={releases} onProductMenu={productMenu} menuTarget={contextMenu?.productId} multi={multi} onMultiChange={setMulti}
         releaseTarget={releaseTarget} onSidebarMenu={sidebarMenu}
+        groupOrder={groupOrder} onGroupMenu={groupMenu} menuGroup={contextMenu?.groupName} onDrop={dropOnGroup}
+        renaming={renaming?.name} onRenameStart={(name) => setRenaming({ name })} onRenameEnd={renameEnd}
         marks={(id) => {
           // A release under way names itself on the row; its staged files aren't shown as local changes.
           const active = releases.find((r) => r.productId === id && !TERMINAL.includes(r.state));
@@ -556,21 +612,6 @@ export default function App() {
       {chooseVersionFor && (
         <ChooseVersionSheet product={chooseVersionFor} onClose={() => setChooseVersionFor(undefined)}
           onPick={(version) => { const p = chooseVersionFor; setChooseVersionFor(undefined); downloadVersion(p, version, setNotice); }} />
-      )}
-      {newGroupFor && (
-        <div className="scrim" onClick={() => setNewGroupFor(undefined)}>
-          <form className="card sheet" onClick={(e) => e.stopPropagation()} onSubmit={(e) => {
-            e.preventDefault();
-            if (!newGroupName.trim()) return;
-            moveToGroup(newGroupFor, newGroupName.trim()); setNewGroupFor(undefined); setNewGroupName("");
-          }}>
-            <h3>New group{newGroupFor.length > 1 ? ` for ${newGroupFor.length} products` : ""}</h3>
-            <p className="muted">Groups organize the sidebar, for example by client or by team. They're stored in ReleaseDock only; WordPress.org doesn't see them.</p>
-            <input className="field" autoFocus maxLength={40} placeholder="Group name" value={newGroupName} onChange={(e) => setNewGroupName(e.target.value)} />
-            <div className="actions"><button type="button" className="btn" onClick={() => setNewGroupFor(undefined)}>Cancel</button>
-              <button type="submit" className="btn blue" disabled={!newGroupName.trim()}>Create Group</button></div>
-          </form>
-        </div>
       )}
       {compareFor && (
         <CompareSheet product={compareFor} onClose={() => setCompareFor(undefined)} onChecked={(c) => setChecked(compareFor.id, c)}
