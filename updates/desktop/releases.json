@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.8.6",
+    "channel": "",
+    "notes": "See the ReleaseDock changelog for details.",
+    "date": "Tue, 15 Dec 2026 06:39:16 GMT",
+    "html": "<p>Put your products in your own order by dragging them.</p><h3>Added</h3><ul><li>Drag a product up or down the sidebar: a blue line shows where it lands, and the order stays (design-preview/sidebar-reorder.html). Dropped between the rows of another group, it moves to that group at that spot. \u2318-click several to move them together; they keep their own order. New products go to the end.</li><li>Sort Products by Name in the sidebar menu goes back to A\u2013Z. Moves and sorting offer Undo.</li></ul><h3>Fixed</h3><ul><li>A drag that started on a product's icon didn't move: the window took it as an image drag.</li><li>A group you make or rename opens, even if an earlier group with that name was left closed.</li></ul>"
+  },
+  {
     "version": "0.8.5",
     "channel": "",
     "notes": "See the ReleaseDock changelog for details.",

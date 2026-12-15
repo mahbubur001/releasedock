@@ -1,23 +1,23 @@
 {
-  "version": "0.8.5",
-  "notes": "Arrange the sidebar: drag products between groups, rename and reorder groups, and filter the product list.\n\n### Added\n- Sidebar groups you can arrange (design-preview/sidebar-groups.html):\n  - Drag a product, or several picked with \u2318-click, onto a group, back to the products without a group, or onto \"Drop here for a new group\". Holding a drag over a closed group opens it; Escape cancels.\n  - Right-click a group heading: Rename Group\u2026, Collapse or Expand, Refresh and Update its products, Move Group Up or Down, Ungroup (Remove Group when it's empty).\n  - Double-click a group name to rename it; a name another group has merges the two.\n  - New Group\u2026 in the sidebar menu makes an empty group that stays until you remove it; \u2318-click a few products for New Group with N Products\u2026.\n  - A closed group sums up its products' marks (\u25cf, \u2193, \u270e, and a release under way).\n  - Every move, rename, merge and Ungroup offers Undo.\n- Filter products (\u2318F) above the product list; matching groups open while it has text.",
-  "pub_date": "2026-12-15T06:00:26Z",
+  "version": "0.8.6",
+  "notes": "Put your products in your own order by dragging them.\n\n### Added\n- Drag a product up or down the sidebar: a blue line shows where it lands, and the order stays (design-preview/sidebar-reorder.html). Dropped between the rows of another group, it moves to that group at that spot. \u2318-click several to move them together; they keep their own order. New products go to the end.\n- Sort Products by Name in the sidebar menu goes back to A\u2013Z. Moves and sorting offer Undo.\n\n### Fixed\n- A drag that started on a product's icon didn't move: the window took it as an image drag.\n- A group you make or rename opens, even if an earlier group with that name was left closed.",
+  "pub_date": "2026-12-15T06:39:16Z",
   "platforms": {
     "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbjJMdnppNnM2MlNZNGVYQXBrOXpkR2J6enhWM0pQVTk2dkdyL3dIUFZKRUVTUERqSWV0OU4xSU1oZ0hnTGkxZlRlSFpDUlJiTi9jcFRGelFvUUtnR2drPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzE0MzkyCWZpbGU6UmVsZWFzZURvY2suYXBwLnRhci5negl2ZXJzaW9uOjAuOC41ClhjWUdrUyszWUU2UmJkSzhsS2U4NjliOXhxalZ1NEdEdXBDMFZtVmxLTGkyZ0VGSTczRzhHQ2tlbEgvTGlpdENpNXNqcFEwcXFFYW5qMzYrVUg1dkJ3PT0K",
-      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.8.5/ReleaseDock-0.8.5-macos-universal.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbjg4Z0d5Tll3QmlSTHVLUDFZNzlOOEhRNmFkSi9qVndlOVpwV3lWdWFSd2Nma0hSRE9TR0ltZkJNQmk5djVxNHQ3TmpQcGpwUkI1L0FncEpzSmoxb2d3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzE2NzI2CWZpbGU6UmVsZWFzZURvY2suYXBwLnRhci5negl2ZXJzaW9uOjAuOC42Ckx4NWNML2V4Q0gwNStoc3FtK2YwZUhtODhWVlA5NU9GSXJ6TnpxckNYdzVtS1k0aFRLVXIzeldYSzdEY3pxZHBSMzZCQTl4SGdUZGtxQXpuclVPcUJRPT0K",
+      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.8.6/ReleaseDock-0.8.6-macos-universal.app.tar.gz"
     },
     "darwin-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbjJMdnppNnM2MlNZNGVYQXBrOXpkR2J6enhWM0pQVTk2dkdyL3dIUFZKRUVTUERqSWV0OU4xSU1oZ0hnTGkxZlRlSFpDUlJiTi9jcFRGelFvUUtnR2drPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzE0MzkyCWZpbGU6UmVsZWFzZURvY2suYXBwLnRhci5negl2ZXJzaW9uOjAuOC41ClhjWUdrUyszWUU2UmJkSzhsS2U4NjliOXhxalZ1NEdEdXBDMFZtVmxLTGkyZ0VGSTczRzhHQ2tlbEgvTGlpdENpNXNqcFEwcXFFYW5qMzYrVUg1dkJ3PT0K",
-      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.8.5/ReleaseDock-0.8.5-macos-universal.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbjg4Z0d5Tll3QmlSTHVLUDFZNzlOOEhRNmFkSi9qVndlOVpwV3lWdWFSd2Nma0hSRE9TR0ltZkJNQmk5djVxNHQ3TmpQcGpwUkI1L0FncEpzSmoxb2d3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzE2NzI2CWZpbGU6UmVsZWFzZURvY2suYXBwLnRhci5negl2ZXJzaW9uOjAuOC42Ckx4NWNML2V4Q0gwNStoc3FtK2YwZUhtODhWVlA5NU9GSXJ6TnpxckNYdzVtS1k0aFRLVXIzeldYSzdEY3pxZHBSMzZCQTl4SGdUZGtxQXpuclVPcUJRPT0K",
+      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.8.6/ReleaseDock-0.8.6-macos-universal.app.tar.gz"
     },
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbjl2RU5nUkdFM2tIY2dKQWdEVmdLbFBvSERUbEl5eHNmekliQlgyMEJEYmhTVVVRb3NOUjZNMnMzM3RDUmtnZ0Y2WUZaL3hUV1JOMGRNSjZqNlBrTEFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzEzODc1CWZpbGU6UmVsZWFzZURvY2tfMC44LjVfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuOC41CmVTeEFoZWt6M1lzejAvZmV6cXJMVzF1WDJNeW5YV2NmbGJISTVHeFprbmdrTTlTTDZlRU5veDlwSnp5eVIycVVlVDBLSHhrbGxZTGxTQjljVzRyaEJRPT0K",
-      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.8.5/ReleaseDock-0.8.5-windows-x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbnhWVGVZaWNIbTlkekM4WkdsQStzdEV5aGhYK1pLUzVzZktVaWlrT0hSYjNQdG5WeWdMS1JTYWtremZsUUVKcmVEOFczMHdIL09DRDZ4SllDRTkwaXdNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzE2NDk2CWZpbGU6UmVsZWFzZURvY2tfMC44LjZfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuOC42ClJpUFdFSnZKa2NwbzlyazBYTkZiZ3k0Q3JUZ3luVmc2RFJWZi9kUlB2L2VtdWxPcUs4Ym81SW9ieDh3b3F1NmRNUTgxa0p6RnAzbk9uRjgwRXhYUkR3PT0K",
+      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.8.6/ReleaseDock-0.8.6-windows-x64-setup.exe"
     },
     "linux-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbjVnVnVsS20zZG1HR0plOG96QmxxUHhUREJGemxiTzA0RzhJaG1TQWQ3RUdXaXJMVmpMcXltUkZOemF5UDUreThJd2FVNVNhKzRRc0N3WEVwZWVvRXdzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzEzODA2CWZpbGU6UmVsZWFzZURvY2tfMC44LjVfYW1kNjQuQXBwSW1hZ2UJdmVyc2lvbjowLjguNQpOek1LU0hCamZNRHhzSWdobjlvMlQ1VkZRRksyY3gveDNIUituSTVpZDlZWW1oQ1BRSFFab3NxUmxQa2VUNlEyam15eHlaSnlOL1ExUk4yMFVlV3ZBUT09Cg==",
-      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.8.5/ReleaseDock-0.8.5-linux-x86_64.AppImage"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbjZFcGljUE8zb3FOQ0VHZWlwRUU4OERybkFUU05GV2lXMFdDRmk3UXprSXAvVFc5akMvT2NsbVY5SXI2bEVhQkRYNmU1bWg4WE85UWR1aFM3cXJrcUFVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzE2Mzc5CWZpbGU6UmVsZWFzZURvY2tfMC44LjZfYW1kNjQuQXBwSW1hZ2UJdmVyc2lvbjowLjguNgp1UW1BSVluUUw1ajVPV1VoNUVvdjZ3Z0ZLcXFFei9MY2pwb1o0TTBOdjd1ZERhWHhrRXRyYzZmMG5uMklabXREaVhlR0xBcFRSNHBxWGVGMWJrMHpBdz09Cg==",
+      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.8.6/ReleaseDock-0.8.6-linux-x86_64.AppImage"
     }
   }
 }
