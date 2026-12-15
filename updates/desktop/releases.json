@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.8.3",
+    "channel": "",
+    "notes": "See the ReleaseDock changelog for details.",
+    "date": "Tue, 15 Dec 2026 04:53:08 GMT",
+    "html": "<p>A version released on another computer now shows here, and two fixes in the Files tab.</p><h3>Fixed</h3><ul><li>A version released on another computer (or with another SVN client) now shows as the live version in the sidebar and on the Overview. ReleaseDock reads it from WordPress.org with each check, like a release does, and the Overview's \"Released \u2026 \u00b7 r\u2026\" line comes from that version's tag. A saved version is never lowered.</li><li>Files: moving a file svn ignores (like <code>.DS_Store</code>) to the Trash now removes it from the list.</li><li>Files: the folder expand and collapse arrows are clearly visible.</li></ul>"
+  },
+  {
     "version": "0.8.2",
     "channel": "",
     "notes": "See the ReleaseDock changelog for details.",

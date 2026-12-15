@@ -1,23 +1,23 @@
 {
-  "version": "0.8.2",
-  "notes": "Commits made outside ReleaseDock are easier to follow: a count on the Activity tab, and looking at them marks them read.\n\n### Added\n- The Activity tab shows the count of commits made outside ReleaseDock that you haven't seen (**\u25cf1**), like the sidebar.\n\n### Changed\n- Looking at Activity marks its new commits as read: they keep their dot, a blue row and a **New** line while you're on the tab, and are marked read when you leave it. A banner says so; Mark All Read stays.\n- Clearer sidebar tooltips: \"1 commit made outside ReleaseDock. Open Activity to see it.\" and \"Your working copy is behind WordPress.org by 1 file. Update to get it.\"",
-  "pub_date": "2026-12-13T07:18:19Z",
+  "version": "0.8.3",
+  "notes": "A version released on another computer now shows here, and two fixes in the Files tab.\n\n### Fixed\n- A version released on another computer (or with another SVN client) now shows as the live version in the sidebar and on the Overview. ReleaseDock reads it from WordPress.org with each check, like a release does, and the Overview's \"Released \u2026 \u00b7 r\u2026\" line comes from that version's tag. A saved version is never lowered.\n- Files: moving a file svn ignores (like `.DS_Store`) to the Trash now removes it from the list.\n- Files: the folder expand and collapse arrows are clearly visible.",
+  "pub_date": "2026-12-15T04:53:08Z",
   "platforms": {
     "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbjJwckJkeWE2UzQvN1k1VVpWYVk2WUJyNHFVbWJmVjFTTVFqbTd4cTBnNExjTGlzUkorQjJYallkK0JsenFuOXdWMnpuQmlHYWpmbVVqcHdMd3FadXdjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTQ2Mjc1CWZpbGU6UmVsZWFzZURvY2suYXBwLnRhci5negl2ZXJzaW9uOjAuOC4yCktyNkI3ODlaWnFYajlNLzFDb2h0amZNbVNiNlQrUW4xUmhHUXJnTU1JemdQZ3BUaXd3WlR1TGdmVmRLUGg0WlRaUFVZVG1lNklDYkZpYVhuUVNoUUR3PT0K",
-      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.8.2/ReleaseDock-0.8.2-macos-universal.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbjJRYm9Tb25nMmEwbTJJbkJVenp4eWJ3MFM3dmVaQWNzcEFJWlpQK0MweGFtdm5WSjMzZmlQMjlZcmZYcXMwcVlXZWQzK2FGWDgyUVRKc2l0Ymc4VFFzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzEwMzY1CWZpbGU6UmVsZWFzZURvY2suYXBwLnRhci5negl2ZXJzaW9uOjAuOC4zCmRBZGl2ZzdmL0g0a2N3SGdXK295aURDc0xJN2g5MlhmOEZ1U0xSbitTWFhuTm9oVHFDSWx5RWFielBha1ZwQWJ6aUpjYTN6QjVLT3ZTcEdzczdjTkJnPT0K",
+      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.8.3/ReleaseDock-0.8.3-macos-universal.app.tar.gz"
     },
     "darwin-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbjJwckJkeWE2UzQvN1k1VVpWYVk2WUJyNHFVbWJmVjFTTVFqbTd4cTBnNExjTGlzUkorQjJYallkK0JsenFuOXdWMnpuQmlHYWpmbVVqcHdMd3FadXdjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTQ2Mjc1CWZpbGU6UmVsZWFzZURvY2suYXBwLnRhci5negl2ZXJzaW9uOjAuOC4yCktyNkI3ODlaWnFYajlNLzFDb2h0amZNbVNiNlQrUW4xUmhHUXJnTU1JemdQZ3BUaXd3WlR1TGdmVmRLUGg0WlRaUFVZVG1lNklDYkZpYVhuUVNoUUR3PT0K",
-      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.8.2/ReleaseDock-0.8.2-macos-universal.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbjJRYm9Tb25nMmEwbTJJbkJVenp4eWJ3MFM3dmVaQWNzcEFJWlpQK0MweGFtdm5WSjMzZmlQMjlZcmZYcXMwcVlXZWQzK2FGWDgyUVRKc2l0Ymc4VFFzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzEwMzY1CWZpbGU6UmVsZWFzZURvY2suYXBwLnRhci5negl2ZXJzaW9uOjAuOC4zCmRBZGl2ZzdmL0g0a2N3SGdXK295aURDc0xJN2g5MlhmOEZ1U0xSbitTWFhuTm9oVHFDSWx5RWFielBha1ZwQWJ6aUpjYTN6QjVLT3ZTcEdzczdjTkJnPT0K",
+      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.8.3/ReleaseDock-0.8.3-macos-universal.app.tar.gz"
     },
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbndWVHY5QUtKL0hWelNkLzNsQ2JKK2l5Nzl5RTE4YXlXS21Jelk4SmY5cXVLaEluRkVTc0tCMUI5aE9oRUlySEo4QklqYy9KMUxvWE5uSWM0SzlBQ1EwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTQ2MjI2CWZpbGU6UmVsZWFzZURvY2tfMC44LjJfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuOC4yCnBGWnV0M2IycWtIREc4TzZvbEpjUE01a0NyK20yY1dJd2dOUTdzQ1REQ1JDS25nemxabEYvcXNWUWo0YjJxU0dPMmk3WHE4NWdvZDFQOVQrRGxKQUJRPT0K",
-      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.8.2/ReleaseDock-0.8.2-windows-x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbjBkUTVGSzg3eXpTbVNWWFFOTTdaOUltUWJNNEFJU0Izd2pFZjlwSW03eU1Xa1A3c3I0NnFGR2tHWVZFYnV5Q2ZvMjhmYzJxYTEzOGlKWHN4YkpaMGdZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzEwMzU2CWZpbGU6UmVsZWFzZURvY2tfMC44LjNfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuOC4zCis3Z1ByOUJBYXVqd0xzdzZlbnpGd1pOdkdaVStkRzRoRjJOU2lvNUw5MzMrcVBMaXE1bHNTVGtzZDBicGlYTTZTNjYwNGRtWGpybERlNG1TbUFJK0FnPT0K",
+      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.8.3/ReleaseDock-0.8.3-windows-x64-setup.exe"
     },
     "linux-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbnpVOEZzQ0FUb1dKd1RiUWkyWGM5SHVjRDdMSEw5S0xzWjBTYVk4Vko1YnZSU0N4MVdBbHdZaVl3R2ppdEdKanhxeXQ2eGFSQVZBN1RJbnk0MEpnamdFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MTQ2MTUzCWZpbGU6UmVsZWFzZURvY2tfMC44LjJfYW1kNjQuQXBwSW1hZ2UJdmVyc2lvbjowLjguMgpmbDdOQ0k4aDd0ZjFmOE54TnA0Q2hLVU1lTm1TVDdFZFV3dXNzdEtZK1BYZjVFR25XL2VmbXkwZE1KZk5OTVZMa0tZSFNtQkhoaUxqRzZkSS95MmRBZz09Cg==",
-      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.8.2/ReleaseDock-0.8.2-linux-x86_64.AppImage"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbi9YbGphY2EwbDBKdURBMkxqOVk3VDV3LzBPOVhHcElsby9KVENIMXBhVjVDQlc5am1rZjJCYU10b0U0YnczbGd1NVRScmg4TmdJWklKcE1zRnhWdFFVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzEwMzEyCWZpbGU6UmVsZWFzZURvY2tfMC44LjNfYW1kNjQuQXBwSW1hZ2UJdmVyc2lvbjowLjguMwp2SFZLZzdRWURhcm4xT0p0V0JkcXpLaVZ0SzgxNVR3MWF5VkRuaTRqWEYrNHJvaER1ZkFxM1NzNFdpRnBKRmQyRkoyWmkvS1dpUXJNVlFXOW81V0xDdz09Cg==",
+      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.8.3/ReleaseDock-0.8.3-linux-x86_64.AppImage"
     }
   }
 }
