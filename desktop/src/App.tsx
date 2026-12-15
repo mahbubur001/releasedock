@@ -5,7 +5,8 @@ import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { ReleaseKind } from "./api";
 import { api, AppInfo, settingsApi, bumpApi, directoryPage, errorText, Product, productMenuApi, productsApi, productTabs, ReleaseRow, restoreApi, ServerComparison, SvnStatus, UiTestRelease } from "./api";
-import { Sidebar, shortName } from "./components/Sidebar";
+import { Sidebar, SidebarGroups, shortName } from "./components/Sidebar";
+import { sidebarMenuItems } from "./components/sidebarMenu";
 import { Toolbar } from "./components/Toolbar";
 import { MoreIcon, RefreshIcon, TerminalIcon, UpdateIcon } from "./components/Icons";
 import { bulkMenuItems, ProductAction, ProductMenuState, productMenuItems, rememberVersions } from "./components/productMenu";
@@ -69,10 +70,18 @@ export default function App() {
   const [historyFocus, setHistoryFocus] = useState<string>();
   /** Swift `pendingSource`: a package handed to New Release from Overview (or a drop). */
   const [pendingSource, setPendingSource] = useState<string>();
-  const startRelease = useCallback((path?: string, productId?: string) => {
-    if (path) setPendingSource(path);
-    setSelection({ kind: "newRelease", productId });
+  /** Bumped by every New Release button, shortcut and menu item: a finished release on screen is cleared (Swift's buttons call `wizard.reset()`). */
+  const [freshRelease, setFreshRelease] = useState(0);
+  const newRelease = useCallback((productId?: string, releaseKind?: ReleaseKind) => {
+    setSelection({ kind: "newRelease", productId, releaseKind });
+    setFreshRelease((n) => n + 1);
   }, []);
+  const startRelease = useCallback((path?: string, productId?: string) => {
+    // A package clears a finished release itself (NewRelease's pendingSource); a button starts a new one.
+    if (!path) return newRelease(productId);
+    setPendingSource(path);
+    setSelection({ kind: "newRelease", productId });
+  }, [newRelease]);
   const [deleteError, setDeleteError] = useState<string>();
   const [deleting, setDeleting] = useState(false);
   const [trashWorkingCopy, setTrashWorkingCopy] = useState(false);
@@ -249,10 +258,10 @@ export default function App() {
         if (s.kind === "product") { e.preventDefault(); setSheet((old) => old ?? { kind: "edit", productId: s.id }); }
         return;
       }
-      if (key === "n") { e.preventDefault(); setSelection((s) => ({ kind: "newRelease", productId: s.kind === "product" ? s.id : undefined })); }
+      if (key === "n") { e.preventDefault(); setSelection((s) => ({ kind: "newRelease", productId: s.kind === "product" ? s.id : undefined })); setFreshRelease((n) => n + 1); }
       else if (key === "1") { e.preventDefault(); setSelection({ kind: "overview" }); }
       else if (key === "2") { e.preventDefault(); setSelection((s) => s.kind === "product" ? s : firstProduct.current ? { kind: "product", id: firstProduct.current } : s); }
-      else if (key === "3") { e.preventDefault(); setSelection({ kind: "newRelease" }); }
+      else if (key === "3") { e.preventDefault(); setSelection({ kind: "newRelease" }); setFreshRelease((n) => n + 1); }
       else if (key === "4") { e.preventDefault(); setSelection({ kind: "history" }); }
     };
     window.addEventListener("keydown", onKey);
@@ -292,6 +301,22 @@ export default function App() {
   }, [testHooks, products]);
 
   // The product menu (components/productMenu.ts) and what each item does.
+  /** The product New Release is showing (the sidebar marks its row). */
+  const [releaseTarget, setReleaseTarget] = useState<string>();
+  function sidebarMenu(event: React.MouseEvent, groups: SidebarGroups) {
+    event.preventDefault();
+    const state = { platform: info?.platform, groups: groups.count, collapsed: groups.collapsed, products: products.length, sidebarShortcut: IS_MAC_APP ? "⌃⌘S" : "Ctrl+Alt+S" };
+    setContextMenu({ x: event.clientX, y: event.clientY, items: sidebarMenuItems(state, (action) => {
+      switch (action) {
+        case "addProduct": setAddProduct((a) => a ?? {}); break;
+        case "newRelease": newRelease(product?.id); break;
+        case "expandGroups": groups.setAll(true); break;
+        case "collapseGroups": groups.setAll(false); break;
+        case "refreshAll": reload(); products.forEach((p) => checkProduct(p.id, true)); window.dispatchEvent(new Event("rd-refresh")); break;
+        case "hideSidebar": toggleSidebar(); break;
+      }
+    }) });
+  }
   const releaseActive = (id: string) => releases.some((r) => r.productId === id && !TERMINAL.includes(r.state));
   const allGroups = [...new Set(products.map((p) => p.group).filter((g): g is string => !!g))].sort((a, b) => a.localeCompare(b));
   /** Moves products into a group (null: out of their group), then reloads the sidebar. */
@@ -305,8 +330,8 @@ export default function App() {
   function runAction(p: Product, action: ProductAction) {
     switch (action.kind) {
       case "refresh": reload(); checkProduct(p.id, true); window.dispatchEvent(new Event("rd-refresh")); break;
-      case "newRelease": setSelection({ kind: "newRelease", productId: p.id }); break;
-      case "readmeUpdate": setSelection({ kind: "newRelease", productId: p.id, releaseKind: "readmeUpdate" }); break;
+      case "newRelease": newRelease(p.id); break;
+      case "readmeUpdate": newRelease(p.id, "readmeUpdate"); break;
       case "restore": setRestoreFor(p); break;
       case "compare": setCompareFor(p); checkLocal(p.id); break;
       // The Files tab runs working-copy actions, with the same confirmations as its buttons.
@@ -331,8 +356,8 @@ export default function App() {
   function overviewAction(p: Product, action: OverviewAction) {
     switch (action) {
       case "update": case "checkOut": runAction(p, { kind: "workingCopy", action: "update" }); break;
-      case "newRelease": setSelection({ kind: "newRelease", productId: p.id }); break;
-      case "readmeUpdate": setSelection({ kind: "newRelease", productId: p.id, releaseKind: "readmeUpdate" }); break;
+      case "newRelease": newRelease(p.id); break;
+      case "readmeUpdate": newRelease(p.id, "readmeUpdate"); break;
       case "files": case "activity": case "releases": setTab(action); break;
       case "edit": setSheet({ kind: "edit", productId: p.id }); break;
       case "remove": setTrashWorkingCopy(false); setConfirmDelete(p); break;
@@ -418,7 +443,7 @@ export default function App() {
     const go = (id: string, text: string, run: () => void, shortcut?: string): PaletteItem => ({ id, text, group: "Go to", shortcut, run });
     const items: PaletteItem[] = [
       go("overview", "Overview", () => setSelection({ kind: "overview" }), `${mod}1`),
-      go("new", "New Release", () => setSelection((s) => ({ kind: "newRelease", productId: s.kind === "product" ? s.id : undefined })), `${mod}N`),
+      go("new", "New Release", () => newRelease(product?.id), `${mod}N`),
       go("history", "History", () => setSelection({ kind: "history" }), `${mod}4`),
       ...products.map((p) => go(`p:${p.id}`, p.name, () => { setSelection({ kind: "product", id: p.id }); setTab("overview"); })),
       { id: "add", text: "Add Product", group: "App", shortcut: IS_MAC_APP ? "⇧⌘N" : "Ctrl+Shift+N", run: () => setAddProduct((a) => a ?? {}) },
@@ -440,8 +465,9 @@ export default function App() {
 
   return (
     <div className={`window platform-${info?.platform ?? "unknown"}${sidebarHidden ? " no-sidebar" : ""}`}>
-      {!sidebarHidden && <Sidebar products={products} selection={selection} onSelect={(s) => { setSelection(s); setTab("overview"); setHistoryFocus(undefined); }} svn={svn} info={info} onAddProduct={() => setAddProduct({})}
+      {!sidebarHidden && <Sidebar products={products} selection={selection} onSelect={(s) => { if (s.kind === "newRelease") newRelease(); else setSelection(s); setTab("overview"); setHistoryFocus(undefined); }} svn={svn} info={info} onAddProduct={() => setAddProduct({})}
         releases={releases} onProductMenu={productMenu} menuTarget={contextMenu?.productId} multi={multi} onMultiChange={setMulti}
+        releaseTarget={releaseTarget} onSidebarMenu={sidebarMenu}
         marks={(id) => {
           // A release under way names itself on the row; its staged files aren't shown as local changes.
           const active = releases.find((r) => r.productId === id && !TERMINAL.includes(r.state));
@@ -462,7 +488,7 @@ export default function App() {
               openProductMenu(product, r.left, r.bottom + 4);
             }}><MoreIcon /></button>}
           </div>
-          <button className="btn blue" title="New Release (⌘N)" disabled={products.length === 0} onClick={() => setSelection({ kind: "newRelease", productId: product?.id })}>New Release…</button>
+          <button className="btn blue" title="New Release (⌘N)" disabled={products.length === 0} onClick={() => newRelease(product?.id)}>New Release…</button>
         </Toolbar>
         <div className="content">
           {error && <div className="pad"><div className="card"><b>Couldn't read ReleaseDock's data.</b><p className="muted selectable">{error}</p>
@@ -478,9 +504,9 @@ export default function App() {
             </div></div>
           )}
           {!error && products.length > 0 && (
-            <NewRelease visible={selection.kind === "newRelease"} releaseRows={releases} onTitle={setReleaseTitle}
+            <NewRelease visible={selection.kind === "newRelease"} releaseRows={releases} onTitle={setReleaseTitle} onProduct={setReleaseTarget}
               products={products} requestedProductId={selection.kind === "newRelease" ? selection.productId : undefined}
-              requestedKind={selection.kind === "newRelease" ? selection.releaseKind : undefined}
+              requestedKind={selection.kind === "newRelease" ? selection.releaseKind : undefined} freshToken={freshRelease}
               resumeId={resumeId} onResumeTaken={() => setResumeId(undefined)}
               pendingSource={pendingSource} onPendingTaken={() => setPendingSource(undefined)}
               svnInstalled={!!svn?.version} onChanged={reload} onViewHistory={() => setSelection({ kind: "history" })}
@@ -492,7 +518,7 @@ export default function App() {
             checking={(checking[product.id] ?? 0) > 0}
             onCheckServer={() => { checkServer(product.id, true); checkLocal(product.id); }}
             onAction={(action) => overviewAction(product, action)} onOpenRelease={openRelease} onBump={(folder) => setBump({ product, folder })} />}
-          {!error && product && tab === "activity" && <ActivityTabV3 key={product.id} product={product} server={server[product.id]} onRead={() => checkActivity(product.id)} onNewRelease={() => setSelection({ kind: "newRelease", productId: product.id })} />}
+          {!error && product && tab === "activity" && <ActivityTabV3 key={product.id} product={product} server={server[product.id]} onRead={() => checkActivity(product.id)} onNewRelease={() => newRelease(product.id)} />}
           {!error && product && tab === "releases" && <ReleasesTabV3 key={product.id} product={product} releases={releases.filter((r) => r.productId === product.id)} onRestore={() => setRestoreFor(product)}
             onReadmeUpdate={() => overviewAction(product, "readmeUpdate")} onOpenRelease={openRelease} notify={setNotice} />}
           {!error && product && tab === "files" && <FilesTabV3 key={product.id} product={product} onChanged={() => { reload(); checkLocal(product.id); checkServer(product.id); }} onEdit={() => setSheet({ kind: "edit", productId: product.id })}

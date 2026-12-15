@@ -29,6 +29,15 @@ window.addEventListener("keydown", (e) => {
   }
 });
 
+// The web view's own right-click menu offers Reload, which would reload the window in the middle of a release.
+// Text fields and selected text keep it for Cut, Copy and Paste; development builds keep it for Inspect Element.
+window.addEventListener("contextmenu", (e) => {
+  if (import.meta.env.DEV) return;
+  const target = e.target as HTMLElement | null;
+  if (target?.closest("input, textarea, [contenteditable]") || window.getSelection()?.toString()) return;
+  e.preventDefault();
+});
+
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <ErrorBoundary>

@@ -4,6 +4,19 @@ All notable changes to ReleaseDock are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+## [0.8.4] - 2026-12-15
+
+New Release always starts fresh after a release, the sidebar shows which product a release is for, and a sidebar menu.
+
+### Added
+- While New Release is open, the product it is for has a grey row with ✈︎ in the sidebar.
+- Right-click the sidebar outside a product: Add Product…, New Release…, Expand All Groups, Collapse All Groups, Refresh All and Hide Sidebar.
+
+### Fixed
+- New Release in the sidebar, the toolbar, ⌘N, the product menu and the product screens opened the finished release again instead of a new one. A finished release is now cleared, as in the Swift app; a release under way is never touched.
+- After a release, the header said the old version was still live while the outcome below said the new one was live. Check Now and the WordPress.org check now update both.
+- Right-clicking in the window no longer offers Reload, which reloaded the window even during a release. Text fields and selected text keep Cut, Copy and Paste.
+
 ## [0.8.3] - 2026-12-15
 
 A version released on another computer now shows here, and two fixes in the Files tab.

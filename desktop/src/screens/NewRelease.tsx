@@ -49,6 +49,10 @@ interface Props {
   requestedProductId?: string;
   /** "readmeUpdate" opens New Release with Readme & Assets Update chosen (product screen's Update Readme…). */
   requestedKind?: ReleaseKind;
+  /** The product on screen: the release's, or the one chosen for the next release. */
+  onProduct?: (productId: string | undefined) => void;
+  /** Changes each time New Release is opened for a new release: a finished release is cleared first. */
+  freshToken?: number;
   /** A release to continue, from Overview or History (Swift `resume`). */
   resumeId?: string;
   onResumeTaken?: () => void;
@@ -70,7 +74,7 @@ interface Props {
 
 /** Package → Checks → Review → Publish, on the Rust release pipeline. */
 export function NewRelease(props: Props) {
-  const { products, releaseRows, visible, requestedProductId, requestedKind, resumeId, onResumeTaken, pendingSource, onPendingTaken, svnInstalled, onChanged, autoRun, restore, onRestoreTaken, onBump } = props;
+  const { products, releaseRows, visible, requestedProductId, requestedKind, freshToken, resumeId, onResumeTaken, pendingSource, onPendingTaken, svnInstalled, onChanged, autoRun, restore, onRestoreTaken, onBump } = props;
   const [busyAlert, setBusyAlert] = useState(false);
   const [productId, setProductId] = useState(requestedProductId ?? products[0]?.id);
   const product = products.find((p) => p.id === productId);
@@ -102,6 +106,21 @@ export function NewRelease(props: Props) {
   // Swift: the requested product applies only while no release is under way.
   useEffect(() => { if (requestedProductId && !record && stage === "package") setProductId(requestedProductId); }, [requestedProductId]);
   useEffect(() => { if (requestedKind && !record && stage === "package") setKind(requestedKind); }, [requestedKind, requestedProductId]);
+  // Opened again for a new release (sidebar, toolbar, ⌘N, a product's New Release): a finished release is cleared,
+  // as Swift's buttons call `wizard.reset()`; one under way stays, and so does the package screen's choice.
+  useEffect(() => {
+    if (!freshToken) return;
+    const finished = !!record && TERMINAL.includes(record.state);
+    if (finished) reset();
+    else if (record || stage !== "package") return;
+    if (requestedProductId) setProductId(requestedProductId);
+    if (requestedKind) setKind(requestedKind);
+  }, [freshToken]);
+  // The directory monitor found a release live (App reloads the rows): the finished release on screen follows.
+  useEffect(() => {
+    if (stage !== "done" || record?.state !== "completed") return;
+    releases.get(record.id).then((r) => { if (r && r.directoryStatus?.state !== record.directoryStatus?.state) setRecord(r); }, () => {});
+  }, [releaseRows]);
   // A product's remembered template (Swift `reset`/product change).
   useEffect(() => { if (!record) setTemplate(product?.commitMessageTemplate ?? ""); }, [productId]);
   useEffect(() => {
@@ -317,7 +336,7 @@ export function NewRelease(props: Props) {
 
   function reset() {
     setStage("package"); setRecord(undefined); setSource(undefined); setModeOverride(undefined); setError(undefined); setLog([]);
-    setTemplate(product?.commitMessageTemplate ?? "");
+    setKind("version"); setTemplate(product?.commitMessageTemplate ?? "");
   }
 
   const exampleSummary = useMemo(() => {
@@ -357,6 +376,7 @@ export function NewRelease(props: Props) {
     ? `${ticketPhase === "live" || ticketPhase === "released" ? "Released" : ticketPhase === "not" ? "Release stopped:" : ticketPhase === "review" ? "Review" : ticketPhase === "recovery" ? "Needs recovery:" : "Releasing"} ${shortName(ticketName)}${shownVersion ? ` ${shownVersion}` : ""}`
     : undefined;
   useEffect(() => { props.onTitle?.(visible ? releaseTitle : undefined); }, [releaseTitle, visible]);
+  useEffect(() => { props.onProduct?.(record?.productID ?? productId); }, [record?.productID, productId]);
   const changeCount = record?.preview?.changes.length;
   const ticketMeta = <>
     <span>{(record?.productType ?? product?.type) === "theme" ? "Theme" : "Plugin"}</span>
@@ -477,7 +497,7 @@ export function NewRelease(props: Props) {
         <Stopped record={record} canGoBack={canGoBack} onBack={backToPackage} onCheckAgain={checkAgain} onRevert={revertAndCheckAgain} onStartOver={reset} />
       )}
       {stage === "done" && record && !["recoveryRequired", "failed", "cancelled"].includes(record.state) && (
-        <Outcome record={record} onAnother={reset} onViewHistory={props.onViewHistory} />
+        <Outcome record={record} onRecord={setRecord} onAnother={reset} onViewHistory={props.onViewHistory} />
       )}
 
       {busyAlert && (
@@ -1209,13 +1229,13 @@ function Recovery({ record, onInspect }: { record: ReleaseRecord; onInspect: () 
   );
 }
 
-function Outcome({ record, onAnother, onViewHistory }: { record: ReleaseRecord; onAnother: () => void; onViewHistory?: () => void }) {
+function Outcome({ record, onRecord, onAnother, onViewHistory }: { record: ReleaseRecord; onRecord: (r: ReleaseRecord) => void; onAnother: () => void; onViewHistory?: () => void }) {
   const [details, setDetails] = useState<ReviewDetails>();
   useEffect(() => { releases.review(record.id).then(setDetails, () => {}); }, [record.id]);
   const published = record.state === "completed" && record.mode !== "dryRun";
   return (
     <>
-      {published && <ReleaseOutcome record={record} details={details} />}
+      {published && <ReleaseOutcome record={record} details={details} onRecord={onRecord} />}
       {!published && record.errors.length > 0 && <ul className="selectable">{record.errors.map((e, i) => <li key={i}>{e}</li>)}</ul>}
       <ActionBar note="Release recorded in History." symbol="✓">
         {published && onViewHistory && <button className="btn" onClick={onViewHistory}>View in History</button>}
@@ -1233,7 +1253,8 @@ function StepDot({ state }: { state: Dot }) {
 const shortDate = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 /** Swift `ReleaseOutcomeSection`: commit, verification, the directory, GitHub, guidance. */
-export function ReleaseOutcome({ record: initial, details }: { record: ReleaseRecord; details?: ReviewDetails }) {
+/** `onRecord`: Check Now and GitHub update the release, so New Release's header follows (it says what is live). */
+export function ReleaseOutcome({ record: initial, details, onRecord }: { record: ReleaseRecord; details?: ReviewDetails; onRecord?: (r: ReleaseRecord) => void }) {
   const [record, setRecord] = useState(initial);
   const [checking, setChecking] = useState(false);
   const [working, setWorking] = useState(false);
@@ -1252,11 +1273,11 @@ export function ReleaseOutcome({ record: initial, details }: { record: ReleaseRe
   }
   async function check() {
     setChecking(true); setError(undefined);
-    try { setRecord(await releases.refreshDirectory(record.id)); } catch (e) { setError(errorText(e)); } finally { setChecking(false); }
+    try { const r = await releases.refreshDirectory(record.id); setRecord(r); onRecord?.(r); } catch (e) { setError(errorText(e)); } finally { setChecking(false); }
   }
   async function github() {
     setWorking(true); setError(undefined);
-    try { setRecord(await releases.publishGitHub(record.id)); } catch (e) { setError(`Could not create the GitHub release: ${errorText(e)}`); } finally { setWorking(false); }
+    try { const r = await releases.publishGitHub(record.id); setRecord(r); onRecord?.(r); } catch (e) { setError(`Could not create the GitHub release: ${errorText(e)}`); } finally { setWorking(false); }
   }
   return (
     <>

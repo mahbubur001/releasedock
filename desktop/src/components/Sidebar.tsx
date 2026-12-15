@@ -23,9 +23,16 @@ interface Props {
   onMultiChange: (ids: Set<string>) => void;
   /** Status at a glance (research P1 #1): local changes, unread commits, server ahead, server unreachable. */
   marks?: (productId: string) => RowMarks;
+  /** The product New Release is showing: a grey row with ✈︎ while New Release is selected (design-preview/sidebar-release-target.html). */
+  releaseTarget?: string;
+  /** Right-click outside a product row: the sidebar menu (components/sidebarMenu.ts). */
+  onSidebarMenu: (event: React.MouseEvent, groups: SidebarGroups) => void;
 }
 
-export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct, releases, onProductMenu, menuTarget, multi, onMultiChange, marks }: Props) {
+/** The sidebar's groups, for Expand All Groups and Collapse All Groups. */
+export interface SidebarGroups { count: number; collapsed: number; setAll: (open: boolean) => void }
+
+export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct, releases, onProductMenu, menuTarget, multi, onMultiChange, marks, releaseTarget, onSidebarMenu }: Props) {
   // Swift `Sidebar.badge`: New Release counts releases awaiting approval, History counts recoveries.
   const badges: Partial<Record<Selection["kind"], number>> = {
     newRelease: releases.filter((r) => r.state === "previewed" || r.state === "approved").length,
@@ -46,12 +53,19 @@ export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct
   const [collapsed, setCollapsed] = useState<Set<string>>(() => {
     try { return new Set(JSON.parse(localStorage.getItem("rd.sidebar.collapsedGroups") ?? "[]")); } catch { return new Set(); }
   });
+  const saveCollapsed = (next: Set<string>) => { localStorage.setItem("rd.sidebar.collapsedGroups", JSON.stringify([...next])); return next; };
   const toggleGroup = (name: string) => setCollapsed((c) => {
     const next = new Set(c);
     if (next.has(name)) next.delete(name); else next.add(name);
-    localStorage.setItem("rd.sidebar.collapsedGroups", JSON.stringify([...next]));
-    return next;
+    return saveCollapsed(next);
   });
+  // A product row's own menu calls preventDefault, so this only answers right-clicks elsewhere in the sidebar.
+  function sidebarMenu(event: React.MouseEvent) {
+    if (event.defaultPrevented) return;
+    const names = grouped.map((g) => g.name).filter((n): n is string => !!n);
+    onSidebarMenu(event, { count: names.length, collapsed: names.filter((n) => collapsed.has(n)).length,
+      setAll: (open) => setCollapsed(saveCollapsed(open ? new Set() : new Set(names))) });
+  }
   const nav = (key: Selection["kind"], label: string, Icon: typeof OverviewIcon) => (
     <li className={selection.kind === key ? "sel" : ""} title={tips[key]} onClick={() => onSelect({ kind: key } as Selection)}>
       <Icon />{label}{!!badges[key] && <span className="badge">{badges[key]}</span>}
@@ -71,7 +85,7 @@ export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct
   }
   const addShortcut = info?.platform === "macos" ? "⇧⌘N" : "Ctrl+Shift+N";
   return (
-    <aside className="sidebar">
+    <aside className="sidebar" onContextMenu={sidebarMenu}>
       <div className="traffic" data-tauri-drag-region />
       <div className="side-scroll">
         <ul className="nav">
@@ -90,17 +104,22 @@ export function Sidebar({ products, selection, onSelect, svn, info, onAddProduct
                   <span className={`tw ${collapsed.has(name) ? "" : "open"}`}><svg viewBox="0 0 10 10" width="9" height="9" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M3.5 2 6.5 5l-3 3" /></svg></span>{name}<span className="n">{items.length}</span>
                 </li>
               )}
-              {!(name && collapsed.has(name)) && items.map((p) => (
-            <li key={p.id} className={`prod ${selection.kind === "product" && selection.id === p.id ? "sel" : ""} ${multi.has(p.id) ? "multi" : ""} ${menuTarget === p.id ? "ctx" : ""} ${marks?.(p.id).releasing ? "releasing" : ""}`}
-              title={marks?.(p.id).releasing ? releasingText(marks(p.id).releasing!) : undefined} onClick={(e) => clickProduct(e, p)} onContextMenu={(e) => onProductMenu(e, p)}>
+              {!(name && collapsed.has(name)) && items.map((p) => {
+                const target = selection.kind === "newRelease" && releaseTarget === p.id;
+                const releasing = marks?.(p.id).releasing;
+                return (
+            <li key={p.id} className={`prod ${selection.kind === "product" && selection.id === p.id ? "sel" : ""} ${multi.has(p.id) ? "multi" : ""} ${menuTarget === p.id ? "ctx" : ""} ${releasing ? "releasing" : ""} ${target ? "target" : ""}`}
+              title={releasing ? releasingText(releasing) : target ? "New Release is showing this product" : undefined} onClick={(e) => clickProduct(e, p)} onContextMenu={(e) => onProductMenu(e, p)}>
               <ProductIcon id={p.id} type={p.type} />
               <div className="txt">
                 <div className="n">{shortName(p.name)}</div>
-                <div className="s">{marks?.(p.id).releasing ? releasingText(marks(p.id).releasing!) : p.currentVersion ? `${p.currentVersion} · live` : "Not released yet"}</div>
+                <div className="s">{releasing ? releasingText(releasing) : p.currentVersion ? `${p.currentVersion} · live` : "Not released yet"}</div>
               </div>
+              {target && <ReleaseIcon className="target-glyph" />}
               <Marks m={marks?.(p.id)} />
             </li>
-              ))}
+                );
+              })}
             </Fragment>
           ))}
           <li className="add-row" onClick={onAddProduct}>

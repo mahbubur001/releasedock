@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ReleaseDock — Sidebar: release target and sidebar menu (preview)</title>
+<style>
+:root {
+  --blue: #007aff; --green: #34c759; --orange: #ff9500; --red: #ff3b30; --purple: #af52de; --gray: #8e8e93;
+  --label: rgba(0,0,0,.86); --label-2: rgba(0,0,0,.54); --label-3: rgba(0,0,0,.30);
+  --separator: rgba(0,0,0,.09); --fill: rgba(0,0,0,.05); --hover: rgba(0,0,0,.045);
+  --content: #ffffff; --sidebar: #ececf0; --card: #ffffff; --group: #f5f5f7;
+  --card-ring: 0 0 0 .5px rgba(0,0,0,.10), 0 1px 2px rgba(0,0,0,.05);
+  --control: #ffffff; --control-ring: 0 0 0 .5px rgba(0,0,0,.16), 0 .5px 1.5px rgba(0,0,0,.10);
+  --menu: rgba(246,246,248,.86); --menu-ring: 0 0 0 .5px rgba(0,0,0,.22), 0 10px 30px rgba(0,0,0,.22);
+  --window-shadow: 0 0 0 .5px rgba(0,0,0,.22), 0 30px 80px rgba(0,0,0,.28), 0 8px 24px rgba(0,0,0,.12);
+  --wallpaper: radial-gradient(1200px 700px at 12% 8%, #8fb8ff 0%, transparent 60%), radial-gradient(900px 700px at 92% 18%, #f7a8d8 0%, transparent 55%), #dfe6f3;
+}
+.dark {
+  --blue: #0a84ff; --green: #30d158; --orange: #ff9f0a; --red: #ff453a; --purple: #bf5af2; --gray: #98989d;
+  --label: rgba(255,255,255,.90); --label-2: rgba(255,255,255,.56); --label-3: rgba(255,255,255,.28);
+  --separator: rgba(255,255,255,.09); --fill: rgba(255,255,255,.06); --hover: rgba(255,255,255,.06);
+  --content: #1e1e20; --sidebar: #29292d; --card: #2a2a2d; --group: #262629;
+  --card-ring: 0 0 0 .5px rgba(255,255,255,.08), 0 1px 2px rgba(0,0,0,.3);
+  --control: rgba(255,255,255,.12); --control-ring: 0 0 0 .5px rgba(255,255,255,.10), 0 .5px 1px rgba(0,0,0,.4);
+  --menu: rgba(44,44,48,.88); --menu-ring: 0 0 0 .5px rgba(0,0,0,.8), inset 0 0 0 .5px rgba(255,255,255,.14), 0 10px 30px rgba(0,0,0,.5);
+  --window-shadow: 0 0 0 .5px rgba(0,0,0,.8), inset 0 0 0 .5px rgba(255,255,255,.12), 0 30px 80px rgba(0,0,0,.55);
+  --wallpaper: radial-gradient(1200px 700px at 12% 8%, #1d3a78 0%, transparent 60%), radial-gradient(900px 700px at 92% 18%, #5a1f52 0%, transparent 55%), #101218;
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 13px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif; color: var(--label); background: var(--wallpaper); min-height: 100vh; cursor: default; }
+.page { max-width: 1180px; margin: 0 auto; padding: 28px 24px 60px; }
+.bar { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+.bar h1 { font-size: 17px; margin: 0 auto 0 0; }
+.seg { display: inline-flex; background: var(--fill); border-radius: 7px; padding: 2px; }
+.seg button { border: 0; background: none; color: var(--label); font: inherit; font-size: 12px; padding: 3px 10px; border-radius: 5px; }
+.seg button.on { background: var(--control); box-shadow: var(--control-ring); }
+
+/* Window */
+.window { display: flex; height: 560px; border-radius: 12px; overflow: hidden; box-shadow: var(--window-shadow); background: var(--content); }
+.sidebar { width: 264px; flex: none; background: var(--sidebar); display: flex; flex-direction: column; border-right: .5px solid var(--separator); }
+.traffic { height: 46px; display: flex; gap: 8px; padding: 18px 18px 0; }
+.traffic i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; } .traffic i:nth-child(2) { background: #febc2e; } .traffic i:nth-child(3) { background: #28c840; }
+.side-head { display: flex; align-items: center; font-size: 11px; font-weight: 600; color: var(--label-3); padding: 12px 18px 4px; }
+.side-head span { margin-left: auto; font-weight: 500; }
+ul.nav { list-style: none; margin: 0; padding: 0 10px; }
+.nav li { display: flex; align-items: center; gap: 9px; padding: 5px 8px; border-radius: 7px; font-size: 13px; position: relative; }
+.nav li:hover { background: var(--hover); }
+.nav li.sel { background: var(--blue); color: #fff; }
+.nav li.ctx { box-shadow: inset 0 0 0 2px var(--blue); }
+.nav li.sel.ctx { box-shadow: inset 0 0 0 2px rgba(255,255,255,.6); }
+.nav li > svg { width: 16px; height: 16px; color: var(--blue); flex: none; }
+.nav li.sel > svg { color: #fff; }
+.prod { padding: 4px 8px !important; }
+.prod img, .prod .tile { width: 26px; height: 26px; border-radius: 6.5px; flex: none; box-shadow: 0 0 0 .5px var(--separator); object-fit: cover; }
+.prod .tile { display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 12px; background: linear-gradient(135deg, #7b5cff, #d65cff); }
+.prod .txt { min-width: 0; flex: 1; }
+.prod .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; }
+.prod .s { font-size: 11px; color: var(--label-2); line-height: 1.25; }
+.nav li.sel .s { color: rgba(255,255,255,.75); }
+.pill { font-size: 10.5px; font-weight: 600; padding: 0 6px; border-radius: 8px; background: var(--fill); color: var(--label-2); }
+.pill.blue { background: var(--blue); color: #fff; } .pill.orange { background: var(--orange); color: #fff; }
+.nav li.sel .pill { background: rgba(255,255,255,.22); color: #fff; }
+.main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.toolbar { height: 52px; display: flex; align-items: center; padding: 0 18px; border-bottom: .5px solid var(--separator); }
+.toolbar b { font-size: 14px; } .toolbar small { display: block; color: var(--label-2); font-size: 11px; }
+.body { flex: 1; padding: 22px; color: var(--label-2); background: var(--group); }
+.hint { border: 1px dashed var(--label-3); border-radius: 10px; padding: 18px; text-align: center; margin-top: 60px; }
+
+/* Native-style menu */
+.menu { position: fixed; z-index: 50; min-width: 252px; padding: 5px; border-radius: 9px; background: var(--menu); -webkit-backdrop-filter: blur(30px) saturate(1.6); backdrop-filter: blur(30px) saturate(1.6); box-shadow: var(--menu-ring); font-size: 13px; color: var(--label); opacity: 0; transform: scale(.97); transform-origin: top left; transition: opacity .12s, transform .12s var(--ease, ease-out); pointer-events: none; }
+.menu.open { opacity: 1; transform: none; pointer-events: auto; }
+.mi { display: flex; align-items: center; gap: 8px; height: 22px; padding: 0 10px 0 8px; border-radius: 5px; white-space: nowrap; position: relative; }
+.mi .ic { width: 16px; text-align: center; color: var(--label-2); font-size: 12px; }
+.mi .kb { margin-left: auto; padding-left: 24px; color: var(--label-3); }
+.mi .sub { margin-left: auto; padding-left: 24px; color: var(--label-2); font-size: 10px; }
+.mi .note { color: var(--label-2); margin-left: 4px; }
+.mi:hover:not(.off) { background: var(--blue); color: #fff; }
+.mi:hover:not(.off) > .ic, .mi:hover:not(.off) > .kb, .mi:hover:not(.off) > .sub, .mi:hover:not(.off) > .note { color: #fff; }
+.mi.off { color: var(--label-3); } .mi.off .ic, .mi.off .note { color: var(--label-3); }
+.mi.danger:not(.off) { color: var(--red); } .mi.danger:not(.off) .ic { color: var(--red); }
+.mi.danger:hover:not(.off) { background: var(--red); color: #fff; } .mi.danger:hover:not(.off) > .ic { color: #fff; }
+.sep { height: 1px; margin: 5px 10px; background: var(--separator); }
+.mh { font-size: 11px; font-weight: 600; color: var(--label-3); padding: 2px 10px 3px 32px; }
+.mi > .menu { position: absolute; left: calc(100% + 2px); top: -5px; }
+.mi:hover > .menu { opacity: 1; transform: none; pointer-events: auto; }
+
+
+.card { background: var(--card); border-radius: 12px; box-shadow: var(--card-ring); padding: 16px 18px; }
+.notes { margin-top: 22px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.card h2 { font-size: 14px; margin: 0 0 8px; } .card p, .card li { color: var(--label-2); } .card ul { padding-left: 18px; margin: 0; } .card li { margin: 3px 0; }
+.side-head .plus { margin-left: 8px; color: var(--label-2); font-size: 14px; }
+.add-row { margin-top: 4px; color: var(--label-2); font-size: 12.5px; box-shadow: inset 0 0 0 1px var(--separator); }
+.add-row .kb { margin-left: auto; color: var(--label-3); font-size: 11px; }
+.side-fill { flex: 1; }
+/* A: the product a New Release screen is for, like a selection in a list that doesn't have focus. */
+.style-a .nav li.target { background: var(--fill-2, rgba(255,255,255,.10)); }
+.style-b .nav li.target { background: var(--fill-2, rgba(255,255,255,.10)); }
+.style-b .nav li.target .glyph { display: block; }
+.glyph { display: none; margin-left: auto; color: var(--blue); width: 13px; height: 13px; flex: none; }
+.dark { --fill-2: rgba(255,255,255,.10); } :root { --fill-2: rgba(0,0,0,.08); }
+.ticket { background: var(--card); border-radius: 12px; box-shadow: var(--card-ring); padding: 14px 16px; display: flex; align-items: center; gap: 12px; }
+.ticket .ic { width: 44px; height: 44px; border-radius: 10px; background: #2340ff; flex: none; }
+.ticket .who { min-width: 0; flex: 1; color: var(--label); }
+.ticket .who b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ver { flex: none; }
+.ticket b { font-size: 15px; } .ticket small { display: block; color: var(--label-2); }
+.ver { margin-left: auto; display: flex; align-items: center; gap: 10px; font: 13px ui-monospace, Menlo, monospace; }
+.ver span { padding: 4px 9px; border-radius: 6px; background: var(--fill); } .ver span.new { background: rgba(48,209,88,.16); color: var(--green); }
+.ver small { font: 10px -apple-system, sans-serif; color: inherit; opacity: .8; }
+.hint { border: 1px dashed var(--label-3); border-radius: 10px; padding: 14px; text-align: center; margin-top: 18px; }
+</style>
+</head>
+<body class="dark">
+<div class="page">
+  <div class="bar">
+    <h1>Sidebar: release target and sidebar menu</h1>
+    <span style="color:var(--label-2)">Product row on New Release:</span>
+    <div class="seg" id="styles">
+      <button data-s="none">Today (nothing)</button>
+      <button data-s="a" class="on">A · Grey fill</button>
+      <button data-s="b">B · Grey fill + ✈︎</button>
+    </div>
+    <div class="seg" id="theme"><button data-t="light">Light</button><button data-t="dark" class="on">Dark</button></div>
+  </div>
+
+  <div class="window style-a" id="win">
+    <aside class="sidebar" id="side">
+      <div class="traffic"><i></i><i></i><i></i></div>
+      <ul class="nav">
+        <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>Overview</li>
+        <li class="sel"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 8l12-6-5 12-1.5-4.5z"/></svg>New Release</li>
+        <li><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></svg>History</li>
+      </ul>
+      <div class="side-head" id="phead">Products <span>5</span><b class="plus">+</b></div>
+      <ul class="nav" id="plist">
+        <li class="prod"><img src="img/classified-listing-toolkits.png"><div class="txt"><div class="n">Classified Listing Toolkits</div><div class="s">1.4.1 · live</div></div></li>
+        <li class="prod target" title="New Release is showing this product's release"><img src="img/classified-listing.gif"><div class="txt"><div class="n">Classified Listing</div><div class="s">6.3.3 · live</div></div>
+          <svg class="glyph" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 8l12-6-5 12-1.5-4.5z"/></svg></li>
+        <li class="prod"><img src="img/radius-booking.png"><div class="txt"><div class="n">Radius Booking</div><div class="s">1.0.25 · live</div></div></li>
+        <li class="prod"><img src="img/shopbuilder.png"><div class="txt"><div class="n">ShopBuilder</div><div class="s">3.4.6 · live</div></div></li>
+        <li class="prod"><img src="img/the-post-grid.gif"><div class="txt"><div class="n">The Post Grid</div><div class="s">7.9.12 · live</div></div></li>
+        <li class="add-row"><span style="width:24px;text-align:center">＋</span>Add Product…<span class="kb">⇧⌘N</span></li>
+      </ul>
+      <div class="side-fill" id="empty"></div>
+    </aside>
+    <main class="main">
+      <div class="toolbar"><div><b>Released Classified Listing 6.3.3</b><small>● Checked WordPress.org 2 seconds ago</small></div></div>
+      <div class="body">
+        <div class="ticket"><div class="ic"></div><div class="who"><b>Classified Listing – AI-Powered Classified ads…</b><small>Plugin · Assisted · Live on WordPress.org</small></div>
+          <div class="ver"><span>6.3.2<br><small>before</small></span>—<span class="new">6.3.3<br><small>live · r3869370</small></span></div></div>
+        <div class="hint">Right-click the empty sidebar space or the “Products” heading to see the new menu.<br>Right-clicking a product still opens the product menu.</div>
+      </div>
+    </main>
+  </div>
+
+  <div class="menu" id="menu">
+    <div class="mi" data-run="Add Product sheet opens"><span class="ic">＋</span>Add Product…<span class="kb">⇧⌘N</span></div>
+    <div class="mi" data-run="New Release opens (a finished release is cleared)"><span class="ic">✈︎</span>New Release…<span class="kb">⌘N</span></div>
+    <div class="sep"></div>
+    <div class="mi off" title="No groups yet. Right-click a product → Move to Group to make one."><span class="ic">▸</span>Expand All Groups</div>
+    <div class="mi off" title="No groups yet. Right-click a product → Move to Group to make one."><span class="ic">▾</span>Collapse All Groups</div>
+    <div class="sep"></div>
+    <div class="mi" data-run="Every product is checked against WordPress.org"><span class="ic">↻</span>Refresh All<span class="kb">⌘R</span></div>
+    <div class="mi" data-run="Sidebar hides (⌃⌘S brings it back)"><span class="ic">◧</span>Hide Sidebar<span class="kb">⌃⌘S</span></div>
+  </div>
+
+  <div class="notes">
+    <div class="card"><h2>1 · Which product the release is for</h2>
+      <ul>
+        <li>While New Release shows a product's release (any step, including the finished screen), that product's row gets a grey fill, like a selection in a list that doesn't have focus in Finder or Mail.</li>
+        <li>Blue stays on <b>New Release</b>, the section you're in. Clicking the grey row opens the product.</li>
+        <li><b>A</b> is the plain macOS look. <b>B</b> adds a small ✈︎ so it reads as “the release is for this one”.</li>
+        <li>Different from ⌘-click multi-select, which uses a blue tint.</li>
+      </ul></div>
+    <div class="card"><h2>2 · Right-click on the sidebar</h2>
+      <ul>
+        <li>Empty space and the “Products” heading: <b>Add Product…</b>, New Release…, Expand/Collapse All Groups, Refresh All, Hide Sidebar.</li>
+        <li>Group items are off with a reason when there are no groups.</li>
+        <li>A product row keeps today's product menu.</li>
+        <li>The web view's own menu (with <b>Reload</b>) is gone everywhere except text fields and selected text, where Cut/Copy/Paste stay. This part is already built: it's a bug fix, because Reload reloaded the window even during a release.</li>
+      </ul></div>
+  </div>
+</div>
+<script>
+const win = document.getElementById('win'), menu = document.getElementById('menu');
+document.querySelectorAll('#styles button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#styles button').forEach(x => x.classList.toggle('on', x === b));
+  win.className = 'window style-' + b.dataset.s;
+});
+document.querySelectorAll('#theme button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#theme button').forEach(x => x.classList.toggle('on', x === b));
+  document.body.classList.toggle('dark', b.dataset.t === 'dark');
+});
+function open(e) { e.preventDefault(); menu.style.left = e.clientX + 'px'; menu.style.top = e.clientY + 'px'; menu.classList.add('open'); }
+['empty', 'phead'].forEach(id => document.getElementById(id).addEventListener('contextmenu', open));
+document.getElementById('side').addEventListener('contextmenu', e => { if (e.target.closest('#plist') && !e.target.closest('.add-row')) e.preventDefault(); });
+document.querySelector('.add-row').addEventListener('contextmenu', open);
+document.addEventListener('mousedown', e => { if (!menu.contains(e.target)) menu.classList.remove('open'); });
+menu.querySelectorAll('.mi:not(.off)').forEach(m => m.onclick = () => { menu.classList.remove('open'); alert(m.dataset.run); });
+</script>
+</body>
+</html>
