@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.8.4",
+    "channel": "",
+    "notes": "See the ReleaseDock changelog for details.",
+    "date": "Tue, 15 Dec 2026 05:26:26 GMT",
+    "html": "<p>New Release always starts fresh after a release, the sidebar shows which product a release is for, and a sidebar menu.</p><h3>Added</h3><ul><li>While New Release is open, the product it is for has a grey row with \u2708\ufe0e in the sidebar.</li><li>Right-click the sidebar outside a product: Add Product\u2026, New Release\u2026, Expand All Groups, Collapse All Groups, Refresh All and Hide Sidebar.</li></ul><h3>Fixed</h3><ul><li>New Release in the sidebar, the toolbar, \u2318N, the product menu and the product screens opened the finished release again instead of a new one. A finished release is now cleared, as in the Swift app; a release under way is never touched.</li><li>After a release, the header said the old version was still live while the outcome below said the new one was live. Check Now and the WordPress.org check now update both.</li><li>Right-clicking in the window no longer offers Reload, which reloaded the window even during a release. Text fields and selected text keep Cut, Copy and Paste.</li></ul>"
+  },
+  {
     "version": "0.8.3",
     "channel": "",
     "notes": "See the ReleaseDock changelog for details.",
