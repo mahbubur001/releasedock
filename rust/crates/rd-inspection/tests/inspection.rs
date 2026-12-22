@@ -116,6 +116,51 @@ fn symlink_is_blocked() {
 }
 
 #[test]
+fn permission_only_unix_modes_are_regular_entries() {
+    // Some zip tools write "made on Unix" with permission bits but no file type (e.g. 000755).
+    let mut zip = TestZipBuilder::default();
+    let mut root = Entry::new("sample-plugin/", b"");
+    root.unix_mode = 0o755;
+    zip.entries.push(root);
+    zip.add_with_mode(
+        "sample-plugin/sample-plugin.php",
+        &fixtures::plugin_main_file("Sample Plugin", "1.0.0", "sample-plugin"),
+        0o755,
+    );
+    zip.add_with_mode(
+        "sample-plugin/readme.txt",
+        &fixtures::plugin_readme("Sample Plugin", "1.0.0", None),
+        0o644,
+    );
+    let (_dir, result) = inspect(&zip, InspectionOptions::default());
+    assert!(result.blocking_issues().is_empty(), "{:?}", result.blocking_issues());
+    assert_eq!(result.archive_root_name.as_deref(), Some("sample-plugin"));
+    let files: HashSet<&str> = result.included_files().iter().map(|e| e.path.as_str()).collect();
+    assert_eq!(files, HashSet::from(["sample-plugin.php", "readme.txt"]));
+}
+
+#[test]
+fn special_files_are_blocked() {
+    for (name, mode) in [
+        ("fifo", 0o010644),
+        ("char-device", 0o020644),
+        ("block-device", 0o060644),
+        ("socket", 0o140755),
+    ] {
+        let mut zip = sample_plugin();
+        let path = format!("sample-plugin/{name}");
+        zip.add_with_mode(&path, "", mode);
+        let (_dir, result) = inspect(&zip, InspectionOptions::default());
+        assert!(
+            has_blocking(&result, |i| i.kind == Kind::SpecialFile
+                && i.path.as_deref() == Some(path.as_str())),
+            "{name}: {:?}",
+            result.issues
+        );
+    }
+}
+
+#[test]
 fn duplicate_and_case_conflicting_paths() {
     let mut zip = sample_plugin();
     zip.add("sample-plugin/README.TXT", "dup");

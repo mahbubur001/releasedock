@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReleaseDock — Release stopped: pinned action bar & grouped checks (preview)</title>
+<!-- Built on the Tauri app's own styles. Changes Stopped() and ActionBar in NewRelease.tsx. Follows the system appearance (light/dark). -->
+<link rel="stylesheet" href="../desktop/src/styles/app.css">
+<link rel="stylesheet" href="../desktop/src/styles/extra.css">
+<style>
+  body { background: var(--wallpaper); color: var(--label); font: 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; padding: 24px; cursor: default; margin: 0; }
+  .pv { max-width: 1040px; margin: 0 auto; }
+  .pv > h1 { font-size: 17px; margin: 0 0 4px; }
+  .pv > p.note { color: var(--label-2); margin: 0 0 14px; max-width: 86ch; line-height: 1.45; }
+  .pv > p.note b { color: var(--label); }
+  .controls { display: flex; gap: 14px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; font-size: 12px; color: var(--label-2); }
+  .seg { display: inline-flex; background: var(--fill); border-radius: 7px; padding: 2px; margin-left: 6px; }
+  .seg button { border: 0; background: none; color: var(--label); font: inherit; font-size: 12px; padding: 3px 10px; border-radius: 5px; cursor: default; }
+  .seg button.on { background: var(--control); box-shadow: var(--control-ring); }
+
+  .window { height: 660px; border-radius: 12px; overflow: hidden; background: var(--content); display: flex;
+    box-shadow: 0 0 0 .5px rgba(0,0,0,.4), 0 30px 80px rgba(0,0,0,.35); }
+  .window .main { height: 100%; }
+  .window .content { min-height: 0; }
+  .tb-title .t { font-size: 15px; }
+  .ticket .icon img { width: 52px; height: 52px; border-radius: 12px; }
+  button, .btn { cursor: default; }
+
+  /* ── New: the action bar stays at the bottom of the window ─────────────── */
+  .dock { position: sticky; bottom: 0; z-index: 4; margin: 16px -28px -28px; padding: 10px 28px 14px; }
+  .dock .actionbar { margin-top: 0; }
+  .dock.stuck { background: color-mix(in srgb, var(--content) 80%, transparent); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    box-shadow: 0 -.5px 0 var(--separator); }
+  .dock .actionbar .more { font-size: 12px; color: var(--label-2); margin-right: 4px; white-space: nowrap; }
+
+  /* ── New: identical results grouped into one row ────────────────────────── */
+  .rows .r.grp { align-items: flex-start; }
+  .rows .r .tag { flex: none; margin-top: 1px; }
+  .rows .r .body { flex: 1; min-width: 0; }
+  .rows .r .path { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 11px; color: var(--label-3); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .count { flex: none; display: inline-flex; align-items: center; gap: 5px; border: 0; background: var(--fill); color: var(--label-2); font: inherit; font-size: 11.5px;
+    padding: 2px 8px 2px 9px; border-radius: 999px; font-variant-numeric: tabular-nums; margin-top: -1px; transition: background 120ms ease; }
+  .count:hover { background: var(--fill-2); color: var(--label); }
+  .count svg { width: 9px; height: 9px; transition: transform 180ms var(--ease-out); }
+  .count[aria-expanded="true"] svg { transform: rotate(90deg); }
+  .files { margin: 8px 0 2px; border-radius: 8px; background: var(--fill); padding: 6px 10px; font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 11px;
+    color: var(--label-2); line-height: 1.65; column-width: 230px; column-gap: 18px; user-select: text; -webkit-user-select: text; cursor: text; }
+  .files div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; break-inside: avoid; }
+  .files-more { border: 0; background: none; padding: 0; font: inherit; font-size: 12px; color: var(--blue); margin-top: 4px; cursor: default; }
+  .h-sec .cnt { font-weight: 400; color: var(--label-2); font-size: 12px; }
+
+  .legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+  .legend .card h3 { font-size: 13px; margin: 0 0 4px; }
+  .legend .card p { margin: 0; color: var(--label-2); line-height: 1.45; }
+  .legend .card p + p { margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="pv">
+  <h1>Release stopped: action bar and checks list</h1>
+  <p class="note">The real stopped Team release (<b>tlp-team-6.0.8.zip</b>, 229 blocked files). <b>Before</b> is today: Check Again sits under 234 rows.
+    <b>After</b>: the action bar stays at the bottom of the window on every New Release step, and identical results become one row with a file count.
+    Messages stay word for word. Follows your system appearance.</p>
+  <div class="controls">
+    <span>Version<span class="seg" id="seg-mode"><button data-v="before">Before</button><button data-v="after" class="on">After</button></span></span>
+    <span>Package<span class="seg" id="seg-case"><button data-v="many" class="on">Team ZIP (229 problems)</button><button data-v="few">Few problems</button></span></span>
+  </div>
+
+  <div class="window">
+    <section class="main">
+      <div class="toolbar">
+        <div class="tb-title"><div class="t">Release stopped: Team unknown</div><div class="s"><span class="dot"></span>Checked WordPress.org 46 seconds ago</div></div>
+        <span style="margin-left:auto"></span>
+        <button class="btn">↻</button><button class="btn blue">New Release…</button>
+      </div>
+      <div class="content" id="scroll">
+        <div class="pad new-release" id="page">
+          <div class="ticket">
+            <span class="icon"><img src="img/tlp-team.gif" alt=""></span>
+            <span class="name">Team</span>
+            <span class="ver"><span class="vp from ph-live">6.0.7<small>still live</small></span><span class="arw not"></span><span class="vp to ph-not"><span class="num">unknown</span><small>not released</small></span></span>
+            <span class="meta"><span>Plugin</span><span>Assisted</span><span style="color: var(--red)">Release stopped · nothing was committed</span></span>
+          </div>
+          <div class="rail">
+            <div class="s done"><span class="dot"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="lbl">Package</span><span class="sub">ZIP</span></div>
+            <div class="bar full"><i></i></div>
+            <div class="s done"><span class="dot"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="lbl">Checks</span><span class="sub">Passed</span></div>
+            <div class="bar full"><i></i></div>
+            <div class="s done"><span class="dot"><svg viewBox="0 0 16 16"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="lbl">Review</span><span class="sub">Approved</span></div>
+            <div class="bar half"><i></i></div>
+            <div class="s cur stop"><span class="dot">4</span><span class="lbl">Publish</span><span class="sub">Stopped</span></div>
+          </div>
+          <div class="card status-card">
+            <span class="sym red">!</span>
+            <div><h3>Release stopped</h3><p class="muted">Nothing was committed. Fix the problems below and prepare again.</p></div>
+          </div>
+          <div class="h-sec">Checks <span class="cnt" id="count"></span></div>
+          <div class="card rows" id="rows"></div>
+          <div id="bar-slot" style="display: contents"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="legend">
+    <div class="card"><h3>1 · The action bar stays in view</h3>
+      <p>When the page is longer than the window, the bar sticks to the bottom with a blurred backdrop and a hairline on top. When everything fits ("Few problems"), it sits right under the list as today, with no gap.</p>
+      <p>Same <code>ActionBar</code> on every step (Package, Checks, Review, Publish, Stopped), so Prepare, Approve, Check Again and Back always stay in one place.</p></div>
+    <div class="card"><h3>2 · Identical results become one row</h3>
+      <p>Results with the same check, status, message and suggestion merge into one row at the spot of the first one, with a count. "229 files ›" shows the paths (first 12, then Show all). They can be selected and copied.</p>
+      <p>A single result that names a file shows the path under the message. No message text changes; the checks engine is not touched.</p></div>
+  </div>
+</div>
+
+<script>
+const PATHS = ["tlp-team/README.txt", "tlp-team/index.php", "tlp-team/tlp-team.php", "tlp-team/wpml-config.xml", "tlp-team/app/RttlpTeam.php", "tlp-team/languages/index.php", "tlp-team/languages/tlp-team.pot", "tlp-team/resources/get-help.php", "tlp-team/resources/index.php", "tlp-team/resources/settings-header.php", "tlp-team/resources/settings-promo.php", "tlp-team/resources/settings.php", "tlp-team/resources/taxonomy-order.php", "tlp-team/templates/sc-css.php", "tlp-team/templates/single-team.php", "tlp-team/vendor/autoload.php", "tlp-team/app/Abstracts/Controller.php", "tlp-team/app/Abstracts/ElementorWidget.php", "tlp-team/app/Helpers/Compatibility.php", "tlp-team/app/Helpers/Deprecated.php", "tlp-team/app/Helpers/Fns.php", "tlp-team/app/Helpers/Install.php", "tlp-team/app/Helpers/Options.php", "tlp-team/app/Helpers/QueryArgs.php", "tlp-team/app/Controllers/AdminController.php", "tlp-team/app/Controllers/AjaxController.php", "tlp-team/app/Controllers/FrontendController.php", "tlp-team/app/Controllers/GutenbergController.php", "tlp-team/app/Controllers/PostTypesController.php", "tlp-team/app/Controllers/ScriptsController.php", "tlp-team/app/Controllers/WidgetsController.php", "tlp-team/app/Models/Fields.php", "tlp-team/app/Models/ReSizer.php", "tlp-team/app/Traits/SingletonTrait.php", "tlp-team/app/Widgets/TeamCarousel.php", "tlp-team/app/Widgets/TeamShortcodeWidget.php", "tlp-team/app/Widgets/TeamWidget.php", "tlp-team/assets/css/elementor-editor.css", "tlp-team/assets/css/elementor-editor.min.css", "tlp-team/assets/css/image-selector.css", "tlp-team/assets/css/image-selector.min.css", "tlp-team/assets/css/settings.css", "tlp-team/assets/css/tlp-el-team.css", "tlp-team/assets/css/tlp-el-team.min.css", "tlp-team/assets/css/tlpteam.css", "tlp-team/assets/js/admin-taxonomy.js", "tlp-team/assets/js/elementor-editor.js", "tlp-team/assets/js/iso-filter.js", "tlp-team/assets/js/mce-button.js", "tlp-team/assets/js/rt-tooltip.js", "tlp-team/assets/js/sc-preview.js", "tlp-team/assets/js/settings.js", "tlp-team/assets/js/tlp-el-team.js", "tlp-team/assets/js/tlp-el-team.min.js", "tlp-team/assets/js/tlp-team-blocks.min.js", "tlp-team/assets/js/tlpteam.js", "tlp-team/assets/images/bandcamp.png", "tlp-team/assets/images/deal.gif", "tlp-team/assets/images/demo.jpg", "tlp-team/assets/images/grid.png", "tlp-team/assets/images/isotope.png", "tlp-team/assets/images/list.png", "tlp-team/assets/images/loading.gif", "tlp-team/assets/images/offerx.png", "tlp-team/assets/images/slider.png", "tlp-team/assets/images/team-banner.png", "tlp-team/assets/images/team-el.png", "tlp-team/assets/images/team-pro-gif.gif", "tlp-team/assets/images/team.png", "tlp-team/assets/images/team_blk.png", "tlp-team/assets/images/tlp-loading.gif", "tlp-team/assets/images/tlp-sch.png", "tlp-team/assets/images/tlp-sprite.png", "tlp-team/assets/images/tlp-vc.png", "tlp-team/assets/images/tlpteam-notice.png", "tlp-team/vendor/composer/ClassLoader.php", "tlp-team/vendor/composer/InstalledVersions.php", "tlp-team/vendor/composer/LICENSE", "tlp-team/vendor/composer/autoload_classmap.php", "tlp-team/vendor/composer/autoload_namespaces.php", "tlp-team/vendor/composer/autoload_psr4.php", "tlp-team/vendor/composer/autoload_real.php", "tlp-team/vendor/composer/autoload_static.php", "tlp-team/vendor/composer/installed.php", "tlp-team/templates/layouts/carousel-el-1.php", "tlp-team/templates/layouts/carousel1.php", "tlp-team/templates/layouts/isotope-free.php", "tlp-team/templates/layouts/isotope1.php", "tlp-team/templates/layouts/layout-el-4.php", "tlp-team/templates/layouts/layout1.php", "tlp-team/templates/layouts/layout16.php", "tlp-team/templates/layouts/layout2.php", "tlp-team/templates/layouts/layout3.php", "tlp-team/templates/layouts/layout4.php", "tlp-team/templates/layouts/special01.php", "tlp-team/app/Controllers/Frontend/CustomCSS.php", "tlp-team/app/Controllers/Frontend/ElementorAddons.php", "tlp-team/app/Controllers/Frontend/Shortcode.php", "tlp-team/app/Controllers/Frontend/Template.php", "tlp-team/app/Widgets/Vc/VcAddon.php", "tlp-team/app/Controllers/Admin/AdminColumns.php", "tlp-team/app/Controllers/Admin/Settings.php", "tlp-team/app/Controllers/Admin/ShortcodeGenerator.php", "tlp-team/app/Controllers/Admin/TaxSorting.php", "tlp-team/app/Controllers/Admin/Upgrade.php", "tlp-team/app/Controllers/Hooks/ActionHooks.php", "tlp-team/app/Controllers/Hooks/FilterHooks.php", "tlp-team/assets/images/admin/banner.png", "tlp-team/assets/images/elementor/layout1.png", "tlp-team/assets/images/elementor/layout2.png", "tlp-team/assets/images/elementor/layout3.png", "tlp-team/assets/images/layouts/carousel1.png", "tlp-team/assets/images/layouts/carousel10.png", "tlp-team/assets/images/layouts/carousel11.png", "tlp-team/assets/images/layouts/carousel2.png", "tlp-team/assets/images/layouts/carousel3.png", "tlp-team/assets/images/layouts/carousel4.png", "tlp-team/assets/images/layouts/carousel5.png", "tlp-team/assets/images/layouts/carousel6.png", "tlp-team/assets/images/layouts/carousel7.png", "tlp-team/assets/images/layouts/carousel8.png", "tlp-team/assets/images/layouts/carousel9.png", "tlp-team/assets/images/layouts/isotope1.png", "tlp-team/assets/images/layouts/isotope10.png", "tlp-team/assets/images/layouts/isotope2.png", "tlp-team/assets/images/layouts/isotope3.png", "tlp-team/assets/images/layouts/isotope4.png", "tlp-team/assets/images/layouts/isotope5.png", "tlp-team/assets/images/layouts/isotope6.png", "tlp-team/assets/images/layouts/isotope7.png", "tlp-team/assets/images/layouts/isotope8.png", "tlp-team/assets/images/layouts/isotope9.png", "tlp-team/assets/images/layouts/layout1.png", "tlp-team/assets/images/layouts/layout10.png", "tlp-team/assets/images/layouts/layout11.png", "tlp-team/assets/images/layouts/layout12.png", "tlp-team/assets/images/layouts/layout13.png", "tlp-team/assets/images/layouts/layout14.png", "tlp-team/assets/images/layouts/layout15.png", "tlp-team/assets/images/layouts/layout2.png", "tlp-team/assets/images/layouts/layout3.png", "tlp-team/assets/images/layouts/layout4.png", "tlp-team/assets/images/layouts/layout5.png", "tlp-team/assets/images/layouts/layout6.png", "tlp-team/assets/images/layouts/layout7.png", "tlp-team/assets/images/layouts/layout8.png", "tlp-team/assets/images/layouts/layout9.png", "tlp-team/assets/images/layouts/special01.png", "tlp-team/assets/vendor/actual-height/jquery.actual.min.js", "tlp-team/assets/vendor/ace/ace.js", "tlp-team/assets/vendor/ace/mode-css.js", "tlp-team/assets/vendor/ace/worker-css.js", "tlp-team/assets/vendor/isotope/imagesloaded.pkgd.min.js", "tlp-team/assets/vendor/isotope/isotope.pkgd.min.js", "tlp-team/assets/images/icons/author_post.svg", "tlp-team/assets/images/icons/grid.svg", "tlp-team/assets/images/icons/isotope.svg", "tlp-team/assets/images/icons/list.svg", "tlp-team/assets/images/icons/shortcode.svg", "tlp-team/assets/images/icons/slider.svg", "tlp-team/assets/images/icons/team_author_post.svg", "tlp-team/assets/images/icons/team_bio.svg", "tlp-team/assets/images/icons/team_buttons.svg", "tlp-team/assets/images/icons/team_comments.svg", "tlp-team/assets/images/icons/team_contact_list.svg", "tlp-team/assets/images/icons/team_department.svg", "tlp-team/assets/images/icons/team_designation.svg", "tlp-team/assets/images/icons/team_experience.svg", "tlp-team/assets/images/icons/team_expertise.svg", "tlp-team/assets/images/icons/team_image.svg", "tlp-team/assets/images/icons/team_name.svg", "tlp-team/assets/images/icons/team_professionals.svg", "tlp-team/assets/images/icons/team_qualification.svg", "tlp-team/assets/images/icons/team_short_bio.svg", "tlp-team/assets/images/icons/team_skill.svg", "tlp-team/assets/images/icons/team_social_icons.svg", "tlp-team/assets/images/icons/team_tag_line.svg", "tlp-team/assets/vendor/pagination/pagination.css", "tlp-team/assets/vendor/pagination/pagination.min.js", "tlp-team/assets/vendor/swiper/LICENSE", "tlp-team/assets/vendor/swiper/swiper.min.css", "tlp-team/assets/vendor/swiper/swiper.min.js", "tlp-team/assets/vendor/scrollbar/jquery.scrollbar.min.js", "tlp-team/assets/vendor/select2/select2.min.css", "tlp-team/assets/vendor/select2/select2.min.js", "tlp-team/app/Widgets/Elementor/Elements/GridLayout.php", "tlp-team/app/Widgets/Elementor/Elements/IsotopeLayout.php", "tlp-team/app/Widgets/Elementor/Elements/ListLayout.php", "tlp-team/app/Widgets/Elementor/Elements/Shortcodes.php", "tlp-team/app/Widgets/Elementor/Elements/SliderLayout.php", "tlp-team/app/Widgets/Elementor/Controls/ImageSelector.php", "tlp-team/app/Widgets/Elementor/Render/GridView.php", "tlp-team/app/Widgets/Elementor/Render/IsotopeView.php", "tlp-team/app/Widgets/Elementor/Render/RenderHelpers.php", "tlp-team/app/Widgets/Elementor/Render/SliderView.php", "tlp-team/app/Controllers/Frontend/Ajax/LoadMore.php", "tlp-team/app/Controllers/Frontend/Ajax/MultiPopup.php", "tlp-team/app/Controllers/Frontend/Ajax/SinglePopup.php", "tlp-team/app/Controllers/Frontend/Ajax/SmartPopup.php", "tlp-team/app/Controllers/Frontend/Ajax/SpecialLayout.php", "tlp-team/app/Controllers/Admin/Ajax/DefaultFilter.php", "tlp-team/app/Controllers/Admin/Ajax/Preview.php", "tlp-team/app/Controllers/Admin/Ajax/ProfileImage.php", "tlp-team/app/Controllers/Admin/Ajax/Settings.php", "tlp-team/app/Controllers/Admin/Ajax/Shortcode.php", "tlp-team/app/Controllers/Admin/Ajax/Skill.php", "tlp-team/app/Controllers/Admin/Ajax/Social.php", "tlp-team/app/Controllers/Admin/Notices/BlackFriday.php", "tlp-team/app/Controllers/Admin/Notices/ProCompatibility.php", "tlp-team/app/Controllers/Admin/Notices/Review.php", "tlp-team/app/Controllers/Admin/Notices/Update.php", "tlp-team/app/Controllers/Admin/Metabox/PostMeta.php", "tlp-team/app/Controllers/Admin/Metabox/ShortcodeMeta.php", "tlp-team/app/Widgets/Elementor/Sections/Layout.php", "tlp-team/app/Widgets/Elementor/Sections/Settings.php", "tlp-team/app/Widgets/Elementor/Sections/Style.php", "tlp-team/assets/vendor/font-awesome/css/all.css", "tlp-team/assets/vendor/font-awesome/css/all.min.css", "tlp-team/assets/vendor/font-awesome/css/fontawesome.css", "tlp-team/assets/vendor/font-awesome/css/fontawesome.min.css", "tlp-team/assets/vendor/font-awesome/webfonts/fa-brands-400.ttf", "tlp-team/assets/vendor/font-awesome/webfonts/fa-brands-400.woff2", "tlp-team/assets/vendor/font-awesome/webfonts/fa-regular-400.ttf", "tlp-team/assets/vendor/font-awesome/webfonts/fa-regular-400.woff2", "tlp-team/assets/vendor/font-awesome/webfonts/fa-solid-900.ttf", "tlp-team/assets/vendor/font-awesome/webfonts/fa-solid-900.woff2", "tlp-team/assets/vendor/font-awesome/webfonts/fa-v4compatibility.ttf", "tlp-team/assets/vendor/font-awesome/webfonts/fa-v4compatibility.woff2", "tlp-team/assets/vendor/ace/mode/css/csslint.js"];
+const SPECIAL = "Special files (devices, FIFOs, sockets) are not allowed";
+const REBUILD = "Rebuild the package without this entry.";
+const NOT_EXTRACTED = "The package has blocking structural problems and was not extracted.";
+const CASES = {
+  many: [
+    { name: "Source integrity", status: "failed", message: "The package contains no publishable files" },
+    ...PATHS.map((p) => ({ name: "Package structure", status: "failed", message: SPECIAL, suggestion: REBUILD, filePath: p })),
+    { name: "Product identity", status: "failed", message: "No plugin was detected in the package", suggestion: NOT_EXTRACTED },
+    { name: "Version validity", status: "failed", message: "No Version header found", suggestion: 'Add a "Version:" header.' },
+    { name: "Metadata validity", status: "failed", message: "Product metadata could not be read", suggestion: NOT_EXTRACTED },
+  ],
+  few: [
+    { name: "Package structure", status: "failed", message: "Symbolic links are not allowed in a release package", suggestion: REBUILD, filePath: "tlp-team/vendor/bin/phpcs" },
+    { name: "Package structure", status: "failed", message: "Symbolic links are not allowed in a release package", suggestion: REBUILD, filePath: "tlp-team/vendor/bin/phpunit" },
+    { name: "Metadata validity", status: "warning", message: "readme has no == Description == section", filePath: "tlp-team/README.txt" },
+  ],
+};
+let mode = "after", kase = "many";
+const open = new Set(), all = new Set();
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const tag = (r) => `<span class="tag ${r.status === "failed" ? "red" : "orange"}">${r.status === "failed" ? "Blocks" : "Warning"}</span>`;
+const chevron = '<svg viewBox="0 0 10 10"><path d="M3.5 1.5L7 5l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+function groups(results) {
+  const out = [], at = new Map();
+  for (const r of results) {
+    const key = [r.name, r.status, r.message, r.suggestion ?? ""].join("\u0000");
+    if (at.has(key)) { at.get(key).paths.push(r.filePath); continue; }
+    const g = { ...r, paths: r.filePath ? [r.filePath] : [] };
+    at.set(key, g); out.push(g);
+  }
+  return out;
+}
+
+function render() {
+  const results = CASES[kase];
+  const rows = document.getElementById("rows");
+  if (mode === "before") {
+    rows.innerHTML = results.map((r) => `<div class="r">${tag(r)}<div><b>${esc(r.name)}</b> — ${esc(r.message)}${r.suggestion ? `<div class="muted">${esc(r.suggestion)}</div>` : ""}</div></div>`).join("");
+    document.getElementById("count").textContent = "";
+  } else {
+    rows.innerHTML = groups(results).map((g, i) => {
+      const many = g.paths.length > 1, isOpen = open.has(i), shown = all.has(i) ? g.paths : g.paths.slice(0, 12);
+      return `<div class="r grp">${tag(g)}<div class="body"><b>${esc(g.name)}</b> — ${esc(g.message)}${g.suggestion ? `<div class="muted">${esc(g.suggestion)}</div>` : ""}
+        ${!many && g.paths.length ? `<div class="path" title="${esc(g.paths[0])}">${esc(g.paths[0])}</div>` : ""}
+        ${many && isOpen ? `<div class="files">${shown.map((p) => `<div title="${esc(p)}">${esc(p)}</div>`).join("")}</div>${shown.length < g.paths.length ? `<button class="files-more" data-all="${i}">Show all ${g.paths.length}</button>` : ""}` : ""}
+        </div>${many ? `<button class="count" data-open="${i}" aria-expanded="${isOpen}">${g.paths.length} files ${chevron}</button>` : ""}</div>`;
+    }).join("");
+    const shown = groups(results), blocking = shown.filter((g) => g.status === "failed").length, warnings = shown.length - blocking;
+    document.getElementById("count").textContent = [blocking && `${blocking} blocking`, warnings && `${warnings} warning${warnings > 1 ? "s" : ""}`].filter(Boolean).join(" · ");
+  }
+  const bar = `<div class="actionbar"><span class="say">ⓘ Nothing was sent to WordPress.org.</span><button class="btn">‹ Back</button><button class="btn blue">↻ Check Again</button></div>`;
+  document.getElementById("bar-slot").innerHTML = mode === "after" ? `<div class="dock" id="dock">${bar}</div>` : bar;
+  stuck();
+}
+
+function stuck() {
+  const s = document.getElementById("scroll"), d = document.getElementById("dock");
+  if (d) d.classList.toggle("stuck", s.scrollTop + s.clientHeight < s.scrollHeight - 1);
+}
+
+document.getElementById("scroll").addEventListener("scroll", stuck, { passive: true });
+document.getElementById("rows").addEventListener("click", (e) => {
+  const o = e.target.closest("[data-open]"), a = e.target.closest("[data-all]");
+  if (o) { const i = +o.dataset.open; open.has(i) ? (open.delete(i), all.delete(i)) : open.add(i); render(); }
+  if (a) { all.add(+a.dataset.all); render(); }
+});
+for (const [id, set] of [["seg-mode", (v) => (mode = v)], ["seg-case", (v) => (kase = v)]]) {
+  document.getElementById(id).addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    for (const x of b.parentElement.children) x.classList.toggle("on", x === b);
+    set(b.dataset.v); open.clear(); all.clear(); document.getElementById("scroll").scrollTop = 0; render();
+  });
+}
+window.addEventListener("resize", stuck);
+render();
+</script>
+</body>
+</html>

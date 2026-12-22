@@ -281,6 +281,25 @@ details.card summary { cursor: default; font-weight: 600; }
 .actionbar .say { color: var(--label-2); font-size: 12px; margin-right: auto; }
 .actionbar .btn { white-space: nowrap; flex: none; }
 .actionbar kbd { font: 11px -apple-system, system-ui; opacity: .6; margin-left: 4px; }
+/* The action bar stays at the bottom of the window (design-preview/stopped-checks-actionbar.html). It reaches the page
+   padding so content scrolls under its backdrop; bottom -1px tells ActionBar when it sticks. */
+.actionbar-dock { position: sticky; bottom: -1px; z-index: 4; margin: 16px -28px -28px; padding: 10px 28px 15px; }
+.actionbar-dock .actionbar { margin-top: 0; }
+.actionbar-dock.stuck { background: color-mix(in srgb, var(--content) 80%, transparent); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4); box-shadow: 0 -.5px 0 var(--separator); }
+/* Identical check results as one row, with the files they name */
+.rows .r.chk { align-items: flex-start; }
+.rows .r.chk .tag { flex: none; margin-top: 1px; }
+.chk-body { flex: 1; min-width: 0; }
+.chk-path { font-size: 11px; color: var(--label-3); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chk-count { flex: none; display: inline-flex; align-items: center; gap: 5px; border: 0; background: var(--fill); color: var(--label-2); font: inherit; font-size: 11.5px;
+  padding: 2px 8px 2px 9px; border-radius: 999px; font-variant-numeric: tabular-nums; margin-top: -1px; transition: background-color 120ms ease, color 120ms ease; }
+.chk-count:hover { background: var(--fill-2); color: var(--label); }
+.chk-count svg { width: 9px; height: 9px; transition: transform 180ms var(--ease-out); }
+.chk-count[aria-expanded="true"] svg { transform: rotate(90deg); }
+.chk-files { margin: 8px 0 2px; border-radius: 8px; background: var(--fill); padding: 6px 10px; font-size: 11px; color: var(--label-2); line-height: 1.65; column-width: 230px; column-gap: 18px; }
+.chk-files div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; break-inside: avoid; }
+.chk-more { border: 0; background: none; padding: 0; font: inherit; font-size: 12px; color: var(--blue); margin-top: 4px; }
+.h-sec .h-count { font-weight: 400; color: var(--label-2); font-size: 12px; }
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-top: 12px; }
 .tile { display: flex; gap: 12px; align-items: center; padding: 12px 14px; }
 .tile b { display: block; font-size: 12.5px; } .tile small { color: var(--label-2); font-size: 11.5px; }

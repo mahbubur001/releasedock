@@ -50,13 +50,15 @@ impl ZipEntry {
         self.flags & 0x0001 != 0
     }
 
-    /// Unix mode bits when the archive was created on a Unix host.
+    /// Unix mode bits when the archive was created on a Unix host. Some zip tools store
+    /// permission bits only (e.g. `000755`) without a file type; those carry no type
+    /// information, so the entry falls back to its name and DOS attributes.
     pub fn unix_mode(&self) -> Option<u32> {
         if self.version_made_by >> 8 != 3 {
             return None;
         }
         let mode = self.external_attributes >> 16;
-        if mode == 0 { None } else { Some(mode) }
+        if mode & 0o170000 == 0 { None } else { Some(mode) }
     }
 
     pub fn is_symlink(&self) -> bool {

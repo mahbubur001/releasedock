@@ -4,6 +4,17 @@ All notable changes to ReleaseDock are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+## [0.8.7] - 2026-12-22
+
+ZIPs that were wrongly blocked go through, and New Release keeps its buttons in view.
+
+### Changed
+- New Release keeps its buttons (Inspect & Prepare, Publish, Check Again, Back) at the bottom of the window when the page is longer, so there's no scrolling down to them (design-preview/stopped-checks-actionbar.html).
+- Identical check results show as one row with the number of files, e.g. "229 files"; click it to see the paths. A result about one file shows that file under the message. On a stopped release the Checks heading counts the rows, e.g. "5 blocking · 1 warning".
+
+### Fixed
+- A ZIP made by a tool that stores only permission bits (no file type) was blocked: every file showed as "Special files (devices, FIFOs, sockets) are not allowed" and the package looked empty. Those entries now count as normal files and folders; real devices, FIFOs and sockets are still blocked.
+
 ## [0.8.6] - 2026-12-15
 
 Put your products in your own order by dragging them.

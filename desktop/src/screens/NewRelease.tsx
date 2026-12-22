@@ -13,6 +13,7 @@ import { ProductIcon } from "../components/ProductIcon";
 import { shortName } from "../components/Sidebar";
 import { useSvnUsername } from "../components/useSvnUsername";
 import { ago, stateLabel } from "./format";
+import { type CheckGroup, groupChecks } from "./checkGroups";
 import type { RestoreRequest } from "./RestoreBump";
 
 /** Swift `CommitMessageTemplate.presets` and its defaults, plus the {wp} preset. */
@@ -627,11 +628,58 @@ function Choice({ on, title, detail, onClick }: { on: boolean; title: string; de
 }
 
 /** Swift's ActionBar: a note on the left, the actions on the right. */
+/** Stays at the bottom of the window when the page is longer (design-preview/stopped-checks-actionbar.html). */
 function ActionBar({ note, symbol, tone, children }: { note: string; symbol: React.ReactNode; tone?: "lock"; children?: React.ReactNode }) {
+  const dock = useRef<HTMLDivElement>(null);
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    const element = dock.current;
+    if (!element) return;
+    // The dock sits 1px below the scroll area's edge while it sticks, so it is then never fully visible.
+    const observer = new IntersectionObserver(([entry]) => setStuck(entry.intersectionRatio < 1), { root: element.closest(".content"), threshold: 1 });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   return (
-    <div className="actionbar">
-      <span className={`say ${tone ?? ""}`}>{symbol} {note}</span>
-      {children}
+    <div ref={dock} className={`actionbar-dock ${stuck ? "stuck" : ""}`}>
+      <div className="actionbar">
+        <span className={`say ${tone ?? ""}`}>{symbol} {note}</span>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+const FILES_SHOWN = 12;
+
+/** Check results, identical ones as one row with the files they name (design-preview/stopped-checks-actionbar.html). */
+function CheckRows({ groups }: { groups: CheckGroup[] }) {
+  return <>{groups.map((group, i) => <CheckRow key={i} group={group} />)}</>;
+}
+
+function CheckRow({ group: { result: r, paths } }: { group: CheckGroup }) {
+  const [open, setOpen] = useState(false);
+  const [all, setAll] = useState(false);
+  const many = paths.length > 1;
+  const shown = all ? paths : paths.slice(0, FILES_SHOWN);
+  return (
+    <div className="r chk">
+      <span className={`tag ${r.status === "failed" ? "red" : "orange"}`}>{r.status === "failed" ? "Blocks" : "Warning"}</span>
+      <div className="chk-body"><b>{r.name}</b> — {r.message}{r.suggestion && <div className="muted">{r.suggestion}</div>}
+        {paths.length === 1 && <div className="chk-path mono selectable" title={paths[0]}>{paths[0]}</div>}
+        {many && open && (
+          <>
+            <div className="chk-files mono selectable">{shown.map((path, i) => <div key={i} title={path}>{path}</div>)}</div>
+            {shown.length < paths.length && <button className="chk-more" onClick={() => setAll(true)}>Show all {paths.length}</button>}
+          </>
+        )}
+      </div>
+      {many && (
+        <button className="chk-count" aria-expanded={open} onClick={() => { setOpen((o) => !o); setAll(false); }}>
+          {paths.length} files
+          <svg viewBox="0 0 10 10" aria-hidden><path d="M3.5 1.5L7 5l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        </button>
+      )}
     </div>
   );
 }
@@ -969,7 +1017,7 @@ export function ReleaseSections({ record, details, approval }: { record: Release
   const [showPassed, setShowPassed] = useState(false);
   const report = record.validation;
   const results = report?.results ?? [];
-  const problems = results.filter((r) => r.status === "failed" || r.status === "warning");
+  const problemGroups = useMemo(() => groupChecks(results.filter((r) => r.status === "failed" || r.status === "warning")), [results]);
   const passed = results.filter((r) => r.status === "passed");
   const warnings = results.filter((r) => r.status === "warning");
   const blocking = results.filter((r) => r.status === "failed");
@@ -1020,12 +1068,7 @@ export function ReleaseSections({ record, details, approval }: { record: Release
         <>
           <div className="h-sec">Checks</div>
           <div className="card rows">
-            {problems.map((r, i) => (
-              <div key={i} className="r">
-                <span className={`tag ${r.status === "failed" ? "red" : "orange"}`}>{r.status === "failed" ? "Blocks" : "Warning"}</span>
-                <div><b>{r.name}</b> — {r.message}{r.filePath && <span className="mono faint"> {r.filePath}</span>}{r.suggestion && <div className="muted">{r.suggestion}</div>}</div>
-              </div>
-            ))}
+            <CheckRows groups={problemGroups} />
             <button className="r passed-toggle" onClick={() => setShowPassed((s) => !s)}>
               <span className={`chev ${showPassed ? "open" : ""}`}>›</span><b className="muted">{passed.length} passed</b>
               <span className={`right ${blocking.length ? "red-text" : ""}`}>{blocking.length ? `${blocking.length} blocking` : "All required checks passed"}</span>
@@ -1154,7 +1197,9 @@ function Stopped({ record, canGoBack, onBack, onCheckAgain, onRevert, onStartOve
   const [confirmRevert, setConfirmRevert] = useState(false);
   const cancelled = record.state === "cancelled";
   const changes = record.repository?.workingCopyChanges ?? [];
-  const problems = (record.validation?.results ?? []).filter((r) => r.status === "failed" || r.status === "warning");
+  const problems = groupChecks((record.validation?.results ?? []).filter((r) => r.status === "failed" || r.status === "warning"));
+  const blockingRows = problems.filter((g) => g.result.status === "failed").length;
+  const warningRows = problems.length - blockingRows;
   const shown = displayedChanges(record.preview?.changes ?? []);
   return (
     <>
@@ -1175,13 +1220,8 @@ function Stopped({ record, canGoBack, onBack, onCheckAgain, onRevert, onStartOve
       )}
       {problems.length > 0 && (
         <>
-          <div className="h-sec">Checks</div>
-          <div className="card rows">
-            {problems.map((r, i) => (
-              <div key={i} className="r"><span className={`tag ${r.status === "failed" ? "red" : "orange"}`}>{r.status === "failed" ? "Blocks" : "Warning"}</span>
-                <div><b>{r.name}</b> — {r.message}{r.suggestion && <div className="muted">{r.suggestion}</div>}</div></div>
-            ))}
-          </div>
+          <div className="h-sec">Checks <span className="h-count">{[blockingRows && `${blockingRows} blocking`, warningRows && plural(warningRows, "warning")].filter(Boolean).join(" · ")}</span></div>
+          <div className="card rows"><CheckRows groups={problems} /></div>
         </>
       )}
       {shown.length > 0 && (
