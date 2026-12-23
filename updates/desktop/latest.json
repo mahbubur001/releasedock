@@ -1,23 +1,23 @@
 {
-  "version": "0.8.7",
-  "notes": "ZIPs that were wrongly blocked go through, and New Release keeps its buttons in view.\n\n### Changed\n- New Release keeps its buttons (Inspect & Prepare, Publish, Check Again, Back) at the bottom of the window when the page is longer, so there's no scrolling down to them (design-preview/stopped-checks-actionbar.html).\n- Identical check results show as one row with the number of files, e.g. \"229 files\"; click it to see the paths. A result about one file shows that file under the message. On a stopped release the Checks heading counts the rows, e.g. \"5 blocking \u00b7 1 warning\".\n\n### Fixed\n- A ZIP made by a tool that stores only permission bits (no file type) was blocked: every file showed as \"Special files (devices, FIFOs, sockets) are not allowed\" and the package looked empty. Those entries now count as normal files and folders; real devices, FIFOs and sockets are still blocked.",
-  "pub_date": "2026-12-22T12:26:54Z",
+  "version": "0.8.8",
+  "notes": "The pointing hand shows on everything you can click.\n\n### Changed\n- Everything you can click shows the pointing hand when you hover it, on macOS, Windows and Linux: buttons, menus and menu items, checkboxes, sidebar rows, commits, files and releases in lists. Disabled controls keep the arrow, text fields the text cursor.",
+  "pub_date": "2026-12-23T07:05:39Z",
   "platforms": {
     "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbitRbGVOaTN0TSt1ajlEUVRLUStoN0NKU094S3dZdkdVMlBjR2REeTRvOElSZi9YQVRJR3VTUlNPZ2lqRmRMaFBYZ1JNZkw3MHhvbVRmMURzSGQ1ZXc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTQyMzg0CWZpbGU6UmVsZWFzZURvY2suYXBwLnRhci5negl2ZXJzaW9uOjAuOC43Ck9CbnAxd0RJRFZtVlBvUml1UEtBaTNNT1VpREVrRGFybTNya2gxbDRqWENEZVVuRVZmM20vODdWVHBaOGg0ZGZ0YjROTlhzWDZHdHdoMzNhaGJZbUFRPT0K",
-      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.8.7/ReleaseDock-0.8.7-macos-universal.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbnphU1Q0alJ2dC9YOS9jcisxRXc3aGNmSXBYVkN5dkcrc0xGMG1NcU5NUkgreFZsZzQ5TmV6dFhFV08zU25MV0hCSlcxZ0VWZ2xsVHpZWUxOelVmM1FVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDA5NDk4CWZpbGU6UmVsZWFzZURvY2suYXBwLnRhci5negl2ZXJzaW9uOjAuOC44CmR1dkdycU9NMDNBdGFaTytPWUV4OUd3Y3B2Ny9GdDd2Uzl2Z3Q3d0x5eVRLWnBQQ01vblhJZjE4b0Fla2dXa1ZoVlYva0JGRC9wRjdnVGcvVTZmVEJ3PT0K",
+      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.8.8/ReleaseDock-0.8.8-macos-universal.app.tar.gz"
     },
     "darwin-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbitRbGVOaTN0TSt1ajlEUVRLUStoN0NKU094S3dZdkdVMlBjR2REeTRvOElSZi9YQVRJR3VTUlNPZ2lqRmRMaFBYZ1JNZkw3MHhvbVRmMURzSGQ1ZXc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTQyMzg0CWZpbGU6UmVsZWFzZURvY2suYXBwLnRhci5negl2ZXJzaW9uOjAuOC43Ck9CbnAxd0RJRFZtVlBvUml1UEtBaTNNT1VpREVrRGFybTNya2gxbDRqWENEZVVuRVZmM20vODdWVHBaOGg0ZGZ0YjROTlhzWDZHdHdoMzNhaGJZbUFRPT0K",
-      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.8.7/ReleaseDock-0.8.7-macos-universal.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbnphU1Q0alJ2dC9YOS9jcisxRXc3aGNmSXBYVkN5dkcrc0xGMG1NcU5NUkgreFZsZzQ5TmV6dFhFV08zU25MV0hCSlcxZ0VWZ2xsVHpZWUxOelVmM1FVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDA5NDk4CWZpbGU6UmVsZWFzZURvY2suYXBwLnRhci5negl2ZXJzaW9uOjAuOC44CmR1dkdycU9NMDNBdGFaTytPWUV4OUd3Y3B2Ny9GdDd2Uzl2Z3Q3d0x5eVRLWnBQQ01vblhJZjE4b0Fla2dXa1ZoVlYva0JGRC9wRjdnVGcvVTZmVEJ3PT0K",
+      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.8.8/ReleaseDock-0.8.8-macos-universal.app.tar.gz"
     },
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbndRSU12R1Q4YXkySVV4cDBlUDVzcVFZSzRrMkdpODNMaytSVlNMNXF3RWszbklRdEJla1M3ZGtvSkpwck9zeHEwU3RwRWVrRk9FbFRTYW92aEkyUEFJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTQwNzI3CWZpbGU6UmVsZWFzZURvY2tfMC44LjdfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuOC43CndjSzZtUW1aeWVZSjlNTUowYTFhekxjQklzdy9vS25WSFhlamFBK2E5K1lEam1sYndvMUVTZUVCNVZsTGJYMVEwK3VOZG5BTW9NL3JRVHJ0SkJQUkRBPT0K",
-      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.8.7/ReleaseDock-0.8.7-windows-x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbjRFSlp6cFVDNng5K2FPYk1QOUc1dk9MSXRTZngxSWMyZy9STXVHOURWZzRtTElBdWhPQWExeE5hdlkyMzMxQXE0NDY5bllVUjZ1VktZOEFEUzI2cndFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDA5MDkzCWZpbGU6UmVsZWFzZURvY2tfMC44LjhfeDY0LXNldHVwLmV4ZQl2ZXJzaW9uOjAuOC44CnlBM0I5ejVPd3JZc3VqNnFwYmVxbWc1RU8wTW8ycUhoT0lUYXRRSGNoNFdmK09iSTc4MlQ2amtsSGdrd3VRclVhMGV0dHRySFZOUjQxdGdLNnpPOEFnPT0K",
+      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.8.8/ReleaseDock-0.8.8-windows-x64-setup.exe"
     },
     "linux-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbjFqUEVRSmcweVhvSk9qS3dRWi8vU3pzUkZqTnJ6WjV3STRHamNzZUFUQy9mZUpNTXdUSlZSS216SVRXZTd5czdYSlRuZXExcFZoaStGcG0xVlc4a2dFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTQwNjg0CWZpbGU6UmVsZWFzZURvY2tfMC44LjdfYW1kNjQuQXBwSW1hZ2UJdmVyc2lvbjowLjguNwpPNUNhaWhiT25mUytLZHYyZHZOTG5BTS9RWmkrT0lvb1RGeTJteVcyQVVneFJubzJ2Z09KekJ2Ync1R0dFZXYwSWFtWk5IME1xRWFLeGdVMkZaNHlDQT09Cg==",
-      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.8.7/ReleaseDock-0.8.7-linux-x86_64.AppImage"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTMEpqdE55NzJmbjI1UDJWeEtXZHoyblZLeGY0VDVYV2N2cTN1WEdELzlKMnNvRDdPUmlEUmJrMHpiSmJUMkpDUnpBNFdtTElxMzZKZkRwZzBRTU1XS3ZlbUlOQnllSncwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDA4OTU4CWZpbGU6UmVsZWFzZURvY2tfMC44LjhfYW1kNjQuQXBwSW1hZ2UJdmVyc2lvbjowLjguOAowYnVObFR3dlQ1OXF5Q1EwZ3d6dU5XN2xFam5BU1hrRWJwc0puMno3MnVlRFhMWnVjUFd3RnYzd0pBNE5BTmNPck92SDNHSS92S0NJVHowU2tEaHZBUT09Cg==",
+      "url": "https://github.com/mahbubur001/releasedock/releases/download/desktop-v0.8.8/ReleaseDock-0.8.8-linux-x86_64.AppImage"
     }
   }
 }

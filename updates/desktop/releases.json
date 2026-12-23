@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.8.8",
+    "channel": "",
+    "notes": "See the ReleaseDock changelog for details.",
+    "date": "Wed, 23 Dec 2026 07:05:39 GMT",
+    "html": "<p>The pointing hand shows on everything you can click.</p><h3>Changed</h3><ul><li>Everything you can click shows the pointing hand when you hover it, on macOS, Windows and Linux: buttons, menus and menu items, checkboxes, sidebar rows, commits, files and releases in lists. Disabled controls keep the arrow, text fields the text cursor.</li></ul>"
+  },
+  {
     "version": "0.8.7",
     "channel": "",
     "notes": "See the ReleaseDock changelog for details.",
