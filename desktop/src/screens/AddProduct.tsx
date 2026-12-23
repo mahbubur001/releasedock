@@ -181,7 +181,7 @@ function Foot({ onManual, onClose, children }: { onManual?: () => void; onClose:
 function Row({ p, right, selected, onClick }: { p: FoundProduct | Pick; right: React.ReactNode; selected?: boolean; onClick?: () => void }) {
   const added = "added" in p && p.added;
   return (
-    <div className={`item ${added ? "added" : ""} ${selected ? "sel" : ""}`} onClick={added ? undefined : onClick}>
+    <div className={`item ${added ? "added" : "pick"} ${selected ? "sel" : ""}`} onClick={added ? undefined : onClick}>
       <Icon src={p.icon} />
       <div style={{ minWidth: 0 }}><div className="n">{p.name}</div>
         <div className="s"><span className="mono">{p.slug}</span>{p.productType === "theme" ? " · theme" : ""}{p.version ? ` · ${p.version}` : ""}{p.activeInstalls != null ? ` · ${installs(p.activeInstalls)}` : ""}</div></div>

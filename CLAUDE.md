@@ -13,4 +13,4 @@ Working rules:
 - Keep behaviour identical to the Swift app: messages are copied verbatim, and release safety rules never change.
 - Rust: tests first, no `unwrap` in library code, no `unsafe`, fmt width 120, clippy clean. CI runs on macOS, Windows and Linux.
 - `npm run tauri dev` uses port 1430 and needs stdin kept open when it runs without a terminal (`tail -f /dev/null | …`).
-- On macOS, buttons and controls keep the arrow cursor; only links to web pages get the pointing hand.
+- Everything clickable (buttons, controls, clickable rows, links) shows the pointing hand on macOS, Windows and Linux; disabled controls keep the arrow, text fields the I-beam. Rows that are only sometimes clickable get the `pick` class (`desktop/src/styles/app.css`).

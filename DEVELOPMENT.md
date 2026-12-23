@@ -168,7 +168,7 @@ Swift app: `Config/Base.xcconfig` holds shared values; copy `Config/Local.xcconf
 - **Rust:** tests first; no `unwrap` in library code; no `unsafe`; `cargo fmt` with width 120; clippy with no warnings. See `rust/PORTING.md`.
 - **Don't run `cargo fmt` in `desktop/src-tauri`:** its code isn't rustfmt-formatted, so it rewraps hundreds of unrelated lines. Format new code by hand.
 - **Data compatibility:** new fields on shared JSON must be optional or defaulted, and omitted when unset where possible, so the Swift app's data stays readable both ways. Database changes append a migration with the next version; never edit an existing one.
-- **macOS cursor:** the arrow on buttons and controls; the pointing hand only on links to web pages.
+- **Cursor:** the pointing hand on everything clickable (buttons, controls, clickable rows, links) on every platform; the arrow on disabled controls and plain text, the I-beam in text fields. Rows that some screens make clickable get the `pick` class; the selectors are in `desktop/src/styles/app.css`.
 - **Processes:** external commands only through the process runner with argument arrays. Never build shell strings. Never log or persist credentials.
 - **WordPress.org behaviour** must cite a source in `docs/research/`.
 - **Branching and commits:** work directly on `main`. Commit messages: an imperative summary, then a short body explaining why.

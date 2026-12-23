@@ -32,7 +32,13 @@
 html, body, #root { height: 100%; }
 body { font: 13px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; color: var(--label); background: var(--content); -webkit-font-smoothing: antialiased; overflow: hidden; user-select: none; -webkit-user-select: none; cursor: default; }
 .selectable { user-select: text; -webkit-user-select: text; }
-button { font: inherit; color: inherit; cursor: default; }
+button { font: inherit; color: inherit; cursor: pointer; }
+/* Everything you can click shows the pointing hand, on macOS, Windows and Linux alike; disabled controls and
+   plain text keep the arrow, text fields the I-beam. Rows that only some screens make clickable carry .pick. */
+select, summary, input[type="checkbox"], input[type="radio"], input[type="range"], label:has(> input[type="checkbox"], > input[type="radio"]),
+[role="button"], [role="menuitem"], [role="option"], [role="tab"], .pick,
+.nav > li:not(.grp):not(.grp-empty):not(.drop-zone), .nav li.prod, .prod-card, .commit, .ftable tbody tr, .pi, .citem { cursor: pointer; }
+button:disabled, select:disabled, input:disabled, [aria-disabled="true"], .pi.off, .citem.off { cursor: default; }
 code, .mono { font-family: "SF Mono", ui-monospace, Menlo, monospace; font-size: 11.5px; }
 
 /* window */

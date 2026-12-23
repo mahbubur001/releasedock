@@ -107,7 +107,7 @@ Low effort, immediately useful, and specified once so they port easily:
 - 🟡 Shell: sidebar, toolbar ✅ (`desktop/`); Settings window, update window (Tauri updater with a static `latest.json` on GitHub) ⬜.
 - 🟡 Screens in order: Overview ✅ → Products (page ✅, add/edit ⬜) → New Release ✅ (verified end to end on a local repository) → History ✅ → Activity, Releases, Files, Transcript (written, verification pending; see docs/HANDOFF.md §5) → asset compare ⬜.
 - ⬜ Activity and Releases backed by a **per-plugin-path log cache** (never the whole shared repository).
-- ⬜ Accessibility: keyboard navigation, text status labels besides colour, and the macOS cursor convention.
+- ⬜ Accessibility: keyboard navigation, text status labels besides colour, and the cursor convention (pointing hand on everything clickable, since 0.8.8).
 
 ### Phase 5: Packaging and release 🔶
 - 🔶 GitHub Actions matrix builds `.app`/`.dmg` (macOS, universal), NSIS (Windows) and AppImage/`.deb` (Linux), each signed for the updater: `.github/workflows/desktop-release.yml` (manual only), written 2026-11-29, not yet run. NSIS only on Windows, because MSI can't carry a `-beta.N` version. Until Phase 6, builds are beta pre-releases `desktop-v0.4.0-beta.N` on the beta feed only.

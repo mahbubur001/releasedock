@@ -255,7 +255,7 @@ function CommitDetail({ product, c, serverOnly, trac }: { product: Product; c: A
           {c.paths.slice(0, 200).map((p) => {
             const f = lines(p.path);
             return (
-              <div key={p.path} className={`f ${shown && f === shown ? "sel" : ""}`} onClick={() => f && setFile(f.path)}>
+              <div key={p.path} className={`f ${f ? "pick" : ""} ${shown && f === shown ? "sel" : ""}`} onClick={() => f && setFile(f.path)}>
                 <span className={`st ${p.action}`}><i>{p.action}</i></span><span className="ell">{p.path}</span>
                 <span className="ln">{f ? <><span className="a">+{f.added}</span> <span className="d">−{f.removed}</span></> : p.action === "D" ? <span className="d">removed</span> : ""}</span>
               </div>

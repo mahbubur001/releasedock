@@ -4,6 +4,13 @@ All notable changes to ReleaseDock are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+## [0.8.8] - 2026-12-23
+
+The pointing hand shows on everything you can click.
+
+### Changed
+- Everything you can click shows the pointing hand when you hover it, on macOS, Windows and Linux: buttons, menus and menu items, checkboxes, sidebar rows, commits, files and releases in lists. Disabled controls keep the arrow, text fields the text cursor.
+
 ## [0.8.7] - 2026-12-22
 
 ZIPs that were wrongly blocked go through, and New Release keeps its buttons in view.

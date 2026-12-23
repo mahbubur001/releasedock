@@ -139,7 +139,7 @@ export function ReleasesTabV3({ product, releases, onRestore, onReadmeUpdate, on
               const share = shareOf(t);
               const older = list[list.indexOf(t) + 1];
               return (
-                <tr key={t.version} className={selected === t.version ? "sel" : ""} onClick={() => setSelected(t.version)}>
+                <tr key={t.version} className={`pick ${selected === t.version ? "sel" : ""}`} onClick={() => setSelected(t.version)}>
                   <td><b>{t.version}</b></td>
                   <td>{(() => { const st = stateOf(t); return <span className={`tag ${st.tone}`} title={st.title}>{st.text}</span>; })()}</td>
                   <td>{t.date ? <Ago at={t.date} /> : ""}</td>
